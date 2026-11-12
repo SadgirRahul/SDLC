@@ -1,0 +1,42 @@
+services:
+  api:
+    image: ai-requirements-api:latest
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    container_name: ai-requirements-api
+    environment:
+      NODE_ENV: production
+      PORT: 5000
+      CLIENT_URL: ${CLIENT_URL:-http://localhost:3000}
+      MONGO_URI: ${MONGO_URI:-}
+
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-qwen/qwen-2.5-72b-instruct}
+      OPENROUTER_API_URL: ${OPENROUTER_API_URL:-https://openrouter.ai/api/v1/chat/completions}
+      OPENROUTER_SITE_URL: ${OPENROUTER_SITE_URL:-http://localhost:3000}
+      OPENROUTER_SITE_NAME: ${OPENROUTER_SITE_NAME:-AI Requirements Generator}
+
+      AI_REQUEST_TIMEOUT_MS: ${AI_REQUEST_TIMEOUT_MS:-60000}
+      AI_MAX_TEXT_LENGTH: ${AI_MAX_TEXT_LENGTH:-12000}
+      AI_TEMPERATURE: ${AI_TEMPERATURE:-0.2}
+      MAX_FILE_SIZE_MB: ${MAX_FILE_SIZE_MB:-10}
+      ALLOWED_FILE_TYPES: ${ALLOWED_FILE_TYPES:-pdf,docx,doc}
+    ports:
+      - "5000:5000"
+    restart: unless-stopped
+
+  frontend:
+    image: ai-requirements-frontend:latest
+    build:
+      context: .
+      dockerfile: client/Dockerfile
+      args:
+        VITE_API_URL: ${VITE_API_URL:-/api}
+        VITE_ANALYZE_DEVELOPER_URL: ${VITE_ANALYZE_DEVELOPER_URL:-/api/analyze-developer}
+    container_name: ai-requirements-frontend
+    depends_on:
+      - api
+    ports:
+      - "3000:80"
+    restart: unless-stopped
