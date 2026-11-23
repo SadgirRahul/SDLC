@@ -13,8 +13,13 @@ export const PHASES = [
 export const phaseStatusLabel = (phase) => {
   if (!phase) return "Locked";
   switch (phase.status) {
-    case "approved":
-      return phase.approvedVersion ? `v${phase.approvedVersion} approved${phase.hasDraft ? " · draft open" : ""}` : "Approved";
+    case "approved": {
+      if (!phase.approvedVersion) return "Approved";
+      const extra = phase.stale ? " · out of date" : phase.generating ? " · generating" : phase.hasDraft ? " · draft open" : "";
+      return `v${phase.approvedVersion} approved${extra}`;
+    }
+    case "generating":
+      return "Generating…";
     case "draft":
       return "Draft";
     case "not_started":

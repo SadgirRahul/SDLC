@@ -468,4 +468,4 @@ Text: ${sample}`;
   };
 };
 
-module.exports = { generateRequirements, detectDomain };
+module.exports = { generateRequirements, detectDomain, getConfig };

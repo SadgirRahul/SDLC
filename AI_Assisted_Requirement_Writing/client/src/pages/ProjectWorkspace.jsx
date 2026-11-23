@@ -5,12 +5,14 @@ import AppHeader from "../components/AppHeader";
 import { PHASES, isPhaseOpen, phaseStatusLabel } from "./phases/phaseMeta";
 import RequirementsPhase from "./phases/RequirementsPhase";
 import PhasePlaceholder from "./phases/PhasePlaceholder";
+import DesignPhase from "./phases/DesignPhase";
 import { apiErrorMessage, getProject } from "../services/projectsApi";
 
 const statusTone = {
   approved: "text-emerald-300",
   ready: "text-sky-300",
   draft: "text-amber-300",
+  generating: "text-sky-300",
   not_started: "text-slate-400",
   locked: "text-slate-500",
 };
@@ -130,6 +132,8 @@ const ProjectWorkspace = () => {
         <div className="min-w-0 flex-1">
           {phase === "requirements" ? (
             <RequirementsPhase project={project} onProjectChange={refreshProject} />
+          ) : phase === "design" ? (
+            <DesignPhase project={project} onProjectChange={refreshProject} />
           ) : (
             <PhasePlaceholder project={project} meta={meta} />
           )}

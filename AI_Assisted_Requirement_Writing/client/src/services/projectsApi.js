@@ -26,3 +26,17 @@ export const saveDraft = (id, requirements) =>
 export const approveDraft = (id) => axios.post(`${base}/${id}/requirements/approve`).then((r) => r.data);
 export const startRevision = (id) => axios.post(`${base}/${id}/requirements/revise`).then((r) => r.data);
 export const discardDraft = (id) => axios.delete(`${base}/${id}/requirements/draft`);
+
+// ─── Design phase ──────────────────────────────────────────────────────
+export const getDesign = (id) => axios.get(`${base}/${id}/design`).then((r) => r.data);
+export const getDesignSet = (id, setId) => axios.get(`${base}/${id}/design/sets/${setId}`).then((r) => r.data);
+export const generateDesign = (id) => axios.post(`${base}/${id}/design/generate`).then((r) => r.data);
+export const regenerateDesignSection = (id, section) =>
+  axios.post(`${base}/${id}/design/regenerate`, { section }).then((r) => r.data);
+export const saveDesignDiagram = (id, key, code, index) =>
+  axios.put(`${base}/${id}/design/draft/diagrams`, { key, code, index }).then((r) => r.data);
+export const resetDesignDiagram = (id, key, index) =>
+  axios.post(`${base}/${id}/design/draft/diagrams/reset`, { key, index }).then((r) => r.data);
+export const approveDesign = (id) => axios.post(`${base}/${id}/design/approve`).then((r) => r.data);
+export const reviseDesign = (id) => axios.post(`${base}/${id}/design/revise`).then((r) => r.data);
+export const discardDesignDraft = (id) => axios.delete(`${base}/${id}/design/draft`);

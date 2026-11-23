@@ -30,4 +30,7 @@ router.delete("/:projectId/requirements/draft", c.discardDraft);
 router.post("/:projectId/requirements/approve", c.approveDraft);
 router.post("/:projectId/requirements/revise", c.startRevision);
 
+// Design phase
+router.use("/:projectId/design", require("./designRoutes"));
+
 module.exports = router;

@@ -2,6 +2,7 @@ const crypto = require("crypto");
 const mongoose = require("mongoose");
 const Project = require("../models/Project");
 const RequirementSet = require("../models/RequirementSet");
+const DesignSet = require("../models/DesignSet");
 const { parseFile } = require("../services/fileParser");
 const { generateFromText, rescore } = require("../services/requirementsPipeline");
 const { isUpstreamLlmError } = require("../utils/llmErrors");
@@ -87,9 +88,11 @@ const setDetail = (set) =>
 
 /**
  * Phase gating: a phase unlocks when the previous phase has an approved output.
- * Only Requirements exists so far; Design unlocks once requirements v1 is approved.
+ *   Requirements → always open
+ *   Design       → needs approved requirements
+ *   Development  → needs an approved design
  */
-const computePhases = ({ draft, approved }) => {
+const computePhases = ({ draft, approved, designDraft, designApproved }) => {
   const requirementsStatus = approved ? "approved" : draft ? "draft" : "not_started";
   return PHASES.map((key, index) => {
     if (key === "requirements") {
@@ -101,13 +104,44 @@ const computePhases = ({ draft, approved }) => {
       };
     }
     if (key === "design") {
-      return { key, status: approved ? "ready" : "locked", inputVersion: approved?.version ?? null };
+      if (!approved) return { key, status: "locked" };
+      const base = { key, inputVersion: approved.version, hasDraft: !!designDraft };
+      if (designApproved) {
+        return {
+          ...base,
+          status: "approved",
+          approvedVersion: designApproved.version,
+          // requirements moved on since this design was approved
+          stale: approved.version > designApproved.requirementsVersion,
+          generating: designDraft?.generation?.status === "running",
+        };
+      }
+      if (designDraft) {
+        return { ...base, status: designDraft.generation?.status === "running" ? "generating" : "draft" };
+      }
+      return { ...base, status: "ready" };
+    }
+    if (key === "development") {
+      return designApproved
+        ? { key, status: "ready", inputVersion: designApproved.version }
+        : { key, status: "locked", order: index + 1 };
     }
     return { key, status: "locked", order: index + 1 };
   });
 };
 
-const projectSummary = (project, { draft, approved }) => ({
+/** Current draft + latest approved of each phase for one project. */
+const loadPhaseState = async (projectId) => {
+  const [draft, approved, designDraft, designApproved] = await Promise.all([
+    getDraft(projectId),
+    getLatestApproved(projectId),
+    DesignSet.findOne({ project: projectId, status: "draft" }).select("generation.status requirementsVersion"),
+    DesignSet.findOne({ project: projectId, status: "approved" }).sort({ version: -1 }).select("version requirementsVersion"),
+  ]);
+  return { draft, approved, designDraft, designApproved };
+};
+
+const projectSummary = (project, { draft, approved, designDraft, designApproved }) => ({
   id: project._id,
   name: project.name,
   description: project.description,
@@ -120,7 +154,7 @@ const projectSummary = (project, { draft, approved }) => ({
     hasDraft: !!draft,
     counts: counts((draft || approved)?.requirements),
   },
-  phases: computePhases({ draft, approved }),
+  phases: computePhases({ draft, approved, designDraft, designApproved }),
 });
 
 const handle = (fn) => async (req, res) => {
@@ -143,13 +177,25 @@ const listProjects = handle(async (req, res) => {
     .select("project status version requirements.functional_requirements requirements.non_functional_requirements")
     .lean();
 
+  const designs = await DesignSet.find({ project: { $in: ids }, status: { $in: ["draft", "approved"] } })
+    .select("project status version requirementsVersion generation.status")
+    .lean();
+
   const byProject = new Map();
+  const entryFor = (projectId) => {
+    const key = String(projectId);
+    if (!byProject.has(key)) byProject.set(key, { draft: null, approved: null, designDraft: null, designApproved: null });
+    return byProject.get(key);
+  };
   for (const s of sets) {
-    const key = String(s.project);
-    const entry = byProject.get(key) || { draft: null, approved: null };
+    const entry = entryFor(s.project);
     if (s.status === "draft") entry.draft = s;
     if (s.status === "approved" && (!entry.approved || s.version > entry.approved.version)) entry.approved = s;
-    byProject.set(key, entry);
+  }
+  for (const d of designs) {
+    const entry = entryFor(d.project);
+    if (d.status === "draft") entry.designDraft = d;
+    if (d.status === "approved" && (!entry.designApproved || d.version > entry.designApproved.version)) entry.designApproved = d;
   }
 
   res.json(projects.map((p) => projectSummary(p, byProject.get(String(p._id)) || {})));
@@ -169,8 +215,7 @@ const createProject = handle(async (req, res) => {
 /** GET /api/projects/:projectId */
 const getProject = handle(async (req, res) => {
   const project = await loadProject(req.params.projectId);
-  const [draft, approved] = await Promise.all([getDraft(project._id), getLatestApproved(project._id)]);
-  res.json(projectSummary(project, { draft, approved }));
+  res.json(projectSummary(project, await loadPhaseState(project._id)));
 });
 
 /** PATCH /api/projects/:projectId  { name?, description? } */
@@ -183,14 +228,14 @@ const updateProject = handle(async (req, res) => {
   }
   if (typeof req.body?.description === "string") project.description = req.body.description.trim();
   await project.save();
-  const [draft, approved] = await Promise.all([getDraft(project._id), getLatestApproved(project._id)]);
-  res.json(projectSummary(project, { draft, approved }));
+  res.json(projectSummary(project, await loadPhaseState(project._id)));
 });
 
 /** DELETE /api/projects/:projectId — removes the project and all its requirement sets. */
 const deleteProject = handle(async (req, res) => {
   const project = await loadProject(req.params.projectId);
   await RequirementSet.deleteMany({ project: project._id });
+  await DesignSet.deleteMany({ project: project._id });
   await project.deleteOne();
   res.status(204).end();
 });
