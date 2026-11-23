@@ -246,12 +246,17 @@ const FileUpload = ({
       <button
         className="generate-btn"
         onClick={handleGenerate}
-        disabled={!selectedFile || loading}
+        disabled={!selectedFile || loading || detectingDomain}
       >
         {loading ? (
           <span className="generate-label">
             <Loader2 size={16} />
             Processing…
+          </span>
+        ) : detectingDomain ? (
+          <span className="generate-label">
+            <Loader2 size={16} />
+            Detecting domain…
           </span>
         ) : (
           <span className="generate-label">

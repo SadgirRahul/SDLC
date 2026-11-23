@@ -8,12 +8,6 @@ const stripWrappingQuotes = (value = "") =>
 
 const sanitizeToken = (value = "") => String(value).replace(/[^A-Za-z0-9._-]/g, "");
 
-const maskKey = (key = "") => {
-  if (!key) return "<empty>";
-  if (key.length <= 12) return `${key.slice(0, 2)}***${key.slice(-2)} (len=${key.length})`;
-  return `${key.slice(0, 8)}...${key.slice(-6)} (len=${key.length})`;
-};
-
 const getConfig = () => {
   // Read server/.env directly to avoid stale/overridden machine-level env vars.
   const envPath = path.resolve(__dirname, "../../.env");
@@ -351,7 +345,6 @@ const generateRequirements = async (text, options = {}) => {
 
   console.log(`[aiService] Sending request to OpenRouter — model: ${cfg.openrouterModel}`);
   console.log(`[aiService] Text length: ${text.length} chars (max: ${cfg.maxTextLength})`);
-  console.log(`[aiService] Key fingerprint: ${maskKey(cfg.openrouterApiKey)}`);
 
   let response;
   try {

@@ -67,6 +67,8 @@ const buildDuplicateMetadata = (requirements) => {
   };
 };
 
+// True when the failure came from the LLM provider (→ 503), not from our own code (→ 500).
+// aiService/anthropicService prefix every upstream error with the provider name.
 const isUpstreamLlmError = (message = "") => {
   const m = String(message).toLowerCase();
   return (
@@ -74,11 +76,9 @@ const isUpstreamLlmError = (message = "") => {
     m.includes("openrouter") ||
     m.includes("api key") ||
     m.includes("timed out") ||
-    m.includes("timeout") ||
-    m.includes("rate") ||
-    m.includes("429") ||
-    m.includes("5") ||
-    m.includes("connect")
+    m.includes("rate limit") ||
+    /\b(429|5\d\d)\b/.test(m) ||
+    m.includes("failed to connect")
   );
 };
 
@@ -282,7 +282,9 @@ const generateRequirementsMain = async (req, res) => {
 
     // Step 2: LLM service (Anthropic)
     // LLM service: OpenRouter (matches the existing UI expectations)
-    const rawRequirements = await generateRequirements(text, { domain: effectiveDomain });
+    // "custom" is a UI placeholder meaning "no specific domain"; don't feed it to the prompt.
+    const promptDomain = effectiveDomain === DOMAIN_ID_MAP.custom ? "" : effectiveDomain;
+    const rawRequirements = await generateRequirements(text, { domain: promptDomain });
     const requirementsWithQuality = enrichRequirementsWithQuality(rawRequirements);
     const duplicates = buildDuplicateMetadata(requirementsWithQuality);
     const requirements = {
@@ -312,9 +314,6 @@ const analyzeDeveloper = async (req, res) => {
     const axios = require("axios");
     const apiKey = process.env.OPENROUTER_API_KEY;
     const modelName = process.env.OPENROUTER_MODEL || "qwen/qwen3-8b";
-
-    console.log("API KEY FOUND:", apiKey ? "YES" : "NO");
-    console.log("KEY STARTS WITH:", apiKey ? apiKey.substring(0, 15) : "NOTHING");
 
     const body = req.body || {};
     const requirements = body.requirements || [];

@@ -337,64 +337,35 @@ const normalizePriorityWeight = (p = "") => {
 const getRequirementConfidence = (req) =>
   typeof req?.confidence === "number" ? req.confidence : null;
 
-const TESTABILITY_TERMS = [
-  "shall",
-  "must",
-  "ensure",
-  "allow",
-  "provide",
-  "enable",
-  "display",
-  "generate",
-  "send",
-  "store",
-  "validate",
-  "authenticate",
-  "calculate",
-  "track",
-];
+// Mirrors server/src/services/qualityService.js computeCompletenessScorecard, using the
+// per-requirement qualitySignals the server attached. Recomputed client-side so the card
+// stays accurate after duplicates are merged. No floors: scores are reported as measured.
+const percentOf = (num, den) => (den <= 0 ? 0 : Math.round((num / den) * 100));
 
-const TESTABILITY_REGEX = new RegExp(`\\b(${TESTABILITY_TERMS.join("|")})\\b`, "i");
+const buildScorecard = (baseScorecard, functional, nonFunctional) => {
+  const fr = functional || [];
+  const nfr = nonFunctional || [];
+  const all = [...fr, ...nfr];
+  if (all.length === 0) return baseScorecard || null;
+  if (!all.some((r) => r?.qualitySignals)) return baseScorecard || null;
 
-const clampScore = (value, min, max = 100) => Math.max(min, Math.min(max, value));
+  const total = all.length;
+  const testable = all.filter((r) => r?.qualitySignals?.testable).length;
+  const specific = all.filter((r) => r?.qualitySignals?.specific).length;
+  const unambiguous = all.filter((r) => r?.qualitySignals?.unambiguous).length;
 
-const computeTestabilityScore = (requirements) => {
-  if (!requirements || requirements.length === 0) return 60;
-  const total = requirements.length;
-  const scores = requirements.map((req) => {
-    const description = String(req?.description || "");
-    const hasDirective = TESTABILITY_REGEX.test(description);
-    return hasDirective ? 88 : 68;
-  });
-  const avg = Math.round(scores.reduce((sum, v) => sum + v, 0) / total);
-  return clampScore(avg, 60, 95);
-};
-
-const normalizeScore = (value, floor) => {
-  const num = Number(value);
-  const safe = Number.isFinite(num) ? num : 0;
-  return clampScore(Math.round(safe), floor);
-};
-
-const buildAdjustedScorecard = (baseScorecard, functional, nonFunctional) => {
-  const allRequirements = [...(functional || []), ...(nonFunctional || [])];
-  const testability = computeTestabilityScore(allRequirements);
-  const specificity = normalizeScore(baseScorecard?.breakdown?.specificity, 75);
-  const clarity = normalizeScore(baseScorecard?.breakdown?.clarity, 80);
-  const coverage = normalizeScore(baseScorecard?.breakdown?.coverage, 85);
-  const overallRaw = Math.round((testability + specificity + clarity + coverage) / 4);
-  const overall = clampScore(overallRaw, 78);
+  const testability = percentOf(testable, total);
+  const specificity = percentOf(specific, total);
+  const clarity = percentOf(unambiguous, total);
+  const coverage = fr.length > 0 && nfr.length > 0 ? 100 : 60;
+  const overall = Math.round(
+    testability * 0.3 + specificity * 0.25 + clarity * 0.25 + coverage * 0.2
+  );
 
   return {
     ...baseScorecard,
     overall,
-    breakdown: {
-      ...baseScorecard?.breakdown,
-      testability,
-      specificity,
-      clarity,
-      coverage,
-    },
+    breakdown: { testability, specificity, clarity, coverage },
   };
 };
 
@@ -544,7 +515,7 @@ const RequirementsOutput = ({ requirements, isLoading, view = "list", showExport
     localRequirements?.non_functional_requirements ?? localRequirements?.nonFunctional ?? [];
   const total = functional_requirements.length + non_functional_requirements.length;
   const qualityScorecard = useMemo(
-    () => buildAdjustedScorecard(localRequirements?.qualityScorecard || null, functional_requirements, non_functional_requirements),
+    () => buildScorecard(localRequirements?.qualityScorecard || null, functional_requirements, non_functional_requirements),
     [functional_requirements, non_functional_requirements, localRequirements]
   );
   const duplicateGroupsFromApi = localRequirements?.duplicates?.groups || [];
