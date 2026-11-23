@@ -26,6 +26,9 @@ const requirementSetSchema = new mongoose.Schema(
     basedOnVersion: { type: Number, default: null },
     // Number of saved edits on this draft.
     revision: { type: Number, default: 0 },
+    // Content fingerprint of the approved version this draft started from. Used to
+    // refuse approving a draft that is identical to its base (an empty new version).
+    baseFingerprint: { type: String, default: "" },
 
     source: {
       type: { type: String, enum: ["file", "text", "revision"], required: true },

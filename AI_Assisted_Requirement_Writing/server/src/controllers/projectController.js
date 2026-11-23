@@ -1,3 +1,4 @@
+const crypto = require("crypto");
 const mongoose = require("mongoose");
 const Project = require("../models/Project");
 const RequirementSet = require("../models/RequirementSet");
@@ -47,10 +48,39 @@ const setSummary = (set) =>
     approvedAt: set.approvedAt,
   };
 
+/**
+ * Fingerprint of the user-owned content of a requirement set (ids, wording, priority,
+ * category). Derived fields such as quality signals are ignored.
+ */
+const fingerprint = (requirements = {}) => {
+  const pick = (list = []) =>
+    list.map((r) => [r.id, String(r.description || "").trim(), r.priority, r.category, r.subcategory]);
+  return crypto
+    .createHash("sha1")
+    .update(JSON.stringify([pick(requirements.functional_requirements), pick(requirements.non_functional_requirements)]))
+    .digest("hex");
+};
+
+/** True when a draft has the same content as the approved version it was based on. */
+const isUnchangedDraft = (set) =>
+  !!set && set.status === "draft" && !!set.baseFingerprint && fingerprint(set.requirements) === set.baseFingerprint;
+
+/** Drafts created before baseFingerprint existed: fill it in from their base version. */
+const ensureBaseFingerprint = async (draft) => {
+  if (!draft || draft.baseFingerprint || !draft.basedOnVersion) return draft;
+  const base = await RequirementSet.findOne({ project: draft.project, status: "approved", version: draft.basedOnVersion });
+  if (base) {
+    draft.baseFingerprint = fingerprint(base.requirements);
+    await draft.save();
+  }
+  return draft;
+};
+
 /** Full set for viewing/editing. */
 const setDetail = (set) =>
   set && {
     ...setSummary(set),
+    unchanged: isUnchangedDraft(set),
     autoDetection: set.autoDetection,
     requirements: set.requirements,
   };
@@ -179,6 +209,8 @@ const getRequirements = handle(async (req, res) => {
       .select("-sourceText"),
   ]);
 
+  await ensureBaseFingerprint(draft);
+
   res.json({
     draft: setDetail(draft),
     approved: setDetail(approved),
@@ -234,6 +266,7 @@ const generateRequirementsForProject = handle(async (req, res) => {
     project: project._id,
     status: "draft",
     basedOnVersion: approved?.version ?? null,
+    baseFingerprint: approved ? fingerprint(approved.requirements) : "",
     source,
     sourceText: text.slice(0, MAX_SOURCE_TEXT),
     domain: result.domain || "",
@@ -255,7 +288,7 @@ const generateRequirementsForProject = handle(async (req, res) => {
  */
 const saveDraft = handle(async (req, res) => {
   const project = await loadProject(req.params.projectId);
-  const draft = await getDraft(project._id);
+  const draft = await ensureBaseFingerprint(await getDraft(project._id));
   if (!draft) {
     const approved = await getLatestApproved(project._id);
     throw httpError(
@@ -290,8 +323,14 @@ const saveDraft = handle(async (req, res) => {
 /** POST /api/projects/:projectId/requirements/approve — freezes the draft as the next version. */
 const approveDraft = handle(async (req, res) => {
   const project = await loadProject(req.params.projectId);
-  const draft = await getDraft(project._id);
+  const draft = await ensureBaseFingerprint(await getDraft(project._id));
   if (!draft) throw httpError(409, "There is no draft to approve.");
+  if (isUnchangedDraft(draft)) {
+    throw httpError(
+      409,
+      `No changes since v${draft.basedOnVersion}. Edit the requirements first, or discard this draft.`
+    );
+  }
 
   const { functional, nonFunctional } = counts(draft.requirements);
   if (functional + nonFunctional === 0) throw httpError(400, "Cannot approve an empty requirement set.");
@@ -328,6 +367,7 @@ const startRevision = handle(async (req, res) => {
     project: project._id,
     status: "draft",
     basedOnVersion: approved.version,
+    baseFingerprint: fingerprint(approved.requirements),
     source: { type: "revision", filename: approved.source?.filename || "", wordCount: approved.source?.wordCount || 0 },
     sourceText: approved.sourceText,
     domain: approved.domain,

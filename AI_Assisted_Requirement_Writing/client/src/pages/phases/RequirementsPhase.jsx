@@ -581,14 +581,20 @@ const RequirementsPhase = ({ project, onProjectChange }) => {
                         <button
                           type="button"
                           onClick={handleApprove}
-                          disabled={!!actionBusy || !hasResults}
-                          className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                          disabled={!!actionBusy || !hasResults || (current.unchanged && saveState.status !== "pending")}
+                          className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600"
                         >
                           {actionBusy === "approve" ? <Loader2 size={15} className="animate-spin" /> : <CheckSquare size={15} />}
-                          Approve as v{latestApprovedVersion + 1}
+                          {current.unchanged && saveState.status !== "pending"
+                            ? `No changes since v${current.basedOnVersion}`
+                            : `Approve as v${latestApprovedVersion + 1}`}
                         </button>
                         <p className="text-xs text-slate-500">
-                          Approving freezes this set. The Design phase then uses it as input.
+                          {current.unchanged && saveState.status !== "pending"
+                            ? `This draft is identical to v${current.basedOnVersion}. Change something in the Edit tab to create v${
+                                latestApprovedVersion + 1
+                              }, or discard the draft.`
+                            : "Approving freezes this set. The Design phase then uses it as input."}
                         </p>
                         {data?.approved ? (
                           <button
