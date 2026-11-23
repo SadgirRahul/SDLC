@@ -6,6 +6,7 @@ const express = require("express");
 const cors = require("cors");
 const mongoose = require("mongoose");
 const requirementsRoutes = require("./routes/requirementsRoutes");
+const projectRoutes = require("./routes/projectRoutes");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -56,11 +57,13 @@ app.get("/", (req, res) => {
     endpoints: {
       upload: "POST /api/upload  — Extract text from PDF/Word",
       generate: "POST /api/generate — Extract text + generate requirements",
+      projects: "GET/POST /api/projects — Smart SDLC projects and phase artifacts",
     },
   });
 });
 
 // Routes
+app.use("/api/projects", projectRoutes);
 app.use("/api", requirementsRoutes);
 
 // 404 handler

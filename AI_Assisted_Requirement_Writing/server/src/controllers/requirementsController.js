@@ -1,86 +1,12 @@
 const { parseFile } = require("../services/fileParser");
 const { generateRequirements, detectDomain } = require("../services/aiService");
 const { generateRequirementsAnthropic } = require("../services/anthropicService");
-const { enrichRequirementsWithQuality } = require("../services/qualityService");
-const { detectDuplicateGroups } = require("../services/duplicateService");
-
-const DOMAIN_ID_MAP = {
-  healthcare: "healthcare",
-  finance: "finance",
-  ecommerce: "ecommerce",
-  education: "education",
-  technology: "technology",
-  custom: "custom",
-};
-
-const normalizeDomainId = (value = "") =>
-  String(value || "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, "");
-
-const mapDetectedDomainToId = (detected = "") => {
-  const n = normalizeDomainId(detected);
-  if (n.includes("health")) return DOMAIN_ID_MAP.healthcare;
-  if (n.includes("finance")) return DOMAIN_ID_MAP.finance;
-  if (n.includes("education")) return DOMAIN_ID_MAP.education;
-  if (n.includes("ecommerce") || n.includes("commerce") || n.includes("retail")) {
-    return DOMAIN_ID_MAP.ecommerce;
-  }
-  if (n.includes("technology") || n.includes("saas") || n.includes("software")) {
-    return DOMAIN_ID_MAP.technology;
-  }
-  return DOMAIN_ID_MAP.custom;
-};
-
-const confidenceToScore = (confidence = "low") => {
-  const c = String(confidence || "").toLowerCase();
-  if (c === "high") return 91;
-  if (c === "medium") return 78;
-  return 62;
-};
-
-const buildDuplicateMetadata = (requirements) => {
-  const functional = Array.isArray(requirements.functional_requirements)
-    ? requirements.functional_requirements
-    : [];
-  const nonFunctional = Array.isArray(requirements.non_functional_requirements)
-    ? requirements.non_functional_requirements
-    : [];
-
-  const combined = [...functional, ...nonFunctional];
-  const groups = detectDuplicateGroups(combined, 0.7).map((group, idx) => ({
-    groupId: `dup-${idx + 1}`,
-    items: group.map((item) => ({
-      id: item.id,
-      description: item.description,
-      priority: item.priority,
-      category: item.category,
-      similarity: typeof item.similarity === "number" ? item.similarity : undefined,
-    })),
-  }));
-
-  const duplicatesFound = groups.reduce((sum, g) => sum + g.items.length, 0);
-
-  return {
-    duplicatesFound,
-    groups,
-  };
-};
-
-// True when the failure came from the LLM provider (→ 503), not from our own code (→ 500).
-// aiService/anthropicService prefix every upstream error with the provider name.
-const isUpstreamLlmError = (message = "") => {
-  const m = String(message).toLowerCase();
-  return (
-    m.includes("anthropic") ||
-    m.includes("openrouter") ||
-    m.includes("api key") ||
-    m.includes("timed out") ||
-    m.includes("rate limit") ||
-    /\b(429|5\d\d)\b/.test(m) ||
-    m.includes("failed to connect")
-  );
-};
+const {
+  mapDetectedDomainToId,
+  confidenceToScore,
+  generateFromText,
+} = require("../services/requirementsPipeline");
+const { isUpstreamLlmError } = require("../utils/llmErrors");
 
 /**
  * POST /api/extract-text
@@ -264,33 +190,8 @@ const generateRequirementsMain = async (req, res) => {
       return res.status(400).json({ error: "No text could be extracted from the file" });
     }
 
-    let effectiveDomain = domain;
-    let autoDetection = null;
-
-    if (!effectiveDomain) {
-      const detected = await detectDomain(text);
-      const detectedDomainId = mapDetectedDomainToId(detected.detectedDomain);
-      effectiveDomain = detectedDomainId === DOMAIN_ID_MAP.custom ? "" : detectedDomainId;
-      autoDetection = {
-        detectedDomainId,
-        detectedDomainLabel: detected.detectedDomain,
-        confidence: detected.confidence,
-        confidenceScore: confidenceToScore(detected.confidence),
-        reason: detected.reason,
-      };
-    }
-
-    // Step 2: LLM service (Anthropic)
-    // LLM service: OpenRouter (matches the existing UI expectations)
-    // "custom" is a UI placeholder meaning "no specific domain"; don't feed it to the prompt.
-    const promptDomain = effectiveDomain === DOMAIN_ID_MAP.custom ? "" : effectiveDomain;
-    const rawRequirements = await generateRequirements(text, { domain: promptDomain });
-    const requirementsWithQuality = enrichRequirementsWithQuality(rawRequirements);
-    const duplicates = buildDuplicateMetadata(requirementsWithQuality);
-    const requirements = {
-      ...requirementsWithQuality,
-      duplicates,
-    };
+    // Step 2: domain detection (if needed) + LLM + quality + duplicates
+    const { domain: effectiveDomain, autoDetection, requirements } = await generateFromText(text, domain);
 
     // Step 3: return final requirements JSON
     return res.json({

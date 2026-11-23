@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, MousePointer2, X } from "lucide-react";
 import Tree from "react-d3-tree";
+import { getRequirements } from "../services/projectsApi";
 import "../components/RequirementsOutput.css";
 import "./RequirementsTreePage.css";
 
@@ -122,8 +123,23 @@ const makeParentAndNodeMaps = (tree) => {
 const RequirementsTreePage = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const requirements = location.state?.requirements ?? null;
-  const selectedDomain = location.state?.selectedDomain ?? null;
+  const { projectId } = useParams();
+  // Normally the requirements arrive via navigation state; on a page refresh, load them from the project.
+  const [fetchedSet, setFetchedSet] = useState(null);
+  const requirements = location.state?.requirements ?? fetchedSet?.requirements ?? null;
+  const selectedDomain = location.state?.selectedDomain ?? fetchedSet?.domain ?? null;
+  const backTo = projectId ? `/projects/${projectId}/requirements` : "/";
+
+  useEffect(() => {
+    if (location.state?.requirements || !projectId) return;
+    let cancelled = false;
+    getRequirements(projectId)
+      .then((d) => !cancelled && setFetchedSet(d.draft || d.approved))
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId, location.state]);
 
   const functional_requirements =
     requirements?.functional_requirements ?? requirements?.functional ?? [];
@@ -550,7 +566,7 @@ const RequirementsTreePage = () => {
           <button
             type="button"
             className="tree-back-btn"
-            onClick={() => navigate("/", { state: { ...location.state, returnView: "tree" } })}
+            onClick={() => navigate(backTo)}
           >
             <ArrowLeft size={14} />
             Back to Results
@@ -570,7 +586,7 @@ const RequirementsTreePage = () => {
         <button
           type="button"
           className="tree-back-btn"
-          onClick={() => navigate("/", { state: { ...location.state, returnView: "tree" } })}
+          onClick={() => navigate(backTo)}
         >
           <ArrowLeft size={14} />
           Back to Results

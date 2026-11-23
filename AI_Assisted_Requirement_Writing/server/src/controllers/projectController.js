@@ -1,0 +1,364 @@
+const mongoose = require("mongoose");
+const Project = require("../models/Project");
+const RequirementSet = require("../models/RequirementSet");
+const { parseFile } = require("../services/fileParser");
+const { generateFromText, rescore } = require("../services/requirementsPipeline");
+const { isUpstreamLlmError } = require("../utils/llmErrors");
+
+const PHASES = ["requirements", "design", "development", "testing", "deployment", "maintenance"];
+const MIN_TEXT_LENGTH = 40;
+const MAX_SOURCE_TEXT = 100000;
+
+const httpError = (status, message) => Object.assign(new Error(message), { status });
+
+const wordCount = (text = "") => String(text).trim().split(/\s+/).filter(Boolean).length;
+
+const loadProject = async (id) => {
+  if (!mongoose.isValidObjectId(id)) throw httpError(404, "Project not found");
+  const project = await Project.findById(id);
+  if (!project) throw httpError(404, "Project not found");
+  return project;
+};
+
+const getDraft = (projectId) => RequirementSet.findOne({ project: projectId, status: "draft" });
+
+const getLatestApproved = (projectId) =>
+  RequirementSet.findOne({ project: projectId, status: "approved" }).sort({ version: -1 });
+
+const counts = (requirements = {}) => ({
+  functional: (requirements.functional_requirements || []).length,
+  nonFunctional: (requirements.non_functional_requirements || []).length,
+});
+
+/** Lightweight row for history lists (no requirement bodies). */
+const setSummary = (set) =>
+  set && {
+    id: set._id,
+    status: set.status,
+    version: set.version,
+    basedOnVersion: set.basedOnVersion,
+    revision: set.revision,
+    source: set.source,
+    domain: set.domain,
+    counts: counts(set.requirements),
+    qualityScore: set.requirements?.qualityScorecard?.overall ?? null,
+    createdAt: set.createdAt,
+    updatedAt: set.updatedAt,
+    approvedAt: set.approvedAt,
+  };
+
+/** Full set for viewing/editing. */
+const setDetail = (set) =>
+  set && {
+    ...setSummary(set),
+    autoDetection: set.autoDetection,
+    requirements: set.requirements,
+  };
+
+/**
+ * Phase gating: a phase unlocks when the previous phase has an approved output.
+ * Only Requirements exists so far; Design unlocks once requirements v1 is approved.
+ */
+const computePhases = ({ draft, approved }) => {
+  const requirementsStatus = approved ? "approved" : draft ? "draft" : "not_started";
+  return PHASES.map((key, index) => {
+    if (key === "requirements") {
+      return {
+        key,
+        status: requirementsStatus,
+        approvedVersion: approved?.version ?? null,
+        hasDraft: !!draft,
+      };
+    }
+    if (key === "design") {
+      return { key, status: approved ? "ready" : "locked", inputVersion: approved?.version ?? null };
+    }
+    return { key, status: "locked", order: index + 1 };
+  });
+};
+
+const projectSummary = (project, { draft, approved }) => ({
+  id: project._id,
+  name: project.name,
+  description: project.description,
+  domain: project.domain,
+  createdAt: project.createdAt,
+  updatedAt: project.updatedAt,
+  requirements: {
+    status: approved ? "approved" : draft ? "draft" : "not_started",
+    approvedVersion: approved?.version ?? null,
+    hasDraft: !!draft,
+    counts: counts((draft || approved)?.requirements),
+  },
+  phases: computePhases({ draft, approved }),
+});
+
+const handle = (fn) => async (req, res) => {
+  try {
+    await fn(req, res);
+  } catch (error) {
+    const status = error.status || (isUpstreamLlmError(error.message) ? 503 : 500);
+    if (status >= 500) console.error(`[projects] ${req.method} ${req.originalUrl}:`, error.message);
+    res.status(status).json({ error: error.message || "Internal server error" });
+  }
+};
+
+// ─── Projects ──────────────────────────────────────────────────────────
+
+/** GET /api/projects */
+const listProjects = handle(async (req, res) => {
+  const projects = await Project.find().sort({ updatedAt: -1 }).lean();
+  const ids = projects.map((p) => p._id);
+  const sets = await RequirementSet.find({ project: { $in: ids }, status: { $in: ["draft", "approved"] } })
+    .select("project status version requirements.functional_requirements requirements.non_functional_requirements")
+    .lean();
+
+  const byProject = new Map();
+  for (const s of sets) {
+    const key = String(s.project);
+    const entry = byProject.get(key) || { draft: null, approved: null };
+    if (s.status === "draft") entry.draft = s;
+    if (s.status === "approved" && (!entry.approved || s.version > entry.approved.version)) entry.approved = s;
+    byProject.set(key, entry);
+  }
+
+  res.json(projects.map((p) => projectSummary(p, byProject.get(String(p._id)) || {})));
+});
+
+/** POST /api/projects  { name, description? } */
+const createProject = handle(async (req, res) => {
+  const name = String(req.body?.name || "").trim();
+  const description = String(req.body?.description || "").trim();
+  if (!name) throw httpError(400, "Project name is required");
+  if (name.length > 120) throw httpError(400, "Project name must be 120 characters or fewer");
+
+  const project = await Project.create({ name, description });
+  res.status(201).json(projectSummary(project, {}));
+});
+
+/** GET /api/projects/:projectId */
+const getProject = handle(async (req, res) => {
+  const project = await loadProject(req.params.projectId);
+  const [draft, approved] = await Promise.all([getDraft(project._id), getLatestApproved(project._id)]);
+  res.json(projectSummary(project, { draft, approved }));
+});
+
+/** PATCH /api/projects/:projectId  { name?, description? } */
+const updateProject = handle(async (req, res) => {
+  const project = await loadProject(req.params.projectId);
+  if (typeof req.body?.name === "string") {
+    const name = req.body.name.trim();
+    if (!name) throw httpError(400, "Project name is required");
+    project.name = name;
+  }
+  if (typeof req.body?.description === "string") project.description = req.body.description.trim();
+  await project.save();
+  const [draft, approved] = await Promise.all([getDraft(project._id), getLatestApproved(project._id)]);
+  res.json(projectSummary(project, { draft, approved }));
+});
+
+/** DELETE /api/projects/:projectId — removes the project and all its requirement sets. */
+const deleteProject = handle(async (req, res) => {
+  const project = await loadProject(req.params.projectId);
+  await RequirementSet.deleteMany({ project: project._id });
+  await project.deleteOne();
+  res.status(204).end();
+});
+
+// ─── Requirements phase ────────────────────────────────────────────────
+
+/** GET /api/projects/:projectId/requirements — current draft, latest approved, and history. */
+const getRequirements = handle(async (req, res) => {
+  const project = await loadProject(req.params.projectId);
+  const [draft, approved, history] = await Promise.all([
+    getDraft(project._id),
+    getLatestApproved(project._id),
+    RequirementSet.find({ project: project._id })
+      .sort({ createdAt: -1 })
+      .limit(50)
+      .select("-sourceText"),
+  ]);
+
+  res.json({
+    draft: setDetail(draft),
+    approved: setDetail(approved),
+    history: history.map(setSummary),
+  });
+});
+
+/** GET /api/projects/:projectId/requirements/sets/:setId — any version, read-only view. */
+const getRequirementSet = handle(async (req, res) => {
+  const project = await loadProject(req.params.projectId);
+  if (!mongoose.isValidObjectId(req.params.setId)) throw httpError(404, "Version not found");
+  const set = await RequirementSet.findOne({ _id: req.params.setId, project: project._id });
+  if (!set) throw httpError(404, "Version not found");
+  res.json(setDetail(set));
+});
+
+/**
+ * POST /api/projects/:projectId/requirements/generate
+ * multipart: file (pdf/docx) OR text; optional domain.
+ * Replaces the current draft (the old one is kept as "discarded" history).
+ */
+const generateRequirementsForProject = handle(async (req, res) => {
+  const project = await loadProject(req.params.projectId);
+  const domain = typeof req.body?.domain === "string" ? req.body.domain.trim() : "";
+
+  let text;
+  let source;
+  if (req.file) {
+    text = await parseFile(req.file).catch((err) => {
+      throw httpError(400, err.message);
+    });
+    source = { type: "file", filename: req.file.originalname };
+  } else {
+    text = String(req.body?.text || "");
+    source = { type: "text", filename: "" };
+  }
+
+  if (!text || text.trim().length < MIN_TEXT_LENGTH) {
+    throw httpError(
+      400,
+      req.file
+        ? "No usable text could be extracted from the file"
+        : `Please enter at least ${MIN_TEXT_LENGTH} characters describing the project`
+    );
+  }
+  source.wordCount = wordCount(text);
+
+  const result = await generateFromText(text, domain);
+  const approved = await getLatestApproved(project._id);
+
+  await RequirementSet.updateMany({ project: project._id, status: "draft" }, { status: "discarded" });
+  const draft = await RequirementSet.create({
+    project: project._id,
+    status: "draft",
+    basedOnVersion: approved?.version ?? null,
+    source,
+    sourceText: text.slice(0, MAX_SOURCE_TEXT),
+    domain: result.domain || "",
+    autoDetection: result.autoDetection,
+    requirements: result.requirements,
+  });
+
+  if (result.domain && result.domain !== project.domain) project.domain = result.domain;
+  project.updatedAt = new Date();
+  await project.save();
+
+  res.status(201).json(setDetail(draft));
+});
+
+/**
+ * PUT /api/projects/:projectId/requirements/draft
+ * { functional_requirements, non_functional_requirements } — saves user edits.
+ * Quality signals, scorecard and duplicate groups are recomputed server-side.
+ */
+const saveDraft = handle(async (req, res) => {
+  const project = await loadProject(req.params.projectId);
+  const draft = await getDraft(project._id);
+  if (!draft) {
+    const approved = await getLatestApproved(project._id);
+    throw httpError(
+      409,
+      approved
+        ? `Version ${approved.version} is approved and read-only. Start a revision to edit.`
+        : "No draft to save. Generate requirements first."
+    );
+  }
+
+  const fr = req.body?.functional_requirements;
+  const nfr = req.body?.non_functional_requirements;
+  if (!Array.isArray(fr) || !Array.isArray(nfr)) {
+    throw httpError(400, "functional_requirements and non_functional_requirements must be arrays");
+  }
+
+  draft.requirements = rescore({
+    functional_requirements: fr,
+    non_functional_requirements: nfr,
+    qualityReport: draft.requirements?.qualityReport,
+  });
+  draft.revision += 1;
+  draft.markModified("requirements");
+  await draft.save();
+
+  project.updatedAt = new Date();
+  await project.save();
+
+  res.json(setDetail(draft));
+});
+
+/** POST /api/projects/:projectId/requirements/approve — freezes the draft as the next version. */
+const approveDraft = handle(async (req, res) => {
+  const project = await loadProject(req.params.projectId);
+  const draft = await getDraft(project._id);
+  if (!draft) throw httpError(409, "There is no draft to approve.");
+
+  const { functional, nonFunctional } = counts(draft.requirements);
+  if (functional + nonFunctional === 0) throw httpError(400, "Cannot approve an empty requirement set.");
+  const blank = [
+    ...(draft.requirements.functional_requirements || []),
+    ...(draft.requirements.non_functional_requirements || []),
+  ].filter((r) => !String(r.description || "").trim());
+  if (blank.length > 0) {
+    throw httpError(400, `Fill in or delete requirements with no description: ${blank.map((r) => r.id).join(", ")}`);
+  }
+
+  const latest = await getLatestApproved(project._id);
+  draft.status = "approved";
+  draft.version = (latest?.version || 0) + 1;
+  draft.approvedAt = new Date();
+  await draft.save();
+
+  project.updatedAt = new Date();
+  await project.save();
+
+  res.json(setDetail(draft));
+});
+
+/** POST /api/projects/:projectId/requirements/revise — new draft copied from the latest approved version. */
+const startRevision = handle(async (req, res) => {
+  const project = await loadProject(req.params.projectId);
+  const existing = await getDraft(project._id);
+  if (existing) return res.json(setDetail(existing));
+
+  const approved = await getLatestApproved(project._id);
+  if (!approved) throw httpError(409, "Nothing to revise yet. Generate and approve requirements first.");
+
+  const draft = await RequirementSet.create({
+    project: project._id,
+    status: "draft",
+    basedOnVersion: approved.version,
+    source: { type: "revision", filename: approved.source?.filename || "", wordCount: approved.source?.wordCount || 0 },
+    sourceText: approved.sourceText,
+    domain: approved.domain,
+    autoDetection: approved.autoDetection,
+    requirements: approved.requirements,
+  });
+
+  res.status(201).json(setDetail(draft));
+});
+
+/** DELETE /api/projects/:projectId/requirements/draft — throw away the current draft. */
+const discardDraft = handle(async (req, res) => {
+  const project = await loadProject(req.params.projectId);
+  const draft = await getDraft(project._id);
+  if (!draft) throw httpError(404, "There is no draft to discard.");
+  draft.status = "discarded";
+  await draft.save();
+  res.status(204).end();
+});
+
+module.exports = {
+  listProjects,
+  createProject,
+  getProject,
+  updateProject,
+  deleteProject,
+  getRequirements,
+  getRequirementSet,
+  generateRequirementsForProject,
+  saveDraft,
+  approveDraft,
+  startRevision,
+  discardDraft,
+};

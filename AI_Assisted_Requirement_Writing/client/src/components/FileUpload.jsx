@@ -17,7 +17,10 @@ const ACCEPTED_TYPES = (import.meta.env.VITE_ACCEPTED_FILE_TYPES || ".pdf,.doc,.
  *   selectedDomain    — optional domain id from DomainSelect
  *   onDomainChange(id) — optional: updates selected domain after mismatch detect
  *   onBackToDomainSelect() — optional: return to domain selection step
+ *   generateUrl       — optional: endpoint that accepts multipart `file` or `text` (+ `domain`)
  */
+const MIN_TEXT_LENGTH = 40;
+
 const FileUpload = ({
   onResult,
   onError,
@@ -25,9 +28,12 @@ const FileUpload = ({
   selectedDomain,
   onDomainChange,
   onBackToDomainSelect,
+  generateUrl,
 }) => {
   const domainLabel = DOMAIN_OPTIONS.find((d) => d.id === selectedDomain)?.name;
   const inputRef = useRef(null);
+  const [mode, setMode] = useState("file"); // "file" | "text"
+  const [text, setText] = useState("");
   const [selectedFile, setSelectedFile] = useState(null);
   const [dragOver, setDragOver] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -93,25 +99,32 @@ const FileUpload = ({
   };
 
   const submitGeneration = async ({ domainOverride } = {}) => {
-    if (!selectedFile) {
+    const useText = mode === "text";
+    if (useText && text.trim().length < MIN_TEXT_LENGTH) {
+      if (onError) onError(`Please enter at least ${MIN_TEXT_LENGTH} characters describing the project.`);
+      return;
+    }
+    if (!useText && !selectedFile) {
       if (onError) onError("Please select a PDF or Word file first.");
       return;
     }
 
     setLoading(true);
     setUploadProgress(0);
-    setStatus("Uploading file…");
+    setStatus(useText ? "Sending text…" : "Uploading file…");
     if (onError) onError(null);
     if (onResult) onResult(null);
-    if (onLoading) onLoading(selectedFile.name);
+    if (onLoading) onLoading(useText ? "Typed text" : selectedFile.name);
 
     try {
       const formData = new FormData();
-      formData.append("file", selectedFile);
+      if (useText) formData.append("text", text.trim());
+      else formData.append("file", selectedFile);
       formData.append("domain", domainOverride ?? selectedDomain ?? "");
 
-      setStatus("Extracting text…");
-      const response = await axios.post(`${API_BASE_URL}/api/generate-requirements`, formData, {
+      setStatus(useText ? "Generating requirements with AI…" : "Extracting text…");
+      const url = generateUrl || `${API_BASE_URL}/api/generate-requirements`;
+      const response = await axios.post(url, formData, {
         headers: { "Content-Type": "multipart/form-data" },
         onUploadProgress: (progressEvent) => {
           if (progressEvent.total) {
@@ -178,48 +191,95 @@ const FileUpload = ({
       ) : null}
 
       {domainDetectionError ? <p className="domain-detect-error">{domainDetectionError}</p> : null}
-      {/* Drop zone */}
-      <div
-        className={`drop-zone ${
-          dragOver ? "drag-over" : ""
-        } ${loading ? "disabled" : ""}`}
-        onClick={() => !loading && inputRef.current.click()}
-        onDragOver={(e) => { e.preventDefault(); if (!loading) setDragOver(true); }}
-        onDragLeave={() => setDragOver(false)}
-        onDrop={!loading ? handleDrop : undefined}
-      >
-        <div className="drop-icon">{selectedFile ? <Paperclip size={22} /> : <FileText size={22} />}</div>
-        <p>
-          {selectedFile
-            ? selectedFile.name
-            : "Click or drag & drop your file here"}
-        </p>
-        <span className="file-hint">Supported: PDF, DOC, DOCX</span>
-        <input
-          ref={inputRef}
-          type="file"
-          accept={ACCEPTED_TYPES.join(",")}
-          onChange={handleFileChange}
-          style={{ display: "none" }}
-          disabled={loading}
-        />
+      {/* Input mode */}
+      <div className="flex rounded-lg border border-slate-200 bg-slate-50 p-1 text-sm" role="tablist" aria-label="Input type">
+        {[
+          ["file", "Upload file"],
+          ["text", "Paste text"],
+        ].map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={mode === key}
+            disabled={loading}
+            onClick={() => setMode(key)}
+            className={`flex-1 rounded-md px-3 py-1.5 font-medium transition ${
+              mode === key ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
       </div>
 
-      {/* Selected file info bar */}
-      {selectedFile && !loading && (
-        <div className="selected-file-info">
-          <span className="selected-file-name">
-            <Paperclip size={14} />
-            {selectedFile.name}
+      {mode === "file" ? (
+        <>
+        {/* Drop zone */}
+        <div
+          className={`drop-zone ${
+            dragOver ? "drag-over" : ""
+          } ${loading ? "disabled" : ""}`}
+          onClick={() => !loading && inputRef.current.click()}
+          onDragOver={(e) => { e.preventDefault(); if (!loading) setDragOver(true); }}
+          onDragLeave={() => setDragOver(false)}
+          onDrop={!loading ? handleDrop : undefined}
+        >
+          <div className="drop-icon">{selectedFile ? <Paperclip size={22} /> : <FileText size={22} />}</div>
+          <p>
+            {selectedFile
+              ? selectedFile.name
+              : "Click or drag & drop your file here"}
+          </p>
+          <span className="file-hint">Supported: PDF, DOC, DOCX</span>
+          <input
+            ref={inputRef}
+            type="file"
+            accept={ACCEPTED_TYPES.join(",")}
+            onChange={handleFileChange}
+            style={{ display: "none" }}
+            disabled={loading}
+          />
+        </div>
+
+        {/* Selected file info bar */}
+        {selectedFile && !loading && (
+          <div className="selected-file-info">
+            <span className="selected-file-name">
+              <Paperclip size={14} />
+              {selectedFile.name}
+            </span>
+            <span className="file-size">({(selectedFile.size / 1024).toFixed(1)} KB)</span>
+            <button
+              className="remove-btn"
+              onClick={handleRemoveFile}
+              title="Remove file"
+            >
+              <X size={14} />
+            </button>
+          </div>
+        )}
+
+        </>
+      ) : (
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="project-text" className="sr-only">
+            Project description
+          </label>
+          <textarea
+            id="project-text"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            disabled={loading}
+            rows={9}
+            placeholder="Describe the software: who uses it, what they need to do, and any constraints such as speed, security or availability."
+            className="w-full resize-y rounded-lg border border-slate-300 px-3 py-2 text-sm leading-6 focus:border-[#185fa5] focus:outline-none focus:ring-2 focus:ring-[#185fa5]/20"
+          />
+          <span className={`text-xs ${text.trim().length < MIN_TEXT_LENGTH ? "text-slate-400" : "text-emerald-700"}`}>
+            {text.trim().length < MIN_TEXT_LENGTH
+              ? `${MIN_TEXT_LENGTH - text.trim().length} more characters needed`
+              : `${text.trim().split(/\s+/).length} words`}
           </span>
-          <span className="file-size">({(selectedFile.size / 1024).toFixed(1)} KB)</span>
-          <button
-            className="remove-btn"
-            onClick={handleRemoveFile}
-            title="Remove file"
-          >
-            <X size={14} />
-          </button>
         </div>
       )}
 
@@ -246,14 +306,14 @@ const FileUpload = ({
       <button
         className="generate-btn"
         onClick={handleGenerate}
-        disabled={!selectedFile || loading || detectingDomain}
+        disabled={loading || (mode === "file" ? !selectedFile || detectingDomain : text.trim().length < MIN_TEXT_LENGTH)}
       >
         {loading ? (
           <span className="generate-label">
             <Loader2 size={16} />
             Processing…
           </span>
-        ) : detectingDomain ? (
+        ) : mode === "file" && detectingDomain ? (
           <span className="generate-label">
             <Loader2 size={16} />
             Detecting domain…

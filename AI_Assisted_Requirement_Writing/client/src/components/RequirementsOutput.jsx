@@ -311,9 +311,11 @@ const DuplicateGroupsPanel = ({ duplicateGroups = [], onDismissGroup, onMergeGro
               </ul>
 
               <div className="duplicate-actions">
-                <button type="button" className="dup-action merge" onClick={() => onMergeGroup(group)}>
-                  Merge Group
-                </button>
+                {onMergeGroup ? (
+                  <button type="button" className="dup-action merge" onClick={() => onMergeGroup(group)}>
+                    Merge Group
+                  </button>
+                ) : null}
                 <button type="button" className="dup-action dismiss" onClick={() => onDismissGroup(group.groupId)}>
                   Dismiss
                 </button>
@@ -501,7 +503,9 @@ const AdvancedFilters = ({
   );
 };
 
-const RequirementsOutput = ({ requirements, isLoading, view = "list", showExportButton = true }) => {
+// onRequirementsChange: when provided (editable draft), merges are reported upward to be saved.
+// When absent (approved / read-only version), merging is disabled.
+const RequirementsOutput = ({ requirements, isLoading, view = "list", showExportButton = true, onRequirementsChange }) => {
   // Always define hooks in a stable order; handle "no data" states later.
   const [localRequirements, setLocalRequirements] = useState(requirements || null);
 
@@ -697,6 +701,12 @@ const RequirementsOutput = ({ requirements, isLoading, view = "list", showExport
         functional: mergedFunctional,
         nonFunctional: mergedNonFunctional,
       };
+    });
+
+    onRequirementsChange?.({
+      ...localRequirements,
+      functional_requirements: mergedFunctional,
+      non_functional_requirements: mergedNonFunctional,
     });
   };
 
@@ -1146,7 +1156,7 @@ const RequirementsOutput = ({ requirements, isLoading, view = "list", showExport
       <DuplicateGroupsPanel
         duplicateGroups={visibleDuplicateGroups}
         onDismissGroup={handleDismissDuplicateGroup}
-        onMergeGroup={handleMergeDuplicateGroup}
+        onMergeGroup={onRequirementsChange ? handleMergeDuplicateGroup : undefined}
       />
       <QualityScoreCard scorecard={qualityScorecard} />
       <AdvancedFilters

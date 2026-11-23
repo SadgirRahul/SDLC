@@ -19,11 +19,16 @@ const parseFile = async (file) => {
   }
 
   if (ext === "pdf") {
-    // Try strict parse first, then fall back to lenient mode for malformed PDFs
+    // pdf-parse 1.1.x's bundled pdf.js rejects some valid PDFs ("bad XRef entry") on the
+    // first few parses in a process and then succeeds (reproducible with backend/sample.pdf:
+    // fails 3 times, then always works). Parsing is cheap, so retry before falling back.
     const parseAttempts = [
       { options: {}, label: "strict" },
       { options: { version: "v1.10.100" }, label: "lenient (v1.10.100)" },
       { options: { version: "v2.0.550" }, label: "lenient (v2.0.550)" },
+      { options: {}, label: "strict retry 1" },
+      { options: {}, label: "strict retry 2" },
+      { options: {}, label: "strict retry 3" },
     ];
 
     let lastErr;
