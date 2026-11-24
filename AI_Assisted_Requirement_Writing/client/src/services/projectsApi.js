@@ -55,3 +55,11 @@ export const updateFinding = (id, findingId, body) =>
   axios.patch(`${base}/${id}/development/draft/findings/${encodeURIComponent(findingId)}`, body).then((r) => r.data);
 export const approveDevelopment = (id) => axios.post(`${base}/${id}/development/approve`).then((r) => r.data);
 export const discardDevelopmentDraft = (id) => axios.delete(`${base}/${id}/development/draft`);
+
+// ─── Testing phase ─────────────────────────────────────────────────────
+export const getTesting = (id) => axios.get(`${base}/${id}/testing`).then((r) => r.data);
+export const getTestingSet = (id, setId) => axios.get(`${base}/${id}/testing/sets/${setId}`).then((r) => r.data);
+export const generateTests = (id) => axios.post(`${base}/${id}/testing/generate`).then((r) => r.data);
+export const runTestsOnGithub = (id) => axios.post(`${base}/${id}/testing/run`).then((r) => r.data);
+export const approveTesting = (id) => axios.post(`${base}/${id}/testing/approve`).then((r) => r.data);
+export const discardTestingDraft = (id) => axios.delete(`${base}/${id}/testing/draft`);

@@ -37,4 +37,7 @@ router.use("/:projectId/design", require("./designRoutes"));
 router.put("/:projectId/repository", require("../controllers/developmentController").connectRepository);
 router.use("/:projectId/development", require("./developmentRoutes"));
 
+// Testing phase
+router.use("/:projectId/testing", require("./testingRoutes"));
+
 module.exports = router;

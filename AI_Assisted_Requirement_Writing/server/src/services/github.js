@@ -166,6 +166,107 @@ const removeSnapshot = (dir) => {
   fs.rmSync(resolved, { recursive: true, force: true });
 };
 
+// ─── Write access (Phase 4): only ever on smart-sdlc/* branches ────────
+const PLATFORM_BRANCH = /^smart-sdlc\/[A-Za-z0-9._-]+$/;
+
+const ghSend = async (method, urlPath, body) => {
+  let res;
+  try {
+    res = await fetch(`${API}${urlPath}`, {
+      method,
+      headers: { ...headers(), "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch (e) {
+    throw httpError(503, `Could not reach GitHub: ${e.message}`);
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = httpError(res.status === 401 ? 503 : res.status === 403 ? 403 : 502, `GitHub API error (${res.status}): ${data.message || res.statusText}`);
+    err.githubStatus = res.status;
+    throw err;
+  }
+  return data;
+};
+
+/**
+ * Commit a set of files on top of `baseSha` and point a smart-sdlc/* branch at it.
+ * The base commit's tree is kept; files are added or replaced. Never touches other branches.
+ * @param {{path: string, content: string}[]} files
+ * @returns {{ sha: string, url: string }}
+ */
+const commitFilesToBranch = async (owner, repo, branch, baseSha, files, message) => {
+  assertName(owner, "owner");
+  assertName(repo, "repository name");
+  if (!PLATFORM_BRANCH.test(branch)) throw httpError(400, "The platform only writes to smart-sdlc/* branches.");
+  if (!/^[0-9a-f]{40}$/.test(baseSha)) throw httpError(400, "Invalid base commit SHA");
+
+  const base = await ghSend("GET", `/repos/${owner}/${repo}/git/commits/${baseSha}`);
+  const entries = [];
+  for (const f of files) {
+    const blob = await ghSend("POST", `/repos/${owner}/${repo}/git/blobs`, {
+      content: Buffer.from(f.content, "utf8").toString("base64"),
+      encoding: "base64",
+    });
+    entries.push({ path: f.path, mode: "100644", type: "blob", sha: blob.sha });
+  }
+  const tree = await ghSend("POST", `/repos/${owner}/${repo}/git/trees`, { base_tree: base.tree.sha, tree: entries });
+  const commit = await ghSend("POST", `/repos/${owner}/${repo}/git/commits`, { message, tree: tree.sha, parents: [baseSha] });
+
+  try {
+    await ghSend("PATCH", `/repos/${owner}/${repo}/git/refs/heads/${branch}`, { sha: commit.sha, force: true });
+  } catch (e) {
+    if (e.githubStatus !== 404 && e.githubStatus !== 422) throw e;
+    await ghSend("POST", `/repos/${owner}/${repo}/git/refs`, { ref: `refs/heads/${branch}`, sha: commit.sha });
+  }
+  return { sha: commit.sha, url: `https://github.com/${owner}/${repo}/commit/${commit.sha}` };
+};
+
+/** The workflow run GitHub started for a pushed commit (null until it appears). */
+const findWorkflowRun = async (owner, repo, headSha) => {
+  assertName(owner, "owner");
+  assertName(repo, "repository name");
+  const { data } = await gh(`/repos/${owner}/${repo}/actions/runs?head_sha=${headSha}&per_page=20`);
+  const runs = (data.workflow_runs || []).filter((r) => r.head_sha === headSha);
+  return runs.sort((a, b) => b.id - a.id)[0] || null;
+};
+
+const getWorkflowRun = async (owner, repo, runId) => {
+  assertName(owner, "owner");
+  assertName(repo, "repository name");
+  const { data } = await gh(`/repos/${owner}/${repo}/actions/runs/${Number(runId)}`);
+  return data;
+};
+
+/** Download a named artifact of a run and return its zip as a Buffer (null if missing). */
+const downloadRunArtifact = async (owner, repo, runId, name) => {
+  assertName(owner, "owner");
+  assertName(repo, "repository name");
+  const { data } = await gh(`/repos/${owner}/${repo}/actions/runs/${Number(runId)}/artifacts?per_page=50`);
+  const artifact = (data.artifacts || []).find((a) => a.name === name && !a.expired);
+  if (!artifact) return null;
+  let res;
+  try {
+    // GitHub redirects to a pre-signed storage URL; fetch drops the auth header on that hop.
+    res = await fetch(`${API}/repos/${owner}/${repo}/actions/artifacts/${artifact.id}/zip`, { headers: headers(), redirect: "follow" });
+  } catch (e) {
+    throw httpError(503, `Could not download test results: ${e.message}`);
+  }
+  if (!res.ok) throw httpError(502, `Artifact download failed (${res.status})`);
+  return Buffer.from(await res.arrayBuffer());
+};
+
+/** Plain-text log of a failed job, used when the results file is missing. */
+const getRunLogTail = async (owner, repo, runId, maxChars = 6000) => {
+  const { data } = await gh(`/repos/${owner}/${repo}/actions/runs/${Number(runId)}/jobs`);
+  const job = (data.jobs || [])[0];
+  if (!job) return "";
+  const res = await fetch(`${API}/repos/${owner}/${repo}/actions/jobs/${job.id}/logs`, { headers: headers(), redirect: "follow" });
+  if (!res.ok) return "";
+  const text = await res.text();
+  return text.slice(-maxChars);
+};
+
 const blobUrl = (repository, sha, file, line) =>
   `https://github.com/${repository.owner}/${repository.name}/blob/${sha}/${file}${line ? `#L${line}` : ""}`;
 
@@ -179,4 +280,9 @@ module.exports = {
   downloadSnapshot,
   removeSnapshot,
   blobUrl,
+  commitFilesToBranch,
+  findWorkflowRun,
+  getWorkflowRun,
+  downloadRunArtifact,
+  getRunLogTail,
 };
