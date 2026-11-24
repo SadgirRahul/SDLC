@@ -399,6 +399,25 @@ const runGeneration = async (id, input) => {
 };
 
 // ─── run job ───────────────────────────────────────────────────────────
+/**
+ * Choose which failures to send for AI explanation when there are too many: take them
+ * round-robin across test files, so every file's failures are represented.
+ */
+const pickFailuresToExplain = (failures, limit) => {
+  const byFile = new Map();
+  failures.forEach((f) => {
+    if (!byFile.has(f.file)) byFile.set(f.file, []);
+    byFile.get(f.file).push(f);
+  });
+  const queues = [...byFile.values()];
+  const picked = [];
+  while (picked.length < limit && queues.some((q) => q.length)) {
+    for (const q of queues) {
+      if (q.length && picked.length < limit) picked.push(q.shift());
+    }
+  }
+  return picked;
+};
 const summarize = (doc, results, analyses, requirements) => {
   const all = [
     ...(requirements.functional_requirements || []).map((r) => ({ ...r, type: "Functional" })),
@@ -530,7 +549,7 @@ const runOnGithub = async (id, input) => {
       });
 
       if (got) {
-        const failures = results.filter((t) => t.status === "failed" || t.status === "error").slice(0, 15);
+        const failures = pickFailuresToExplain(results.filter((t) => t.status === "failed" || t.status === "error"), 20);
         if (!failures.length) {
           skip("analyze", "No failures to explain.");
           stepList.find((x) => x.key === "analyze").status = "done";
@@ -614,6 +633,7 @@ module.exports = {
   runOnGithub,
   // exported for tests
   summarize,
+  pickFailuresToExplain,
   pickTargets,
   safeTestPath,
   localImports,

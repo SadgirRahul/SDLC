@@ -140,3 +140,12 @@ test("rule: supertest calls must hit real routes (params match any segment)", ()
   assert.match(problems[0], /POST \/cart\/add/);
   assert.match(problems[0], /Real routes: POST \/api\/cart\/add/);
 });
+
+const { pickFailuresToExplain } = require("../src/services/testing/testingPipeline");
+
+test("failure explanation picks round-robin across files", () => {
+  const f = (file, n) => Array.from({ length: n }, (_, i) => ({ id: `${file}:${i}`, file }));
+  const picked = pickFailuresToExplain([...f("a", 10), ...f("b", 10), ...f("c", 2)], 7);
+  assert.equal(picked.length, 7);
+  assert.deepEqual(picked.map((p) => p.file), ["a", "b", "c", "a", "b", "c", "a"]);
+});

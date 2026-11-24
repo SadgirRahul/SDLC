@@ -29,16 +29,27 @@ const parseJsonObject = (text) => {
   }
 };
 
-const postChat = async (cfg, messages, { temperature, maxTokens, timeoutMs }) => {
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Free models are often "busy" (429) or briefly unavailable (5xx): wait and try again.
+const RETRY_DELAYS_MS = [5000, 15000, 30000];
+
+/** One HTTP call. Throws Error with .status (HTTP code) for upstream errors. */
+const postOnce = async (cfg, messages, { temperature, maxTokens, timeoutMs, jsonMode, model }) => {
+  const primary = model || cfg.openrouterModel;
+  const fallbacks = (cfg.openrouterFallbackModels || []).filter((m) => m && m !== primary);
   try {
     const response = await axios.post(
       cfg.openrouterApiUrl,
       {
-        model: cfg.openrouterModel,
+        model: primary,
+        // OpenRouter fallback routing: tried in order if the main model is unavailable.
+        ...(fallbacks.length && { models: [primary, ...fallbacks] }),
         messages,
         temperature,
         max_tokens: maxTokens,
-        response_format: { type: "json_object" },
+        // Reasoning models can spend the whole token budget "thinking" and return no answer.
+        reasoning: { effort: "low" },
+        ...(jsonMode && { response_format: { type: "json_object" } }),
       },
       {
         timeout: timeoutMs,
@@ -50,17 +61,51 @@ const postChat = async (cfg, messages, { temperature, maxTokens, timeoutMs }) =>
         },
       }
     );
-    const content = response.data?.choices?.[0]?.message?.content;
-    if (!content) throw new Error("OpenRouter returned an empty response");
-    return content;
+    const choice = response.data?.choices?.[0];
+    const content = choice?.message?.content;
+    if (!content) {
+      const usage = response.data?.usage || {};
+      const why = `finish=${choice?.finish_reason || "?"}, model=${response.data?.model || primary}, tokens=${usage.completion_tokens ?? "?"}` +
+        (usage.completion_tokens_details?.reasoning_tokens ? ` (reasoning ${usage.completion_tokens_details.reasoning_tokens})` : "");
+      throw Object.assign(new Error(`OpenRouter returned an empty response (${why})`), { status: 502, empty: true });
+    }
+    return { content, model: response.data?.model || primary };
   } catch (err) {
     if (err.response) {
       const detail = err.response.data?.error?.message || err.response.statusText;
-      throw new Error(`OpenRouter API error (${err.response.status}): ${detail}`);
+      throw Object.assign(new Error(`OpenRouter API error (${err.response.status}): ${detail}`), { status: err.response.status });
     }
-    if (err.code === "ECONNABORTED") throw new Error(`OpenRouter request timed out after ${timeoutMs / 1000}s`);
+    if (err.code === "ECONNABORTED") throw Object.assign(new Error(`OpenRouter request timed out after ${timeoutMs / 1000}s`), { status: 504 });
     if (String(err.message).startsWith("OpenRouter")) throw err;
-    throw new Error(`Failed to connect to OpenRouter: ${err.message}`);
+    throw Object.assign(new Error(`Failed to connect to OpenRouter: ${err.message}`), { status: 503 });
+  }
+};
+
+/** HTTP call with retries for busy/unavailable providers, and a fallback for providers without JSON mode. */
+const postChat = async (cfg, messages, opts) => {
+  let jsonMode = true;
+  // After a failed attempt, the next one starts from the next model in the list, so a model
+  // that keeps returning empty answers doesn't use up all the retries.
+  const order = [cfg.openrouterModel, ...(cfg.openrouterFallbackModels || [])].filter(Boolean);
+  let modelIndex = 0;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await postOnce(cfg, messages, { ...opts, jsonMode, model: order[Math.min(modelIndex, order.length - 1)] });
+    } catch (err) {
+      // Some free providers reject response_format; the prompt already demands JSON.
+      if (jsonMode && err.status === 400 && /response_format|json/i.test(err.message)) {
+        jsonMode = false;
+        continue;
+      }
+      const retryable = [408, 429, 500, 502, 503, 504].includes(err.status);
+      // 402 = out of credit: retrying cannot help.
+      if (!retryable || attempt >= RETRY_DELAYS_MS.length) throw err;
+      if (attempt >= 1 || err.empty) modelIndex += 1;
+      console.warn(
+        `[llm] ${err.message}. Retrying in ${RETRY_DELAYS_MS[attempt] / 1000}s with ${order[Math.min(modelIndex, order.length - 1)]}`
+      );
+      await sleep(RETRY_DELAYS_MS[attempt]);
+    }
   }
 };
 
@@ -84,7 +129,8 @@ const callJson = async ({ system, user, schema, label = "llm", temperature = 0.2
   const cfg = getConfig();
   if (!cfg.openrouterApiKey) throw new Error("OPENROUTER_API_KEY is not set in environment variables");
   if (!cfg.openrouterModel) throw new Error("OPENROUTER_MODEL is not set in environment variables");
-  const timeout = timeoutMs || Math.max(cfg.requestTimeoutMs, 90000);
+  // Large free models can take 1-2 minutes on long prompts.
+  const timeout = timeoutMs || Math.max(cfg.requestTimeoutMs, 180000);
 
   const messages = [
     { role: "system", content: system },
@@ -94,7 +140,7 @@ const callJson = async ({ system, user, schema, label = "llm", temperature = 0.2
   let lastProblem = "";
   for (let attempt = 1; attempt <= 2; attempt++) {
     const started = Date.now();
-    const content = await postChat(cfg, messages, { temperature, maxTokens, timeoutMs: timeout });
+    const { content, model } = await postChat(cfg, messages, { temperature, maxTokens, timeoutMs: timeout });
     let parsed;
     try {
       parsed = parseJsonObject(content);
@@ -104,7 +150,7 @@ const callJson = async ({ system, user, schema, label = "llm", temperature = 0.2
     if (parsed !== undefined) {
       const result = schema.safeParse(parsed);
       if (result.success) {
-        console.log(`[llm:${label}] ok in ${Date.now() - started}ms (attempt ${attempt})`);
+        console.log(`[llm:${label}] ok in ${Date.now() - started}ms (attempt ${attempt}, ${model})`);
         return result.data;
       }
       lastProblem = formatZodError(result.error);

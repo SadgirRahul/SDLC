@@ -28,6 +28,10 @@ const getConfig = () => {
     stripWrappingQuotes(String(pick("OPENROUTER_API_KEY", "")).trim())
   );
   const openrouterModel = String(pick("OPENROUTER_MODEL", "")).trim();
+  const openrouterFallbackModels = String(pick("OPENROUTER_FALLBACK_MODELS", ""))
+    .split(",")
+    .map((m) => m.trim())
+    .filter(Boolean);
   const openrouterSiteUrl = String(pick("OPENROUTER_SITE_URL", "")).trim();
   const openrouterSiteName = String(
     pick("OPENROUTER_SITE_NAME", "AI Requirements Generator")
@@ -41,6 +45,7 @@ const getConfig = () => {
     openrouterApiUrl,
     openrouterApiKey,
     openrouterModel,
+    openrouterFallbackModels,
     openrouterSiteUrl,
     openrouterSiteName,
     requestTimeoutMs,
