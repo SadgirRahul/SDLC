@@ -6,6 +6,7 @@ import { PHASES, isPhaseOpen, phaseStatusLabel } from "./phases/phaseMeta";
 import RequirementsPhase from "./phases/RequirementsPhase";
 import PhasePlaceholder from "./phases/PhasePlaceholder";
 import DesignPhase from "./phases/DesignPhase";
+import DevelopmentPhase from "./phases/DevelopmentPhase";
 import { apiErrorMessage, getProject } from "../services/projectsApi";
 
 const statusTone = {
@@ -134,6 +135,8 @@ const ProjectWorkspace = () => {
             <RequirementsPhase project={project} onProjectChange={refreshProject} />
           ) : phase === "design" ? (
             <DesignPhase project={project} onProjectChange={refreshProject} />
+          ) : phase === "development" ? (
+            <DevelopmentPhase project={project} onProjectChange={refreshProject} />
           ) : (
             <PhasePlaceholder project={project} meta={meta} />
           )}

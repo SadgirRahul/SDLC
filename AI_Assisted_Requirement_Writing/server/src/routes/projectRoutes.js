@@ -33,4 +33,8 @@ router.post("/:projectId/requirements/revise", c.startRevision);
 // Design phase
 router.use("/:projectId/design", require("./designRoutes"));
 
+// Development phase
+router.put("/:projectId/repository", require("../controllers/developmentController").connectRepository);
+router.use("/:projectId/development", require("./developmentRoutes"));
+
 module.exports = router;

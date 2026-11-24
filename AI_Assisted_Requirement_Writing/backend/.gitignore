@@ -2,3 +2,6 @@
 __pycache__/
 *.py[cod]
 generated_requirements.json
+
+# Analysis service ESLint runner
+analysis/eslint/node_modules/

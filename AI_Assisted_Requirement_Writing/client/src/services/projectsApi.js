@@ -40,3 +40,18 @@ export const resetDesignDiagram = (id, key, index) =>
 export const approveDesign = (id) => axios.post(`${base}/${id}/design/approve`).then((r) => r.data);
 export const reviseDesign = (id) => axios.post(`${base}/${id}/design/revise`).then((r) => r.data);
 export const discardDesignDraft = (id) => axios.delete(`${base}/${id}/design/draft`);
+
+// ─── Development phase ─────────────────────────────────────────────────
+const apiRoot = `${API_BASE_URL}/api`;
+export const getIntegrationStatus = () => axios.get(`${apiRoot}/github/status`).then((r) => r.data);
+export const listGithubRepos = () => axios.get(`${apiRoot}/github/repos`).then((r) => r.data);
+export const listGithubBranches = (owner, repo) =>
+  axios.get(`${apiRoot}/github/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/branches`).then((r) => r.data);
+export const connectRepository = (id, repo) => axios.put(`${base}/${id}/repository`, repo).then((r) => r.data);
+export const getDevelopment = (id) => axios.get(`${base}/${id}/development`).then((r) => r.data);
+export const getDevelopmentSet = (id, setId) => axios.get(`${base}/${id}/development/sets/${setId}`).then((r) => r.data);
+export const analyzeRepository = (id) => axios.post(`${base}/${id}/development/analyze`).then((r) => r.data);
+export const updateFinding = (id, findingId, body) =>
+  axios.patch(`${base}/${id}/development/draft/findings/${encodeURIComponent(findingId)}`, body).then((r) => r.data);
+export const approveDevelopment = (id) => axios.post(`${base}/${id}/development/approve`).then((r) => r.data);
+export const discardDevelopmentDraft = (id) => axios.delete(`${base}/${id}/development/draft`);

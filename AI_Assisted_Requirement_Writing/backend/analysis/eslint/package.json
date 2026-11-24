@@ -1,0 +1,8 @@
+{
+  "name": "smart-sdlc-eslint-runner",
+  "private": true,
+  "description": "ESLint installation used by the Smart SDLC analysis service to lint analysed repositories with a fixed configuration.",
+  "dependencies": {
+    "eslint": "8.57.0"
+  }
+}

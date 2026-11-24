@@ -7,6 +7,7 @@ const cors = require("cors");
 const mongoose = require("mongoose");
 const requirementsRoutes = require("./routes/requirementsRoutes");
 const projectRoutes = require("./routes/projectRoutes");
+const githubRoutes = require("./routes/githubRoutes");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -64,6 +65,7 @@ app.get("/", (req, res) => {
 
 // Routes
 app.use("/api/projects", projectRoutes);
+app.use("/api/github", githubRoutes);
 app.use("/api", requirementsRoutes);
 
 // 404 handler

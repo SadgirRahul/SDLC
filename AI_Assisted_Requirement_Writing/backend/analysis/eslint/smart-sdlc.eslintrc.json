@@ -1,0 +1,17 @@
+{
+  "root": true,
+  "env": { "node": true, "browser": true, "es2022": true, "jest": true },
+  "parserOptions": { "ecmaVersion": "latest", "sourceType": "module", "ecmaFeatures": { "jsx": true } },
+  "extends": "eslint:recommended",
+  "rules": {
+    "eqeqeq": ["warn", "smart"],
+    "no-eval": "error",
+    "no-implied-eval": "error",
+    "no-new-func": "error",
+    "no-return-await": "warn",
+    "no-await-in-loop": "warn",
+    "complexity": ["warn", 10],
+    "max-depth": ["warn", 4],
+    "no-console": "off"
+  }
+}

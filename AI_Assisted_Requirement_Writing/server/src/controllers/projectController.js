@@ -3,6 +3,7 @@ const mongoose = require("mongoose");
 const Project = require("../models/Project");
 const RequirementSet = require("../models/RequirementSet");
 const DesignSet = require("../models/DesignSet");
+const DevelopmentSet = require("../models/DevelopmentSet");
 const { parseFile } = require("../services/fileParser");
 const { generateFromText, rescore } = require("../services/requirementsPipeline");
 const { isUpstreamLlmError } = require("../utils/llmErrors");
@@ -92,7 +93,7 @@ const setDetail = (set) =>
  *   Design       → needs approved requirements
  *   Development  → needs an approved design
  */
-const computePhases = ({ draft, approved, designDraft, designApproved }) => {
+const computePhases = ({ draft, approved, designDraft, designApproved, devDraft, devApproved }) => {
   const requirementsStatus = approved ? "approved" : draft ? "draft" : "not_started";
   return PHASES.map((key, index) => {
     if (key === "requirements") {
@@ -122,9 +123,23 @@ const computePhases = ({ draft, approved, designDraft, designApproved }) => {
       return { ...base, status: "ready" };
     }
     if (key === "development") {
-      return designApproved
-        ? { key, status: "ready", inputVersion: designApproved.version }
-        : { key, status: "locked", order: index + 1 };
+      if (!designApproved) return { key, status: "locked", order: index + 1 };
+      const base = { key, inputVersion: designApproved.version, hasDraft: !!devDraft };
+      if (devApproved) {
+        return {
+          ...base,
+          status: "approved",
+          approvedVersion: devApproved.version,
+          stale:
+            (approved && approved.version > devApproved.requirementsVersion) || designApproved.version > devApproved.designVersion,
+          generating: devDraft?.generation?.status === "running",
+        };
+      }
+      if (devDraft) return { ...base, status: devDraft.generation?.status === "running" ? "generating" : "draft" };
+      return { ...base, status: "ready" };
+    }
+    if (key === "testing") {
+      return devApproved ? { key, status: "ready", inputVersion: devApproved.version } : { key, status: "locked", order: index + 1 };
     }
     return { key, status: "locked", order: index + 1 };
   });
@@ -132,16 +147,20 @@ const computePhases = ({ draft, approved, designDraft, designApproved }) => {
 
 /** Current draft + latest approved of each phase for one project. */
 const loadPhaseState = async (projectId) => {
-  const [draft, approved, designDraft, designApproved] = await Promise.all([
+  const [draft, approved, designDraft, designApproved, devDraft, devApproved] = await Promise.all([
     getDraft(projectId),
     getLatestApproved(projectId),
     DesignSet.findOne({ project: projectId, status: "draft" }).select("generation.status requirementsVersion"),
     DesignSet.findOne({ project: projectId, status: "approved" }).sort({ version: -1 }).select("version requirementsVersion"),
+    DevelopmentSet.findOne({ project: projectId, status: "draft" }).select("generation.status"),
+    DevelopmentSet.findOne({ project: projectId, status: "approved" })
+      .sort({ version: -1 })
+      .select("version requirementsVersion designVersion"),
   ]);
-  return { draft, approved, designDraft, designApproved };
+  return { draft, approved, designDraft, designApproved, devDraft, devApproved };
 };
 
-const projectSummary = (project, { draft, approved, designDraft, designApproved }) => ({
+const projectSummary = (project, { draft, approved, designDraft, designApproved, devDraft, devApproved }) => ({
   id: project._id,
   name: project.name,
   description: project.description,
@@ -154,7 +173,10 @@ const projectSummary = (project, { draft, approved, designDraft, designApproved 
     hasDraft: !!draft,
     counts: counts((draft || approved)?.requirements),
   },
-  phases: computePhases({ draft, approved, designDraft, designApproved }),
+  repository: project.repository?.name
+    ? { owner: project.repository.owner, name: project.repository.name, branch: project.repository.branch }
+    : null,
+  phases: computePhases({ draft, approved, designDraft, designApproved, devDraft, devApproved }),
 });
 
 const handle = (fn) => async (req, res) => {
@@ -181,12 +203,23 @@ const listProjects = handle(async (req, res) => {
     .select("project status version requirementsVersion generation.status")
     .lean();
 
+  const devs = await DevelopmentSet.find({ project: { $in: ids }, status: { $in: ["draft", "approved"] } })
+    .select("project status version requirementsVersion designVersion generation.status")
+    .lean();
+
   const byProject = new Map();
   const entryFor = (projectId) => {
     const key = String(projectId);
-    if (!byProject.has(key)) byProject.set(key, { draft: null, approved: null, designDraft: null, designApproved: null });
+    if (!byProject.has(key)) {
+      byProject.set(key, { draft: null, approved: null, designDraft: null, designApproved: null, devDraft: null, devApproved: null });
+    }
     return byProject.get(key);
   };
+  for (const d of devs) {
+    const entry = entryFor(d.project);
+    if (d.status === "draft") entry.devDraft = d;
+    if (d.status === "approved" && (!entry.devApproved || d.version > entry.devApproved.version)) entry.devApproved = d;
+  }
   for (const s of sets) {
     const entry = entryFor(s.project);
     if (s.status === "draft") entry.draft = s;
@@ -236,6 +269,7 @@ const deleteProject = handle(async (req, res) => {
   const project = await loadProject(req.params.projectId);
   await RequirementSet.deleteMany({ project: project._id });
   await DesignSet.deleteMany({ project: project._id });
+  await DevelopmentSet.deleteMany({ project: project._id });
   await project.deleteOne();
   res.status(204).end();
 });

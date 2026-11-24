@@ -1,0 +1,93 @@
+# Smart SDLC custom Semgrep rules for JavaScript / Node.js.
+#
+# The community rule packs (p/javascript, p/nodejs, p/sql-injection, p/secrets) use taint
+# tracking within a single file. In layered apps the request input arrives in a controller
+# while the dangerous call sits in a service, so those rules miss it. These rules match the
+# dangerous construct itself, whatever the data source, at the cost of some false positives.
+# They are generic: nothing here is specific to one project.
+rules:
+  - id: sql-built-by-string-concatenation
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      SQL query is built by concatenating or interpolating values. If any part comes from user
+      input this is SQL injection. Use parameterised queries (bind parameters / replacements).
+    metadata:
+      category: security
+      cwe: "CWE-89: SQL Injection"
+      owasp: "A03:2021 Injection"
+      smart_sdlc_severity: critical
+    patterns:
+      - pattern-either:
+          - pattern: $DB.query($A + $B, ...)
+          - pattern: $DB.query(`...${$X}...`, ...)
+          - pattern: |
+              $SQL = $A + $B;
+              ...
+              $DB.query($SQL, ...);
+          - pattern: |
+              const $SQL = $A + $B;
+              ...
+              $DB.query($SQL, ...);
+          - pattern: |
+              const $SQL = `...${$X}...`;
+              ...
+              $DB.query($SQL, ...);
+      - metavariable-regex:
+          metavariable: $DB
+          regex: (?i).*(sequelize|db|pool|client|knex|connection|conn|pg|mysql).*
+
+  - id: hardcoded-secret-in-object
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      A secret (key, token, password) is hardcoded in source code. Anyone with access to the
+      repository can read it. Load it from an environment variable or a secrets manager.
+    metadata:
+      category: security
+      cwe: "CWE-798: Use of Hard-coded Credentials"
+      smart_sdlc_severity: high
+    patterns:
+      - pattern-either:
+          - pattern: |
+              {..., $KEY: "$VALUE", ...}
+          - pattern: |
+              const $KEY = "$VALUE";
+      - metavariable-regex:
+          metavariable: $KEY
+          regex: (?i).*(secret|passwd|password|api_?key|private_?key|access_?token|auth_?token|jwt_?key).*
+      - metavariable-regex:
+          metavariable: $VALUE
+          regex: ^.{8,}$
+      - focus-metavariable: $KEY
+
+  - id: stack-trace-in-response
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >-
+      The error's stack trace is sent to the client. It reveals file paths, library versions and
+      internal logic. Log it on the server and return a generic message instead.
+    metadata:
+      category: security
+      cwe: "CWE-209: Information Exposure Through an Error Message"
+      smart_sdlc_severity: medium
+    pattern-either:
+      - pattern: '$RES.json({..., stack: $ERR.stack, ...})'
+      - pattern: '$RES.status($S).json({..., stack: $ERR.stack, ...})'
+      - pattern: '$RES.send($ERR.stack)'
+
+  - id: plaintext-password-comparison
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      A password is compared as plain text, which means passwords are stored unhashed. Store a
+      bcrypt/argon2 hash and verify with bcrypt.compare (or equivalent).
+    metadata:
+      category: security
+      cwe: "CWE-256: Plaintext Storage of a Password"
+      smart_sdlc_severity: critical
+    pattern-either:
+      - pattern: $U.password !== $P
+      - pattern: $U.password === $P
+      - pattern: $U.password != $P
+      - pattern: $U.password == $P

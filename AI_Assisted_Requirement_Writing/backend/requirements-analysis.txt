@@ -1,0 +1,10 @@
+# Smart SDLC analysis service (Phase 3). Install into the project venv:
+#   ..\..\.venv\Scripts\python.exe -m pip install -r requirements-analysis.txt
+# Then install the ESLint runner:  cd analysis/eslint && npm install
+fastapi>=0.110
+uvicorn>=0.29
+pydantic>=2
+semgrep==1.184.0
+pylint==3.3.4
+bandit==1.8.3
+radon==6.0.1
