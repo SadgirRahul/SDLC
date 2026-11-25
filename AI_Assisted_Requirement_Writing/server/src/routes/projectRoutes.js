@@ -40,4 +40,7 @@ router.use("/:projectId/development", require("./developmentRoutes"));
 // Testing phase
 router.use("/:projectId/testing", require("./testingRoutes"));
 
+// Deployment phase
+router.use("/:projectId/deployment", require("./deploymentRoutes"));
+
 module.exports = router;

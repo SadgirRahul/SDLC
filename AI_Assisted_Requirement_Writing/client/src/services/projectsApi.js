@@ -63,3 +63,10 @@ export const generateTests = (id) => axios.post(`${base}/${id}/testing/generate`
 export const runTestsOnGithub = (id) => axios.post(`${base}/${id}/testing/run`).then((r) => r.data);
 export const approveTesting = (id) => axios.post(`${base}/${id}/testing/approve`).then((r) => r.data);
 export const discardTestingDraft = (id) => axios.delete(`${base}/${id}/testing/draft`);
+
+// ─── Deployment phase ──────────────────────────────────────────────────
+export const getDeployment = (id) => axios.get(`${base}/${id}/deployment`).then((r) => r.data);
+export const getDeploymentSet = (id, setId) => axios.get(`${base}/${id}/deployment/sets/${setId}`).then((r) => r.data);
+export const assessDeployment = (id) => axios.post(`${base}/${id}/deployment/assess`).then((r) => r.data);
+export const approveDeployment = (id, body = {}) => axios.post(`${base}/${id}/deployment/approve`, body).then((r) => r.data);
+export const discardDeploymentDraft = (id) => axios.delete(`${base}/${id}/deployment/draft`);

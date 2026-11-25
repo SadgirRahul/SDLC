@@ -1,0 +1,361 @@
+import React, { useState } from "react";
+import { AlertOctagon, AlertTriangle, Bot, Check, CheckCircle2, ChevronDown, ChevronRight, Copy, Download, ExternalLink, FileCode2, Info, ShieldAlert, XCircle } from "lucide-react";
+
+const Card = ({ title, right, children }) => (
+  <section className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+    {title || right ? (
+      <div className="flex flex-wrap items-center gap-2">
+        {title ? <h3 className="text-sm font-semibold text-slate-900">{title}</h3> : null}
+        {right ? <div className="ml-auto flex flex-wrap items-center gap-2">{right}</div> : null}
+      </div>
+    ) : null}
+    {children}
+  </section>
+);
+
+const Table = ({ head, children }) => (
+  <div className="overflow-x-auto rounded-lg border border-slate-200">
+    <table className="w-full min-w-[640px] border-collapse text-left text-sm">
+      <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
+        <tr>
+          {head.map((h) => (
+            <th key={h} className="px-3 py-2 font-semibold">
+              {h}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-slate-100 align-top">{children}</tbody>
+    </table>
+  </div>
+);
+
+export const DECISION = {
+  go: { label: "GO", text: "Ready to deploy", style: "bg-emerald-600 text-white", ring: "border-emerald-300 bg-emerald-50", Icon: CheckCircle2 },
+  "go-with-risks": { label: "GO WITH RISKS", text: "Can be deployed, but known risks remain", style: "bg-amber-500 text-white", ring: "border-amber-300 bg-amber-50", Icon: AlertTriangle },
+  "no-go": { label: "NO-GO", text: "Not ready: fix the blockers first", style: "bg-red-600 text-white", ring: "border-red-300 bg-red-50", Icon: AlertOctagon },
+};
+
+const CATEGORY_LABEL = { codeReview: "Code review", testing: "Testing", security: "Security", configuration: "Configuration" };
+const scoreTone = (n) => (n >= 80 ? "bg-emerald-500" : n >= 50 ? "bg-amber-500" : "bg-red-500");
+
+// ─── Readiness ─────────────────────────────────────────────────────────
+export const ReadinessTab = ({ ctx }) => {
+  const r = ctx.set.readiness;
+  if (!r) return <Card><p className="text-sm text-slate-500">The readiness assessment did not complete.</p></Card>;
+  const d = DECISION[r.decision];
+  return (
+    <div className="flex flex-col gap-4">
+      <section className={`flex flex-wrap items-center gap-5 rounded-xl border-2 px-5 py-5 ${d.ring}`}>
+        <span className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-lg font-bold ${d.style}`}>
+          <d.Icon size={20} /> {d.label}
+        </span>
+        <div className="flex flex-col">
+          <span className="text-base font-semibold text-slate-900">{d.text}</span>
+          <span className="text-sm text-slate-600">
+            Readiness score <strong className="tabular-nums">{r.score}/100</strong> (GO needs ≥ {r.threshold}, no blockers and no open high-severity issues).
+            Decided by fixed rules, not by the AI.
+          </span>
+        </div>
+      </section>
+
+      <Card title="Category scores">
+        <div className="grid gap-3 sm:grid-cols-2">
+          {Object.entries(r.categories).map(([k, v]) => (
+            <div key={k} className="flex flex-col gap-1">
+              <div className="flex justify-between text-sm">
+                <span className="text-slate-700">
+                  {CATEGORY_LABEL[k]} <span className="text-xs text-slate-400">· weight {Math.round(r.weights[k] * 100)}%</span>
+                </span>
+                <span className="font-semibold tabular-nums text-slate-900">{v}</span>
+              </div>
+              <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+                <div className={`h-full ${scoreTone(v)}`} style={{ width: `${v}%` }} />
+              </div>
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      <Card title={`Blockers (${r.blockers.length})`}>
+        {r.blockers.length ? (
+          <ul className="flex flex-col gap-2">
+            {r.blockers.map((b, i) => (
+              <li key={i} className="flex gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm">
+                <XCircle size={15} className="mt-0.5 shrink-0 text-red-600" />
+                <span>
+                  <span className="text-xs font-semibold uppercase tracking-wide text-red-500">{b.source} · </span>
+                  <span className="font-medium text-red-900">{b.title}</span>
+                  {b.detail ? <span className="block text-xs text-red-800">{b.detail}</span> : null}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="flex items-center gap-2 text-sm text-emerald-700">
+            <CheckCircle2 size={15} /> Nothing blocks this release.
+          </p>
+        )}
+      </Card>
+
+      <Card title={`Risks (${r.risks.length})`}>
+        {r.risks.length ? (
+          <ul className="flex flex-col gap-1.5 text-sm">
+            {r.risks.map((x, i) => (
+              <li key={i} className="flex gap-2 text-amber-900">
+                <AlertTriangle size={14} className="mt-0.5 shrink-0 text-amber-600" />
+                <span>
+                  <span className="text-xs font-semibold uppercase tracking-wide text-amber-600">{x.source} · </span>
+                  {x.title}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-slate-500">No known risks.</p>
+        )}
+      </Card>
+    </div>
+  );
+};
+
+// ─── Report ────────────────────────────────────────────────────────────
+const EFFORT = { small: "bg-emerald-50 text-emerald-700", medium: "bg-amber-50 text-amber-700", large: "bg-red-50 text-red-700" };
+const STAGES = [
+  ["before", "Before deployment"],
+  ["deploy", "Deployment"],
+  ["after", "After deployment"],
+  ["rollback", "If something goes wrong"],
+];
+
+export const ReportTab = ({ ctx }) => {
+  const rep = ctx.set.report;
+  if (!rep) return <Card><p className="text-sm text-slate-500">The written report was not generated (the AI step failed). The decision above still stands; run the assessment again to get the report.</p></Card>;
+  return (
+    <div className="flex flex-col gap-4">
+      <Card title="Summary" right={<span className="inline-flex items-center gap-1 text-xs text-violet-700"><Bot size={12} /> Written by AI from the computed results</span>}>
+        <p className="text-sm leading-6 text-slate-700">{rep.summary}</p>
+      </Card>
+      <Card title="Remediation plan">
+        <ol className="flex flex-col gap-2">
+          {rep.remediation.map((a, i) => (
+            <li key={i} className="flex gap-3 rounded-md border border-slate-200 px-3 py-2 text-sm">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600">{i + 1}</span>
+              <span className="flex-1">
+                <span className="font-medium text-slate-900">{a.title}</span>
+                {a.why ? <span className="block text-xs text-slate-600">{a.why}</span> : null}
+              </span>
+              <span className="flex shrink-0 flex-col items-end gap-1">
+                {a.blocking ? <span className="rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">Blocker</span> : null}
+                <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${EFFORT[a.effort]}`}>{a.effort}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      </Card>
+      <ChecklistCard items={rep.checklist} />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card title="Rollback plan">
+          <p className="text-sm leading-6 text-slate-700">{rep.rollbackPlan || "—"}</p>
+        </Card>
+        <Card title="What to monitor after release">
+          <ul className="flex list-disc flex-col gap-1 pl-5 text-sm text-slate-700">
+            {(rep.monitoring || []).map((m, i) => (
+              <li key={i}>{m}</li>
+            ))}
+          </ul>
+        </Card>
+      </div>
+    </div>
+  );
+};
+
+const ChecklistCard = ({ items }) => {
+  const [done, setDone] = useState({});
+  const total = items.length;
+  const completed = Object.values(done).filter(Boolean).length;
+  return (
+    <Card title="Deployment checklist" right={<span className="text-xs text-slate-500">{completed}/{total} ticked (not saved)</span>}>
+      <div className="grid gap-4 lg:grid-cols-2">
+        {STAGES.map(([stage, label]) => {
+          const list = items.map((x, i) => ({ ...x, i })).filter((x) => x.stage === stage);
+          if (!list.length) return null;
+          return (
+            <div key={stage} className="flex flex-col gap-1.5">
+              <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</h4>
+              {list.map((x) => (
+                <label key={x.i} className="flex cursor-pointer items-start gap-2 rounded-md px-2 py-1 text-sm hover:bg-slate-50">
+                  <input type="checkbox" checked={!!done[x.i]} onChange={() => setDone((d) => ({ ...d, [x.i]: !d[x.i] }))} className="mt-1 h-4 w-4 rounded border-slate-300" />
+                  <span className={done[x.i] ? "text-slate-400 line-through" : "text-slate-800"}>
+                    {x.item}
+                    {x.detail ? <span className="block text-xs text-slate-500">{x.detail}</span> : null}
+                  </span>
+                </label>
+              ))}
+            </div>
+          );
+        })}
+      </div>
+    </Card>
+  );
+};
+
+// ─── Checks ────────────────────────────────────────────────────────────
+const CHECK_STATUS = {
+  pass: { label: "Pass", style: "bg-emerald-50 text-emerald-700 border-emerald-200", Icon: CheckCircle2 },
+  warn: { label: "Warning", style: "bg-amber-50 text-amber-700 border-amber-200", Icon: AlertTriangle },
+  fail: { label: "Fail", style: "bg-red-50 text-red-700 border-red-200", Icon: XCircle },
+  info: { label: "Info", style: "bg-slate-50 text-slate-600 border-slate-200", Icon: Info },
+};
+
+export const ChecksTab = ({ ctx }) => {
+  const order = { fail: 0, warn: 1, info: 2, pass: 3 };
+  const checks = [...(ctx.set.checks || [])].sort((a, b) => order[a.status] - order[b.status]);
+  return (
+    <Card title={`Configuration and security checks (${checks.length})`}>
+      <p className="-mt-1 text-xs text-slate-500">Read from the tested commit's files and the earlier phases. Nothing is executed.</p>
+      <Table head={["Status", "Check", "Details", "How to fix"]}>
+        {checks.map((c) => {
+          const st = CHECK_STATUS[c.status];
+          return (
+            <tr key={c.id}>
+              <td className="px-3 py-2">
+                <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium ${st.style}`}>
+                  <st.Icon size={12} /> {st.label}
+                </span>
+                {c.blocking && c.status === "fail" ? <span className="mt-1 block text-[10px] font-bold uppercase text-red-600">Blocks release</span> : null}
+              </td>
+              <td className="px-3 py-2">
+                <span className="font-medium text-slate-900">{c.title}</span>
+                <span className="block text-xs capitalize text-slate-400">{c.category}</span>
+              </td>
+              <td className="px-3 py-2 text-slate-600">
+                {c.detail}
+                {c.files?.length ? <span className="mt-1 block font-mono text-[11px] text-slate-400">{c.files.join(", ")}</span> : null}
+              </td>
+              <td className="px-3 py-2 text-xs text-slate-600">{c.status === "pass" || c.status === "info" ? "—" : c.fix}</td>
+            </tr>
+          );
+        })}
+      </Table>
+    </Card>
+  );
+};
+
+// ─── Dependencies ──────────────────────────────────────────────────────
+const VULN_STYLE = { critical: "bg-red-600 text-white", high: "bg-red-100 text-red-800", moderate: "bg-amber-100 text-amber-800", low: "bg-slate-100 text-slate-700" };
+
+export const DependenciesTab = ({ ctx }) => {
+  const a = ctx.set.audit;
+  if (!a) return <Card><p className="text-sm text-slate-500">The dependency audit did not run.</p></Card>;
+  return (
+    <div className="flex flex-col gap-4">
+      <Card title="Dependency audit">
+        <div className="flex flex-wrap gap-2">
+          {["critical", "high", "moderate", "low"].map((s) => (
+            <span key={s} className={`rounded-md px-3 py-1.5 text-sm font-semibold ${VULN_STYLE[s]}`}>
+              {a.counts?.[s] || 0} {s}
+            </span>
+          ))}
+        </div>
+        <ul className="text-xs text-slate-500">
+          {(a.runs || []).map((r) => (
+            <li key={r.tool}>
+              <span className="font-medium text-slate-700">{r.tool}</span>: {r.status} · {r.detail}
+            </li>
+          ))}
+          {!a.runs?.length ? <li>No dependency manifest (package.json / requirements.txt) found.</li> : null}
+        </ul>
+      </Card>
+      {a.vulnerabilities?.length ? (
+        <Card title="Vulnerable packages">
+          <Table head={["Severity", "Package", "Issue", "Fix"]}>
+            {a.vulnerabilities.map((v, i) => (
+              <tr key={`${v.package}-${i}`}>
+                <td className="px-3 py-2">
+                  <span className={`rounded px-1.5 py-0.5 text-[11px] font-bold uppercase ${VULN_STYLE[v.severity]}`}>{v.severity}</span>
+                </td>
+                <td className="px-3 py-2">
+                  <span className="font-mono text-xs text-slate-900">{v.package}</span>
+                  <span className="block text-[11px] text-slate-400">
+                    {v.range} · {v.direct ? "direct" : "indirect"} dependency
+                  </span>
+                </td>
+                <td className="px-3 py-2 text-slate-700">
+                  {v.title}
+                  {v.advisory ? (
+                    <a href={v.advisory} target="_blank" rel="noreferrer" className="ml-1 inline-flex items-center gap-0.5 text-xs text-[#185fa5] no-underline hover:underline">
+                      advisory <ExternalLink size={10} />
+                    </a>
+                  ) : null}
+                </td>
+                <td className="px-3 py-2 text-xs text-slate-600">{v.fix}</td>
+              </tr>
+            ))}
+          </Table>
+        </Card>
+      ) : (
+        <Card>
+          <p className="flex items-center gap-2 text-sm text-emerald-700">
+            <ShieldAlert size={15} /> No known vulnerabilities in the declared dependencies.
+          </p>
+        </Card>
+      )}
+    </div>
+  );
+};
+
+// ─── Suggested files ───────────────────────────────────────────────────
+const FileCard = ({ file, defaultOpen }) => {
+  const [open, setOpen] = useState(defaultOpen);
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(file.content);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      setCopied(false);
+    }
+  };
+  const download = () => {
+    const url = URL.createObjectURL(new Blob([file.content], { type: "text/plain" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = file.path.split("/").pop();
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+  return (
+    <article className="rounded-lg border border-slate-200 bg-white">
+      <div className="flex flex-wrap items-center gap-2 px-4 py-3">
+        <button type="button" onClick={() => setOpen((o) => !o)} className="flex flex-1 items-center gap-2 text-left" aria-expanded={open}>
+          {open ? <ChevronDown size={15} className="text-slate-400" /> : <ChevronRight size={15} className="text-slate-400" />}
+          <FileCode2 size={15} className="text-[#185fa5]" />
+          <span className="font-mono text-sm text-slate-900">{file.path}</span>
+          <span className="text-xs text-slate-500">{file.reason}</span>
+        </button>
+        <button type="button" onClick={copy} className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1 text-xs text-slate-600 hover:bg-slate-50">
+          {copied ? <Check size={12} /> : <Copy size={12} />} {copied ? "Copied" : "Copy"}
+        </button>
+        <button type="button" onClick={download} className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1 text-xs text-slate-600 hover:bg-slate-50">
+          <Download size={12} /> Download
+        </button>
+      </div>
+      {open ? <pre className="overflow-x-auto border-t border-slate-100 bg-slate-900 p-4 font-mono text-xs leading-5 text-slate-100">{file.content}</pre> : null}
+    </article>
+  );
+};
+
+export const FilesTab = ({ ctx }) => {
+  const files = ctx.set.suggestedFiles || [];
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-xs text-slate-500">
+        Generated from the repository (language, environment variables, port, health endpoint) for the checks that warned. They are suggestions:
+        review them and add them to your repository yourself. Nothing is pushed.
+      </p>
+      {files.length ? files.map((f, i) => <FileCard key={f.path} file={f} defaultOpen={i === 0} />) : <Card><p className="text-sm text-slate-500">No files to suggest: the repository already has what the checks look for.</p></Card>}
+    </div>
+  );
+};
