@@ -36,7 +36,6 @@ const AUTOSAVE_DELAY_MS = 800;
 const VIEWS = [
   { key: "list", label: "List" },
   { key: "edit", label: "Edit" },
-  { key: "analysis", label: "Analysis" },
   { key: "tree", label: "Tree" },
 ];
 
@@ -606,7 +605,7 @@ const RequirementsPhase = ({ project, onProjectChange }) => {
                 <RequirementsOutput
                   requirements={generating ? null : localReqs}
                   isLoading={generating}
-                  view={view === "analysis" ? "analysis" : "list"}
+                  view="list"
                   showExportButton={false}
                   onRequirementsChange={isDraft ? handleEdit : undefined}
                 />
