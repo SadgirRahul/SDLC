@@ -18,7 +18,7 @@ const Logo = () => (
  * @param {{ crumbs?: {label: string, to?: string}[], right?: React.ReactNode }} props
  */
 const AppHeader = ({ crumbs = [], right = null }) => (
-  <header className="bg-[#0f2040]">
+  <header className="sticky top-0 z-40 bg-[#0f2040]">
     <div className="h-[3px] bg-gradient-to-r from-[#185fa5] via-[#1d9e75] to-[#534ab7]" />
     <div className="flex h-14 items-center gap-4 px-4 sm:px-7">
       <Link to="/" className="flex items-center gap-2.5 no-underline" title="All projects">

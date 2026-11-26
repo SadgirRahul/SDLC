@@ -161,7 +161,7 @@ const DevelopmentPhase = ({ project, onProjectChange }) => {
 
   return (
     <div className="flex flex-col">
-      <div className="flex flex-wrap items-center gap-3 border-b border-slate-200 bg-white px-4 py-3 sm:px-8">
+      <div className="sticky top-[59px] z-30 flex flex-wrap items-center gap-3 border-b border-slate-200 bg-white/95 px-4 py-3 shadow-sm backdrop-blur sm:px-8">
         <h1 className="flex items-center gap-2 text-base font-semibold text-slate-900">
           <Code2 size={17} className="text-[#185fa5]" /> Development
         </h1>
