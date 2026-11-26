@@ -15,7 +15,7 @@ const CHECKS = [
 ];
 
 /** T / S / C marks: green when the check passes, amber when it fails. */
-const CheckMarks = ({ signals }) =>
+export const CheckMarks = ({ signals }) =>
   signals ? (
     <span className="flex gap-1">
       {CHECKS.map((c) => {
