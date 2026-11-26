@@ -137,7 +137,7 @@ export const Preview = ({ code, fit, onSvg }) => {
  * A diagram card: rendered view, code view with live preview, SVG/PNG export, and
  * (for drafts) editing with save / reset-to-generated.
  */
-const MermaidDiagram = ({ title, description, diagram, diagramKey, covers, reqLookup, editable, onSave, onReset, onAiPropose, onAiAccept, editInfo, actions }) => {
+const MermaidDiagram = ({ title, description, diagram, diagramKey, covers, reqLookup, editable, onSave, onReset, onAiPropose, onAiAccept, onStartEdit, editInfo, actions }) => {
   const code = diagram?.code || "";
   const [tab, setTab] = useState("diagram");
   const [fit, setFit] = useState(true);
@@ -201,22 +201,31 @@ const MermaidDiagram = ({ title, description, diagram, diagramKey, covers, reqLo
           {covers?.length ? <ReqChips ids={covers} lookup={reqLookup} className="mt-2" /> : null}
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          {editable && onAiPropose ? (
+          {onAiPropose && (editable || onStartEdit) ? (
             <button
               type="button"
-              onClick={() => setAiOpen((o) => !o)}
+              disabled={!!busy}
+              onClick={() =>
+                editable
+                  ? setAiOpen((o) => !o)
+                  : run("start", async () => {
+                      await onStartEdit();
+                      setAiOpen(true);
+                    })
+              }
+              title={editable ? "Describe a change and let the AI redraw this diagram" : "Opens a revision draft, then lets you describe a change"}
               aria-expanded={aiOpen}
               className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold ${
                 aiOpen ? "bg-violet-600 text-white" : "border border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100"
               }`}
             >
-              <Sparkles size={12} /> Ask AI
+              {busy === "start" ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />} Ask AI
             </button>
           ) : null}
           <div className="flex rounded-md border border-slate-200 p-0.5 text-xs" role="tablist" aria-label={`${title} view`}>
             {[
               ["diagram", "Diagram"],
-              ["code", editable ? "Edit code" : "Code"],
+              ["code", editable || onStartEdit ? "Edit code" : "Code"],
             ].map(([key, label]) => (
               <button
                 key={key}
@@ -271,6 +280,16 @@ const MermaidDiagram = ({ title, description, diagram, diagramKey, covers, reqLo
             <label htmlFor={textareaId} className="text-xs font-medium text-slate-500">
               Mermaid code {editable ? "(changes preview live; save to keep them)" : "(read-only)"}
             </label>
+            {!editable && onStartEdit ? (
+              <button
+                type="button"
+                disabled={!!busy}
+                onClick={() => run("start", onStartEdit)}
+                className="inline-flex items-center gap-1.5 self-start rounded-md bg-[#185fa5] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0f4d89] disabled:opacity-50"
+              >
+                {busy === "start" ? <Loader2 size={12} className="animate-spin" /> : <Code2 size={12} />} Start editing (opens a revision draft)
+              </button>
+            ) : null}
             <textarea
               id={textareaId}
               value={draftCode}

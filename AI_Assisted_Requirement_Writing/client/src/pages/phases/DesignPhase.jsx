@@ -204,19 +204,45 @@ const DesignPhase = ({ project, onProjectChange }) => {
   const saveSection = async (target, value, index, source = "manual", instruction = "") =>
     replaceDraft(await saveDesignSection(projectId, { target, value, index, source, instruction }));
 
+  // An approved design can be edited straight away: the first edit opens a revision draft.
+  const canRevise = !historic && !running && current?.status === "approved" && !data?.draft;
+  const startEditing = async () => {
+    if (editable) return;
+    setBusy("revise");
+    setError("");
+    try {
+      await reviseDesign(projectId);
+      await load();
+      onProjectChange?.();
+    } catch (err) {
+      setError(apiErrorMessage(err));
+      throw err;
+    } finally {
+      setBusy("");
+    }
+  };
+
   const ctx = {
     set: current || {},
     lookup,
     editable,
+    onStartEdit: canRevise ? startEditing : null,
     onSaveSection: saveSection,
     onAiPropose: (diagram, instruction, index) => aiEditDesignDiagram(projectId, { diagram, instruction, index }),
     edit: (target) =>
-      editable ? (
+      editable || canRevise ? (
         <button
           type="button"
-          onClick={() => setEditing(target)}
+          onClick={async () => {
+            try {
+              await startEditing();
+              setEditing(target);
+            } catch {
+              /* error shown in the page banner */
+            }
+          }}
           disabled={!!busy}
-          title="Edit this section by hand"
+          title={editable ? "Edit this section by hand" : `Design v${current?.version} is approved: this opens a revision draft to edit`}
           className="inline-flex items-center gap-1 rounded-md border border-[#185fa5]/30 bg-[#185fa5]/5 px-2 py-1 text-xs font-semibold text-[#185fa5] hover:bg-[#185fa5]/10 disabled:opacity-50"
         >
           <Pencil size={12} /> Edit
@@ -505,7 +531,7 @@ const DesignPhase = ({ project, onProjectChange }) => {
 
             {!editable && !running ? (
               <p className="flex items-center gap-1.5 text-xs text-slate-500">
-                <Lock size={12} /> {historic ? "Viewing an older version." : "Approved designs are read-only. Start a revision to edit diagrams."}
+                <Lock size={12} /> {historic ? "Viewing an older version." : "Approved designs are locked. Ask AI, Edit or Edit code opens a revision draft for you (or use Start revision)."}
               </p>
             ) : null}
 

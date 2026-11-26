@@ -63,7 +63,8 @@ const diagramProps = (ctx, key, index) => ({
   editInfo: ctx.set.edits?.[key === "sequences" ? `sequence:${index}` : DIAGRAM_TARGET[key]],
   onSave: (code) => ctx.onSaveDiagram(key, code, index),
   onReset: () => ctx.onResetDiagram(key, index),
-  onAiPropose: ctx.editable ? (instruction) => ctx.onAiPropose(key, instruction, index) : null,
+  onStartEdit: ctx.onStartEdit,
+  onAiPropose: (instruction) => ctx.onAiPropose(key, instruction, index),
   onAiAccept: (p) => ctx.onSaveSection(p.target, p.value, p.index ?? undefined, "ai", p.instruction),
 });
 
