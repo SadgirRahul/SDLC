@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { AlertTriangle, Bot, CheckCircle2, ChevronDown, ChevronRight, CircleDashed, ExternalLink, FileCode2, Hand, MinusCircle, XCircle } from "lucide-react";
+import { AlertTriangle, Bot, CheckCircle2, ChevronDown, ChevronRight, CircleDashed, ExternalLink, FileCode2, Hand, MinusCircle, Search, X, XCircle } from "lucide-react";
 import ReqChips from "../design/ReqChips";
 import TestGrid, { PassRing } from "../visual/TestGrid";
 
@@ -149,54 +149,230 @@ export const OverviewTab = ({ ctx }) => {
 };
 
 // ─── Acceptance cases ──────────────────────────────────────────────────
+const CASE_EDGE = { high: "border-l-red-500", medium: "border-l-amber-400", low: "border-l-slate-400" };
+const REQ_STATUS = {
+  passing: { label: "Tests passing", style: "bg-emerald-50 text-emerald-700 ring-emerald-200", dot: "bg-emerald-500" },
+  failing: { label: "Tests failing", style: "bg-red-50 text-red-700 ring-red-200", dot: "bg-red-500" },
+  untested: { label: "No automated test", style: "bg-slate-100 text-slate-600 ring-slate-200", dot: "bg-slate-400" },
+  manual: { label: "Manual check", style: "bg-sky-50 text-sky-700 ring-sky-200", dot: "bg-sky-500" },
+};
+
+/** Worst test status across the requirements a case verifies (from the latest run). */
+const caseStatus = (c, rows) => {
+  const order = ["failing", "untested", "manual", "passing"];
+  const found = (c.requirementIds || []).map((id) => rows.get(id)?.status).filter(Boolean);
+  return order.find((st) => found.includes(st)) || null;
+};
+
+const Gwt = ({ label, text, clamp }) => (
+  <p className={`text-xs leading-5 text-slate-600 ${clamp ? "line-clamp-2" : ""}`}>
+    <span className="mr-1 font-semibold uppercase text-[10px] tracking-wide text-slate-400">{label}</span>
+    {text}
+  </p>
+);
+
+const CaseCard = ({ c, status, lookup, onOpen }) => {
+  const st = REQ_STATUS[status];
+  return (
+    <button
+      type="button"
+      onClick={() => onOpen(c)}
+      className={`flex h-full flex-col gap-2 rounded-xl border border-l-4 border-slate-200 bg-white p-3.5 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-[#185fa5] ${
+        CASE_EDGE[c.priority] || CASE_EDGE.low
+      }`}
+    >
+      <span className="flex items-center gap-2">
+        <span className="font-mono text-xs font-bold text-slate-500">{c.id}</span>
+        <ReqChips ids={c.requirementIds} lookup={lookup} />
+        <span className="ml-auto inline-flex items-center gap-1 text-[11px] font-medium text-slate-500" title={c.automatable ? "Covered by generated code tests" : "Checked by hand"}>
+          {c.automatable ? <Bot size={12} className="text-emerald-600" /> : <Hand size={12} className="text-sky-600" />}
+          {c.automatable ? "Auto" : "Manual"}
+        </span>
+      </span>
+      <span className="line-clamp-2 text-sm font-semibold leading-5 text-slate-900">{c.title}</span>
+      <span className="flex flex-col gap-0.5">
+        <Gwt label="Given" text={c.given} clamp />
+        <Gwt label="When" text={c.when} clamp />
+        <Gwt label="Then" text={c.then} clamp />
+      </span>
+      <span className="mt-auto flex items-center gap-2 pt-1">
+        <span className="text-[11px] capitalize text-slate-400">{c.priority} priority</span>
+        {st ? (
+          <span className={`ml-auto inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ${st.style}`}>
+            <span className={`h-1.5 w-1.5 rounded-full ${st.dot}`} /> {st.label}
+          </span>
+        ) : null}
+      </span>
+    </button>
+  );
+};
+
+const CaseDetails = ({ c, status, rows, results, lookup, onClose }) => {
+  React.useEffect(() => {
+    const onKey = (e) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  const byKey = new Map((results || []).map((r) => [`${r.file}::${r.fullName}`, r]));
+  const tests = (c.requirementIds || []).flatMap((id) => (rows.get(id)?.tests || []).map((k) => byKey.get(k) || { fullName: k.split("::").pop(), status: "skipped" }));
+  const st = REQ_STATUS[status];
+  return (
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/40 p-4 sm:p-10" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <section role="dialog" aria-modal="true" aria-label={`${c.id} details`} className={`w-full max-w-2xl rounded-xl border-l-4 bg-white shadow-2xl ${CASE_EDGE[c.priority] || CASE_EDGE.low}`}>
+        <header className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-5 py-3">
+          <span className="font-mono text-sm font-bold text-slate-600">{c.id}</span>
+          <ReqChips ids={c.requirementIds} lookup={lookup} />
+          <span className="text-[11px] capitalize text-slate-400">{c.priority} priority · {c.type}</span>
+          <button type="button" onClick={onClose} className="ml-auto rounded p-1 text-slate-500 hover:bg-slate-100" aria-label="Close">
+            <X size={16} />
+          </button>
+        </header>
+        <div className="flex flex-col gap-4 px-5 py-4">
+          <h2 className="text-base font-semibold text-slate-900">{c.title}</h2>
+          <div className="flex flex-col gap-1.5 rounded-lg bg-slate-50 p-3">
+            {c.preconditions ? <Gwt label="Pre" text={c.preconditions} /> : null}
+            <Gwt label="Given" text={c.given} />
+            <Gwt label="When" text={c.when} />
+            <Gwt label="Then" text={c.then} />
+          </div>
+          <div className="flex flex-col gap-2">
+            <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+              {c.automatable ? "Automated tests for this requirement" : "How it is verified"}
+              {st ? <span className={`rounded-full px-2 py-0.5 text-[10px] normal-case ring-1 ${st.style}`}>{st.label}</span> : null}
+            </p>
+            {!c.automatable ? (
+              <p className="text-sm text-slate-600">Manual case: checked by a person, for example on the deployed system or its configuration.</p>
+            ) : tests.length ? (
+              <ul className="flex max-h-64 flex-col gap-1 overflow-y-auto">
+                {tests.map((t, i) => (
+                  <li key={i} className="flex items-start gap-2 text-xs">
+                    <ResultBadge status={t.status} />
+                    <span className="min-w-0">
+                      <span className="text-slate-700">{t.title || t.fullName}</span>
+                      {t.failureMessage ? <span className="block truncate font-mono text-[11px] text-red-600">{t.failureMessage.split("\n")[0]}</span> : null}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-slate-500">No automated test has run for this requirement yet.</p>
+            )}
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+};
+
 export const CasesTab = ({ ctx }) => {
   const cases = ctx.set.testCases || [];
+  const rows = useMemo(() => new Map((ctx.set.coverage?.rows || []).map((r) => [r.id, r])), [ctx.set.coverage]);
+  const [query, setQuery] = useState("");
+  const [req, setReq] = useState("");
+  const [kind, setKind] = useState(""); // "" | "auto" | "manual"
+  const [statusFilter, setStatusFilter] = useState("");
+  const [open, setOpen] = useState(null);
+
+  const reqIds = useMemo(
+    () => [...new Set(cases.flatMap((c) => c.requirementIds || []))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })),
+    [cases]
+  );
+  const withStatus = cases.map((c) => ({ c, status: caseStatus(c, rows) }));
+  const q = query.trim().toLowerCase();
+  const shown = withStatus.filter(
+    ({ c, status }) =>
+      (!q || `${c.id} ${c.title} ${c.given} ${c.when} ${c.then}`.toLowerCase().includes(q)) &&
+      (!req || (c.requirementIds || []).includes(req)) &&
+      (!kind || (kind === "auto" ? c.automatable : !c.automatable)) &&
+      (!statusFilter || status === statusFilter)
+  );
+  const count = (fn) => withStatus.filter(fn).length;
+  const chip = (active) =>
+    `inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition ${
+      active ? "border-[#185fa5] bg-[#185fa5] text-white" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+    }`;
+  const active = q || req || kind || statusFilter;
+
   return (
-    <Card title={`Acceptance test cases (${cases.length})`}>
-      <p className="-mt-1 text-xs text-slate-500">Plain-language scenarios for each approved requirement. Manual cases cover things code tests can't check, such as TLS or uptime.</p>
-      <Table head={["ID", "Requirement", "Scenario", "Type", "Automated?"]}>
-        {cases.map((c) => (
-          <tr key={c.id}>
-            <td className="whitespace-nowrap px-3 py-2 font-mono text-xs text-slate-500">{c.id}</td>
-            <td className="px-3 py-2">
-              <ReqChips ids={c.requirementIds} lookup={ctx.lookup} />
-            </td>
-            <td className="px-3 py-2">
-              <p className="font-medium text-slate-900">{c.title}</p>
-              <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-2 text-xs text-slate-600">
-                {c.preconditions ? (
-                  <>
-                    <dt className="font-semibold text-slate-400">Pre</dt>
-                    <dd>{c.preconditions}</dd>
-                  </>
-                ) : null}
-                <dt className="font-semibold text-slate-400">Given</dt>
-                <dd>{c.given}</dd>
-                <dt className="font-semibold text-slate-400">When</dt>
-                <dd>{c.when}</dd>
-                <dt className="font-semibold text-slate-400">Then</dt>
-                <dd>{c.then}</dd>
-              </dl>
-            </td>
-            <td className="px-3 py-2 text-xs capitalize text-slate-600">
-              {c.type}
-              <span className="block text-slate-400">{c.priority}</span>
-            </td>
-            <td className="px-3 py-2">
-              {c.automatable ? (
-                <span className="inline-flex items-center gap-1 text-xs text-emerald-700">
-                  <Bot size={12} /> Automatable
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 text-xs text-slate-500">
-                  <Hand size={12} /> Manual
-                </span>
-              )}
-            </td>
-          </tr>
-        ))}
-      </Table>
-    </Card>
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="relative min-w-[200px] flex-1">
+            <span className="sr-only">Search test cases</span>
+            <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search test cases…"
+              className="w-full rounded-md border border-slate-300 py-1.5 pl-8 pr-2 text-sm focus:border-[#185fa5] focus:outline-none focus:ring-2 focus:ring-[#185fa5]/20"
+            />
+          </label>
+          <select
+            value={req}
+            onChange={(e) => setReq(e.target.value)}
+            aria-label="Filter by requirement"
+            className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-700 focus:border-[#185fa5] focus:outline-none"
+          >
+            <option value="">All requirements</option>
+            {reqIds.map((id) => (
+              <option key={id} value={id}>
+                {id}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button type="button" aria-pressed={kind === "auto"} className={chip(kind === "auto")} onClick={() => setKind(kind === "auto" ? "" : "auto")}>
+            <Bot size={11} /> Automatable ({count(({ c }) => c.automatable)})
+          </button>
+          <button type="button" aria-pressed={kind === "manual"} className={chip(kind === "manual")} onClick={() => setKind(kind === "manual" ? "" : "manual")}>
+            <Hand size={11} /> Manual ({count(({ c }) => !c.automatable)})
+          </button>
+          {rows.size ? (
+            <>
+              <span className="mx-1 h-4 w-px bg-slate-200" aria-hidden="true" />
+              {["failing", "passing", "untested"].map((k) => (
+                <button key={k} type="button" aria-pressed={statusFilter === k} className={chip(statusFilter === k)} onClick={() => setStatusFilter(statusFilter === k ? "" : k)}>
+                  <span className={`h-1.5 w-1.5 rounded-full ${REQ_STATUS[k].dot}`} /> {REQ_STATUS[k].label} ({count(({ status }) => status === k)})
+                </button>
+              ))}
+            </>
+          ) : null}
+          <span className="ml-auto text-[11px] text-slate-500">{active ? `${shown.length} of ${cases.length} shown` : `${cases.length} test cases`}</span>
+          {active ? (
+            <button
+              type="button"
+              onClick={() => {
+                setQuery("");
+                setReq("");
+                setKind("");
+                setStatusFilter("");
+              }}
+              className="text-[11px] font-medium text-[#185fa5] hover:underline"
+            >
+              Clear
+            </button>
+          ) : null}
+        </div>
+      </div>
+      <p className="text-xs text-slate-500">
+        Plain-language acceptance scenarios for each approved requirement. Manual cases cover things code tests can't check, such as TLS or uptime.
+        Click a card for the full scenario and the automated tests behind it.
+      </p>
+      {shown.length ? (
+        <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(300px,1fr))]">
+          {shown.map(({ c, status }) => (
+            <CaseCard key={c.id} c={c} status={status} lookup={ctx.lookup} onOpen={setOpen} />
+          ))}
+        </div>
+      ) : (
+        <p className="rounded-lg border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">No test cases match the current filters.</p>
+      )}
+      {open ? (
+        <CaseDetails c={open} status={caseStatus(open, rows)} rows={rows} results={ctx.set.results} lookup={ctx.lookup} onClose={() => setOpen(null)} />
+      ) : null}
+    </div>
   );
 };
 
