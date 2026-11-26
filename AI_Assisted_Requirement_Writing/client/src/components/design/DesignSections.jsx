@@ -41,14 +41,33 @@ const Empty = ({ what, action }) => (
   </Card>
 );
 
+// Which editable design part each diagram is drawn from (mirrors the server).
+const DIAGRAM_TARGET = {
+  architecture: "architecture",
+  er: "dataModel",
+  class: "classes",
+  useCase: "useCases",
+  activity: "activity",
+  dfd0: "dfd",
+  dfd1: "dfd",
+  deployment: "deployment",
+  sequences: "sequence",
+};
+
 /** Shared props for diagram cards. */
 const diagramProps = (ctx, key, index) => ({
+  diagramKey: key,
   diagram: key === "sequences" ? ctx.set.diagrams?.sequences?.[index] : ctx.set.diagrams?.[key],
   reqLookup: ctx.lookup,
   editable: ctx.editable,
+  editInfo: ctx.set.edits?.[key === "sequences" ? `sequence:${index}` : DIAGRAM_TARGET[key]],
   onSave: (code) => ctx.onSaveDiagram(key, code, index),
   onReset: () => ctx.onResetDiagram(key, index),
+  onAiPropose: ctx.editable ? (instruction) => ctx.onAiPropose(key, instruction, index) : null,
+  onAiAccept: (p) => ctx.onSaveSection(p.target, p.value, p.index ?? undefined, "ai", p.instruction),
 });
+
+const Actions = ({ children }) => <>{children}</>;
 
 // ─── Overview ──────────────────────────────────────────────────────────
 export const OverviewTab = ({ ctx }) => {
@@ -56,7 +75,16 @@ export const OverviewTab = ({ ctx }) => {
   if (!a) return <Empty what="The architecture" action={ctx.regen("architecture")} />;
   return (
     <div className="flex flex-col gap-4">
-      <Card title="Recommended architecture" right={ctx.regen("architecture")}>
+      <Card
+        title="Recommended architecture"
+        right={
+          <Actions>
+            {ctx.editBadge("architecture")}
+            {ctx.edit("architecture")}
+            {ctx.regen("architecture")}
+          </Actions>
+        }
+      >
         <p className="text-lg font-semibold text-[#185fa5]">{a.style}</p>
         {a.summary ? <p className="text-sm leading-6 text-slate-700">{a.summary}</p> : null}
         <div className="grid gap-4 lg:grid-cols-2">
@@ -93,7 +121,7 @@ export const OverviewTab = ({ ctx }) => {
         {...diagramProps(ctx, "architecture")}
       />
 
-      <Card title="Components">
+      <Card title="Components" right={ctx.edit("architecture")}>
         <Table head={["Component", "Type", "Technology", "Responsibility", "Requirements"]}>
           {(a.components || []).map((c) => (
             <tr key={c.id}>
@@ -120,7 +148,16 @@ export const TechStackTab = ({ ctx }) => {
   return (
     <div className="flex flex-col gap-4">
       {db ? (
-        <Card title="Database choice" right={ctx.regen("architecture")}>
+        <Card
+          title="Database choice"
+          right={
+            <Actions>
+              {ctx.editBadge("database")}
+              {ctx.edit("database")}
+              {ctx.regen("architecture")}
+            </Actions>
+          }
+        >
           <p className="text-sm text-slate-700">
             <span className="font-semibold text-slate-900">{db.engine}</span>{" "}
             <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs uppercase text-slate-600">{db.type}</span>
@@ -128,6 +165,15 @@ export const TechStackTab = ({ ctx }) => {
           <p className="text-sm text-slate-600">{db.reason}</p>
           <ReqChips ids={db.covers} lookup={ctx.lookup} />
         </Card>
+      ) : null}
+      {ctx.editable || ctx.set.edits?.techStack ? (
+        <div className="flex items-center gap-2">
+          <h3 className="text-sm font-semibold text-slate-900">Technology by layer</h3>
+          <span className="ml-auto flex items-center gap-2">
+            {ctx.editBadge("techStack")}
+            {ctx.edit("techStack")}
+          </span>
+        </div>
       ) : null}
       <div className="grid gap-4 lg:grid-cols-2">
         {stack.layers.map((layer) => (
@@ -199,7 +245,12 @@ export const DatabaseTab = ({ ctx }) => {
       <MermaidDiagram
         title="Entity-relationship diagram"
         description={`${dm.entities.length} entities, ${dm.relationships.length} relationships. PK = primary key, FK = foreign key, UK = unique.`}
-        actions={ctx.regen("dataModel")}
+        actions={
+          <Actions>
+            {ctx.edit("dataModel")}
+            {ctx.regen("dataModel")}
+          </Actions>
+        }
         {...diagramProps(ctx, "er")}
       />
       <div className="grid gap-4 xl:grid-cols-2">
@@ -261,7 +312,12 @@ export const UmlTab = ({ ctx }) => {
           <MermaidDiagram
             title="Use case diagram"
             description={`${b.actors.length} actors, ${b.useCases.length} use cases.`}
-            actions={ctx.regen("behaviour")}
+            actions={
+              <Actions>
+                {ctx.edit("useCases")}
+                {ctx.regen("behaviour")}
+              </Actions>
+            }
             {...diagramProps(ctx, "useCase")}
           />
           <Card title="Use cases">
@@ -287,7 +343,12 @@ export const UmlTab = ({ ctx }) => {
         <MermaidDiagram
           title="Class diagram"
           description="Entity, controller and service classes with their relationships."
-          actions={ctx.regen("apiClasses")}
+          actions={
+            <Actions>
+              {ctx.edit("classes")}
+              {ctx.regen("apiClasses")}
+            </Actions>
+          }
           {...diagramProps(ctx, "class")}
         />
       ) : (
@@ -361,7 +422,12 @@ export const DeploymentTab = ({ ctx }) => {
         title="Deployment diagram"
         description="Where each component runs in production and how the nodes connect."
         covers={d.covers}
-        actions={ctx.regen("sequences")}
+        actions={
+          <Actions>
+            {ctx.edit("deployment")}
+            {ctx.regen("sequences")}
+          </Actions>
+        }
         {...diagramProps(ctx, "deployment")}
       />
       <Card title="Nodes">
@@ -392,7 +458,16 @@ export const ApiTab = ({ ctx }) => {
   const endpoints = ctx.set.design?.api?.endpoints;
   if (!endpoints) return <Empty what="The API design" action={ctx.regen("apiClasses")} />;
   return (
-    <Card title={`REST API (${endpoints.length} endpoints)`} right={ctx.regen("apiClasses")}>
+    <Card
+      title={`REST API (${endpoints.length} endpoints)`}
+      right={
+        <Actions>
+          {ctx.editBadge("api")}
+          {ctx.edit("api")}
+          {ctx.regen("apiClasses")}
+        </Actions>
+      }
+    >
       <Table head={["Method", "Path", "Purpose", "Auth", "Request → Response", "Requirements"]}>
         {endpoints.map((e, i) => (
           <tr key={i}>

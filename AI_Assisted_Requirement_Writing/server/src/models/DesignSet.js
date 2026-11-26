@@ -46,6 +46,8 @@ const designSetSchema = new mongoose.Schema(
     // Requirement → design element coverage, computed by code.
     coverage: { type: mongoose.Schema.Types.Mixed, default: null },
     warnings: { type: [String], default: [] },
+    // Parts changed after generation: { "<part>" or "sequence:<i>": { by: "manual" | "ai", at, instruction } }.
+    edits: { type: mongoose.Schema.Types.Mixed, default: {} },
 
     approvedAt: { type: Date, default: null },
   },

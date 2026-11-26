@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from "react";
-import { AlertTriangle, Code2, Download, Image as ImageIcon, Loader2, Maximize2, Minimize2, RotateCcw, Save } from "lucide-react";
+import { AlertTriangle, Code2, Download, Image as ImageIcon, Loader2, Maximize2, Minimize2, RotateCcw, Save, Sparkles } from "lucide-react";
 import ReqChips from "./ReqChips";
+import AiEditPanel from "./AiEditPanel";
 
 // Mermaid is large; load it only when a diagram is first shown.
 let mermaidPromise = null;
@@ -82,7 +83,7 @@ const exportPng = (svg, title) =>
   });
 
 /** Live SVG preview of some Mermaid code. */
-const Preview = ({ code, fit, onSvg }) => {
+export const Preview = ({ code, fit, onSvg }) => {
   const [state, setState] = useState({ svg: "", error: "", loading: true });
 
   useEffect(() => {
@@ -136,13 +137,14 @@ const Preview = ({ code, fit, onSvg }) => {
  * A diagram card: rendered view, code view with live preview, SVG/PNG export, and
  * (for drafts) editing with save / reset-to-generated.
  */
-const MermaidDiagram = ({ title, description, diagram, covers, reqLookup, editable, onSave, onReset, actions }) => {
+const MermaidDiagram = ({ title, description, diagram, diagramKey, covers, reqLookup, editable, onSave, onReset, onAiPropose, onAiAccept, editInfo, actions }) => {
   const code = diagram?.code || "";
   const [tab, setTab] = useState("diagram");
   const [fit, setFit] = useState(true);
   const [draftCode, setDraftCode] = useState(code);
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
+  const [aiOpen, setAiOpen] = useState(false);
   const svgRef = useRef("");
   const textareaId = useId();
 
@@ -182,14 +184,35 @@ const MermaidDiagram = ({ title, description, diagram, covers, reqLookup, editab
             {title}
             {diagram?.edited ? (
               <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">
-                Edited by hand
+                Code edited by hand
               </span>
+            ) : editInfo?.by === "ai" ? (
+              <span
+                className="inline-flex items-center gap-1 rounded-full border border-violet-200 bg-violet-50 px-2 py-0.5 text-[11px] font-medium text-violet-700"
+                title={editInfo.instruction ? `"${editInfo.instruction}"` : undefined}
+              >
+                <Sparkles size={10} /> Edited with AI
+              </span>
+            ) : editInfo?.by === "manual" ? (
+              <span className="rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-700">Edited</span>
             ) : null}
           </h3>
           {description ? <p className="mt-0.5 text-xs text-slate-500">{description}</p> : null}
           {covers?.length ? <ReqChips ids={covers} lookup={reqLookup} className="mt-2" /> : null}
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
+          {editable && onAiPropose ? (
+            <button
+              type="button"
+              onClick={() => setAiOpen((o) => !o)}
+              aria-expanded={aiOpen}
+              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold ${
+                aiOpen ? "bg-violet-600 text-white" : "border border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100"
+              }`}
+            >
+              <Sparkles size={12} /> Ask AI
+            </button>
+          ) : null}
           <div className="flex rounded-md border border-slate-200 p-0.5 text-xs" role="tablist" aria-label={`${title} view`}>
             {[
               ["diagram", "Diagram"],
@@ -233,6 +256,10 @@ const MermaidDiagram = ({ title, description, diagram, covers, reqLookup, editab
           {actions}
         </div>
       </div>
+
+      {aiOpen && editable && onAiPropose ? (
+        <AiEditPanel diagramKey={diagramKey} onPropose={onAiPropose} onAccept={onAiAccept} onClose={() => setAiOpen(false)} Preview={Preview} />
+      ) : null}
 
       {tab === "diagram" ? (
         <div className="rounded-lg border border-slate-100 bg-white p-2">

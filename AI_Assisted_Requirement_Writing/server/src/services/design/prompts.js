@@ -132,6 +132,9 @@ Return exactly this shape:
 });
 
 module.exports = {
+  ARCHITECT,
+  COVER_RULE,
+  formatRequirements,
   architecturePrompt,
   dataModelPrompt,
   apiClassPrompt,
