@@ -9,6 +9,8 @@ import {
   FolderUp,
   GitBranch,
   History,
+  PanelLeftClose,
+  PanelLeftOpen,
   Loader2,
   Lock,
   X,
@@ -89,6 +91,7 @@ const RequirementsPhase = ({ project, onProjectChange }) => {
   const [error, setError] = useState(null);
 
   // Output
+  const [versionCollapsed, setVersionCollapsed] = useState(false);
   const [view, setView] = useState("list");
   const [localReqs, setLocalReqs] = useState(null);
   const [saveState, setSaveState] = useState({ status: "idle", message: "" });
@@ -400,8 +403,22 @@ const RequirementsPhase = ({ project, onProjectChange }) => {
           </section>
         </div>
       ) : (
-      <div className="home-container">
+      <div className={`home-container${versionCollapsed && !showInput ? " home-container-collapsed" : ""}`}>
         {/* Left panel: input or version control */}
+        {versionCollapsed && !showInput ? (
+          <section className="panel input-panel items-center gap-3 py-3" aria-label="Version (collapsed)">
+            <button
+              type="button"
+              onClick={() => setVersionCollapsed(false)}
+              title="Show the version panel"
+              aria-label="Show the version panel"
+              className="rounded-md p-2 text-slate-600 hover:bg-slate-100"
+            >
+              <PanelLeftOpen size={18} />
+            </button>
+            <span className="text-xs font-semibold text-slate-500 [writing-mode:vertical-rl]">{versionTitle}</span>
+          </section>
+        ) : (
         <section className="panel input-panel" aria-label="Input and versions">
           {showInput ? (
             <>
@@ -448,6 +465,15 @@ const RequirementsPhase = ({ project, onProjectChange }) => {
                   <GitBranch size={18} />
                   <span>Version</span>
                 </h2>
+                <button
+                  type="button"
+                  onClick={() => setVersionCollapsed(true)}
+                  title="Collapse to give the requirements more room"
+                  aria-label="Collapse the version panel"
+                  className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100"
+                >
+                  <PanelLeftClose size={16} />
+                </button>
               </div>
               <div className="panel-body flex flex-col gap-5">
                 {current ? (
@@ -584,6 +610,7 @@ const RequirementsPhase = ({ project, onProjectChange }) => {
             </>
           )}
         </section>
+        )}
 
         {/* Right panel: output */}
         <section className="panel output-panel" aria-label="Output section">
@@ -601,13 +628,13 @@ const RequirementsPhase = ({ project, onProjectChange }) => {
               <RequirementsEditor requirements={localReqs} onChange={handleEdit} />
             ) : (
               <div className="flex flex-col gap-4">
-                {view === "list" && hasResults && !generating ? <RequirementsVisuals requirements={localReqs} /> : null}
                 <RequirementsOutput
                   requirements={generating ? null : localReqs}
                   isLoading={generating}
                   view="list"
                   showExportButton={false}
                   onRequirementsChange={isDraft ? handleEdit : undefined}
+                  insights={hasResults ? <RequirementsVisuals requirements={localReqs} /> : null}
                 />
               </div>
             )}

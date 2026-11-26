@@ -45,8 +45,13 @@
   flex: 1;
 }
 
+.home-container.home-container-collapsed {
+  grid-template-columns: 56px minmax(0, 1fr);
+}
+
 @media (max-width: 900px) {
-  .home-container {
+  .home-container,
+  .home-container.home-container-collapsed {
     grid-template-columns: 1fr;
     padding: 20px 16px 32px;
   }

@@ -1,240 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, ClipboardList, Download, Search, X } from "lucide-react";
+import { AlertTriangle, ChevronDown, ClipboardList, Download, Search, X } from "lucide-react";
+import RequirementCards from "./RequirementCards";
 import "./RequirementsOutput.css";
-
-// Summary bar showing total FR + NFR counts and priority breakdown
-const SummaryBar = ({ fr, nfr }) => {
-  const all = [...fr, ...nfr];
-  const counts = { High: 0, Medium: 0, Low: 0 };
-  all.forEach((r) => {
-    const p = r.priority || "";
-    if (counts[p] !== undefined) counts[p]++;
-  });
-
-  return (
-    <div className="summary-bar">
-      <div className="summary-stat">
-        <span className="summary-number">{all.length}</span>
-        <span className="summary-label">Total</span>
-      </div>
-      <div className="summary-divider" />
-      <div className="summary-stat">
-        <span className="summary-number">{fr.length}</span>
-        <span className="summary-label">Functional</span>
-      </div>
-      <div className="summary-divider" />
-      <div className="summary-stat">
-        <span className="summary-number">{nfr.length}</span>
-        <span className="summary-label">Non-Functional</span>
-      </div>
-      <div className="summary-divider" />
-      <div className="summary-priorities">
-        {Object.entries(counts).map(([level, count]) => (
-          <span key={level} className={`priority-pill priority-${level.toLowerCase()}`}>
-            {level}: {count}
-          </span>
-        ))}
-      </div>
-    </div>
-  );
-};
-
-// Single requirements table with priority filter
-const RequirementsTable = ({ items, title, accentColor }) => {
-  const [filter, setFilter] = useState("All");
-  const [expandedSuggestionKeys, setExpandedSuggestionKeys] = useState({});
-  const [activeRequirement, setActiveRequirement] = useState(null);
-  const priorities = ["All", "High", "Medium", "Low"];
-  const filtered = filter === "All" ? items : items.filter((r) => r.priority === filter);
-
-  const toggleSuggestion = (key) => {
-    setExpandedSuggestionKeys((prev) => ({ ...prev, [key]: !prev[key] }));
-  };
-
-  const getRelevanceText = (req) => {
-    const priority = String(req?.priority || "Medium").toLowerCase();
-    const confidence = typeof req?.confidence === "number" ? req.confidence : 75;
-
-    if (priority === "high" && confidence >= 80) {
-      return "Core requirement with strong extraction confidence. Prioritize validation and implementation planning first.";
-    }
-    if (priority === "high") {
-      return "Business-critical requirement. Keep it in immediate review scope before release planning.";
-    }
-    if (priority === "medium") {
-      return "Important supporting requirement. Validate dependencies and confirm acceptance criteria.";
-    }
-    return "Lower-priority enhancement candidate. Useful for roadmap grooming after core scope is stable.";
-  };
-
-  const getImpactText = (req) => {
-    const category = String(req?.category || "General");
-    const ambiguous = !!req?.ambiguity?.isAmbiguous;
-    const confidence = typeof req?.confidence === "number" ? req.confidence : null;
-
-    if (ambiguous) {
-      return `Potential implementation risk in ${category}: wording is ambiguous and may cause interpretation drift across teams.`;
-    }
-    if (typeof confidence === "number" && confidence < 70) {
-      return `Moderate delivery impact in ${category}: low confidence indicates this requirement should be reviewed with stakeholders.`;
-    }
-    return `Positive delivery impact in ${category}: this requirement is suitable for clean traceability into design, test cases, and implementation.`;
-  };
-
-  const closeModal = () => setActiveRequirement(null);
-
-  return (
-    <div className="req-section">
-      <div className="req-section-header">
-        <div className="req-section-title">
-          <span className="req-section-accent" style={{ background: accentColor }} />
-          <h3>{title}</h3>
-          <span className="badge" style={{ background: accentColor }}>{items.length}</span>
-        </div>
-        {items.length > 0 && (
-          <div className="filter-pills">
-            {priorities.map((p) => (
-              <button
-                key={p}
-                className={`filter-pill ${filter === p ? "active" : ""}`}
-                style={filter === p ? { borderColor: accentColor, color: accentColor } : {}}
-                onClick={() => setFilter(p)}
-              >
-                {p}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {items.length === 0 ? (
-        <p className="no-data">No requirements found in this category.</p>
-      ) : filtered.length === 0 ? (
-        <p className="no-data">No {filter} priority requirements.</p>
-      ) : (
-        <div className="table-wrapper">
-          <table className="req-table">
-            <thead>
-              <tr>
-                <th style={{ width: "7%" }}>ID</th>
-                <th style={{ width: "52%" }}>Description</th>
-                <th style={{ width: "13%" }}>Priority</th>
-                <th style={{ width: "28%" }}>Category</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((req, idx) => (
-                <tr
-                  key={req.id || idx}
-                  className={`${idx % 2 === 0 ? "row-even" : "row-odd"} req-row-clickable`}
-                  onClick={() => setActiveRequirement(req)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      setActiveRequirement(req);
-                    }
-                  }}
-                  tabIndex={0}
-                  aria-label={`Open details for ${req.id || `requirement ${idx + 1}`}`}
-                >
-                  <td><span className="req-id">{req.id || `#${idx + 1}`}</span></td>
-                  <td className="req-description">
-                    <div className="req-description-wrap">
-                      <span>{req.description}</span>
-                      {req.ambiguity?.isAmbiguous ? (
-                        <button
-                          type="button"
-                          className="ambiguity-warning-btn"
-                          title={req.ambiguity.reason || "Ambiguous wording detected"}
-                          onClick={() => toggleSuggestion(`${req.id || idx}`)}
-                        >
-                          <AlertTriangle size={14} />
-                        </button>
-                      ) : null}
-                    </div>
-                    {req.ambiguity?.isAmbiguous && expandedSuggestionKeys[`${req.id || idx}`] ? (
-                      <div className="ambiguity-suggestion">
-                        <strong>Suggested measurable rewrite:</strong>
-                        <p>{req.ambiguity.suggestedRewrite}</p>
-                      </div>
-                    ) : null}
-                    {reviewReasons(req).length ? (
-                      <p className="mt-1 text-[11px] text-amber-700">Needs review: {reviewReasons(req).join("; ")}</p>
-                    ) : null}
-                  </td>
-                  <td>
-                    <span className={`priority-badge priority-${(req.priority || "unknown").toLowerCase()}`}>
-                      {req.priority || "—"}
-                    </span>
-                  </td>
-                  <td>
-                    <div className="req-meta-tags">
-                      <span className="category-tag">{req.category || "General"}</span>
-                      {typeof req.confidence === "number" ? (
-                        <span className={`confidence-badge ${req.confidence < 70 ? "low" : ""}`}>
-                          {req.confidence}%
-                        </span>
-                      ) : null}
-                      {req.status ? <span className="status-badge-inline">{req.status}</span> : null}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {activeRequirement ? (
-        <div className="req-info-overlay" role="dialog" aria-modal="true" onClick={closeModal}>
-          <div className="req-info-card" onClick={(e) => e.stopPropagation()}>
-            <button type="button" className="req-info-close" onClick={closeModal} aria-label="Close">
-              <X size={14} />
-            </button>
-
-            <div className="req-info-top">
-              <span className="req-info-id">{activeRequirement.id || "Requirement"}</span>
-              <span className={`priority-badge priority-${(activeRequirement.priority || "unknown").toLowerCase()}`}>
-                {activeRequirement.priority || "—"}
-              </span>
-            </div>
-
-            <h4 className="req-info-title">Requirement Insight Card</h4>
-
-            <div className="req-info-block">
-              <span className="req-info-label">Description</span>
-              <p>{activeRequirement.description || "No description available."}</p>
-            </div>
-
-            <div className="req-info-grid">
-              <div className="req-info-block soft-blue">
-                <span className="req-info-label">Relevance</span>
-                <p>{getRelevanceText(activeRequirement)}</p>
-              </div>
-              <div className="req-info-block soft-emerald">
-                <span className="req-info-label">Impact</span>
-                <p>{getImpactText(activeRequirement)}</p>
-              </div>
-            </div>
-
-            <div className="req-info-footer">
-              <span className="category-tag">{activeRequirement.category || "General"}</span>
-              {typeof activeRequirement.confidence === "number" ? (
-                <span className={`confidence-badge ${activeRequirement.confidence < 70 ? "low" : ""}`}>
-                  {activeRequirement.confidence}% confidence
-                </span>
-              ) : null}
-            </div>
-          </div>
-        </div>
-      ) : null}
-
-      {items.length > 0 && (
-        <p className="table-footer">Showing {filtered.length} of {items.length} requirements</p>
-      )}
-    </div>
-  );
-};
 
 const QualityScoreCard = ({ scorecard }) => {
   if (!scorecard) return null;
@@ -460,15 +227,6 @@ const CompactFilters = ({
         </select>
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
-        {[
-          ["functional", "Functional"],
-          ["nonFunctional", "Non-functional"],
-        ].map(([id, label]) => (
-          <button key={id} type="button" aria-pressed={selectedTypes.includes(id)} className={chipCls(selectedTypes.includes(id))} onClick={() => onToggleType(id)}>
-            {label}
-          </button>
-        ))}
-        <span className="mx-1 h-4 w-px bg-slate-200" aria-hidden="true" />
         {["High", "Medium", "Low"].map((p) => (
           <button key={p} type="button" aria-pressed={selectedPriorities.includes(p)} className={chipCls(selectedPriorities.includes(p))} onClick={() => onTogglePriority(p)}>
             {p}
@@ -497,7 +255,7 @@ const CompactFilters = ({
 
 // onRequirementsChange: when provided (editable draft), merges are reported upward to be saved.
 // When absent (approved / read-only version), merging is disabled.
-const RequirementsOutput = ({ requirements, isLoading, view = "list", showExportButton = true, onRequirementsChange }) => {
+const RequirementsOutput = ({ requirements, isLoading, view = "list", showExportButton = true, onRequirementsChange, insights = null }) => {
   // Always define hooks in a stable order; handle "no data" states later.
   const [localRequirements, setLocalRequirements] = useState(requirements || null);
 
@@ -521,6 +279,22 @@ const RequirementsOutput = ({ requirements, isLoading, view = "list", showExport
   const [selectedPriorities, setSelectedPriorities] = useState([]);
   const [category, setCategory] = useState("");
   const [ambiguousOnly, setAmbiguousOnly] = useState(false);
+  const [showInsights, setShowInsights] = useState(() => {
+    try {
+      return localStorage.getItem("req-insights-open") !== "0";
+    } catch {
+      return true;
+    }
+  });
+  const toggleInsights = () =>
+    setShowInsights((prev) => {
+      try {
+        localStorage.setItem("req-insights-open", prev ? "0" : "1");
+      } catch {
+        /* storage unavailable */
+      }
+      return !prev;
+    });
   const [sortBy, setSortBy] = useState("id");
   const [dismissedDuplicateGroupIds, setDismissedDuplicateGroupIds] = useState([]);
   const [mergedDuplicateGroupIds, setMergedDuplicateGroupIds] = useState([]);
@@ -724,13 +498,36 @@ const RequirementsOutput = ({ requirements, isLoading, view = "list", showExport
 
   return (
     <div className="requirements-output">
-      <SummaryBar fr={functional_requirements} nfr={non_functional_requirements} />
       <DuplicateGroupsPanel
         duplicateGroups={visibleDuplicateGroups}
         onDismissGroup={handleDismissDuplicateGroup}
         onMergeGroup={onRequirementsChange ? handleMergeDuplicateGroup : undefined}
       />
-      <QualityScoreCard scorecard={qualityScorecard} />
+      <section className="rounded-xl border border-slate-200 bg-white">
+        <button
+          type="button"
+          onClick={toggleInsights}
+          aria-expanded={showInsights}
+          className="flex w-full items-center gap-2 px-4 py-2.5 text-left"
+        >
+          <span className="text-sm font-semibold text-slate-900">Quality &amp; insights</span>
+          {qualityScorecard ? (
+            <span className="rounded-full bg-[#185fa5]/10 px-2 py-0.5 text-xs font-semibold text-[#185fa5]">
+              {qualityScorecard.overall}% complete
+            </span>
+          ) : null}
+          <span className="ml-auto inline-flex items-center gap-1 text-xs text-slate-500">
+            {showInsights ? "Hide" : "Show"}
+            <ChevronDown size={14} className={`transition ${showInsights ? "rotate-180" : ""}`} />
+          </span>
+        </button>
+        {showInsights ? (
+          <div className="flex flex-col gap-4 border-t border-slate-100 p-4">
+            <QualityScoreCard scorecard={qualityScorecard} />
+            {insights}
+          </div>
+        ) : null}
+      </section>
       <CompactFilters
         search={search}
         onSearch={setSearch}
@@ -764,16 +561,7 @@ const RequirementsOutput = ({ requirements, isLoading, view = "list", showExport
           </button>
         </div>
       ) : null}
-      <RequirementsTable
-        items={filteredFunctional}
-        title="Functional Requirements"
-        accentColor="#1a73e8"
-      />
-      <RequirementsTable
-        items={filteredNonFunctional}
-        title="Non-Functional Requirements"
-        accentColor="#7b1fa2"
-      />
+      <RequirementCards functional={filteredFunctional} nonFunctional={filteredNonFunctional} reviewReasons={reviewReasons} />
     </div>
   );
 };

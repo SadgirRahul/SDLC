@@ -1,5 +1,5 @@
 import React from "react";
-import { ResponsiveContainer, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar, PieChart, Pie, Cell, Tooltip, Treemap } from "recharts";
+import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip, Treemap } from "recharts";
 
 const PRIORITY_COLOR = { High: "#dc2626", Medium: "#f59e0b", Low: "#64748b" };
 const PALETTE = ["#185fa5", "#1d9e75", "#7c3aed", "#0ea5e9", "#f59e0b", "#ec4899", "#14b8a6", "#6366f1", "#84cc16", "#f97316"];
@@ -31,39 +31,19 @@ const TreeCell = ({ x, y, width, height, name, size, index }) => {
   );
 };
 
-/** Quality radar, priority donut and category treemap for a requirement set. */
+/** Priority donut and category treemap for a requirement set (quality is shown in the score card). */
 const RequirementsVisuals = ({ requirements }) => {
   const fr = requirements?.functional_requirements || [];
   const nfr = requirements?.non_functional_requirements || [];
   const all = [...fr, ...nfr];
   if (!all.length) return null;
-  const b = requirements?.qualityScorecard?.breakdown || {};
-  const radar = [
-    { axis: "Testability", value: b.testability ?? 0 },
-    { axis: "Specificity", value: b.specificity ?? 0 },
-    { axis: "Clarity", value: b.clarity ?? 0 },
-    { axis: "Coverage", value: b.coverage ?? 0 },
-  ];
   const priority = ["High", "Medium", "Low"].map((p) => ({ name: p, value: all.filter((r) => r.priority === p).length })).filter((d) => d.value);
   const categories = Object.entries(all.reduce((m, r) => ((m[r.category || "General"] = (m[r.category || "General"] || 0) + 1), m), {}))
     .map(([name, size]) => ({ name, size }))
     .sort((a, b2) => b2.size - a.size);
 
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
-      <Panel title="Quality profile" hint={`Completeness score ${requirements?.qualityScorecard?.overall ?? "—"}%`}>
-        <div className="h-[210px]">
-          <ResponsiveContainer>
-            <RadarChart data={radar} outerRadius="58%" margin={{ top: 8, right: 34, bottom: 8, left: 34 }}>
-              <PolarGrid stroke="#e2e8f0" />
-              <PolarAngleAxis dataKey="axis" tick={{ fontSize: 10, fill: "#475569" }} />
-              <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />
-              <Radar dataKey="value" stroke="#185fa5" fill="#185fa5" fillOpacity={0.35} />
-              <Tooltip formatter={(v) => `${v}%`} />
-            </RadarChart>
-          </ResponsiveContainer>
-        </div>
-      </Panel>
+    <div className="grid gap-4 md:grid-cols-2">
       <Panel title="Priority mix" hint={`${fr.length} functional · ${nfr.length} non-functional`}>
         <div className="relative h-[210px]">
           <ResponsiveContainer>
