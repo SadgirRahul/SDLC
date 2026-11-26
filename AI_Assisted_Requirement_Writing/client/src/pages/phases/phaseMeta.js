@@ -20,6 +20,8 @@ export const phaseStatusLabel = (phase) => {
     }
     case "generating":
       return "Generating…";
+    case "active":
+      return phase.openIssues != null ? `${phase.openIssues} open · ${phase.totalIssues} issues` : "Active";
     case "draft":
       return "Draft";
     case "not_started":

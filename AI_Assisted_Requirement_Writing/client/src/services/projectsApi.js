@@ -70,3 +70,13 @@ export const getDeploymentSet = (id, setId) => axios.get(`${base}/${id}/deployme
 export const assessDeployment = (id) => axios.post(`${base}/${id}/deployment/assess`).then((r) => r.data);
 export const approveDeployment = (id, body = {}) => axios.post(`${base}/${id}/deployment/approve`, body).then((r) => r.data);
 export const discardDeploymentDraft = (id) => axios.delete(`${base}/${id}/deployment/draft`);
+
+// ─── Maintenance phase ─────────────────────────────────────────────────
+export const getMaintenance = (id) => axios.get(`${base}/${id}/maintenance`).then((r) => r.data);
+export const createIssue = (id, body) => axios.post(`${base}/${id}/maintenance/issues`, body).then((r) => r.data);
+export const updateIssue = (id, issueId, body) => axios.patch(`${base}/${id}/maintenance/issues/${issueId}`, body).then((r) => r.data);
+export const deleteIssue = (id, issueId) => axios.delete(`${base}/${id}/maintenance/issues/${issueId}`).then((r) => r.data);
+export const importIssues = (id, source) => axios.post(`${base}/${id}/maintenance/import`, { source }).then((r) => r.data);
+export const triageIssues = (id, all = false) => axios.post(`${base}/${id}/maintenance/triage`, { all }).then((r) => r.data);
+export const recommendImprovements = (id) => axios.post(`${base}/${id}/maintenance/recommend`).then((r) => r.data);
+export const sendRecommendation = (id, recId) => axios.post(`${base}/${id}/maintenance/recommendations/${recId}/send`).then((r) => r.data);

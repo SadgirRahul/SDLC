@@ -166,6 +166,14 @@ const removeSnapshot = (dir) => {
   fs.rmSync(resolved, { recursive: true, force: true });
 };
 
+/** Open issues of a repository (pull requests, which the API also returns, are excluded). */
+const listOpenIssues = async (owner, repo) => {
+  assertName(owner, "owner");
+  assertName(repo, "repository name");
+  const { data } = await gh(`/repos/${owner}/${repo}/issues?state=open&per_page=100`);
+  return data.filter((i) => !i.pull_request);
+};
+
 // ─── Write access (Phase 4): only ever on smart-sdlc/* branches ────────
 const PLATFORM_BRANCH = /^smart-sdlc\/[A-Za-z0-9._-]+$/;
 
@@ -281,6 +289,7 @@ module.exports = {
   removeSnapshot,
   blobUrl,
   commitFilesToBranch,
+  listOpenIssues,
   findWorkflowRun,
   getWorkflowRun,
   downloadRunArtifact,

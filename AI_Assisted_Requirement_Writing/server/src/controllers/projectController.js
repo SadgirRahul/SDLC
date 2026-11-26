@@ -6,6 +6,8 @@ const DesignSet = require("../models/DesignSet");
 const DevelopmentSet = require("../models/DevelopmentSet");
 const TestingSet = require("../models/TestingSet");
 const DeploymentSet = require("../models/DeploymentSet");
+const Issue = require("../models/Issue");
+const MaintenanceState = require("../models/MaintenanceState");
 const { parseFile } = require("../services/fileParser");
 const { generateFromText, rescore } = require("../services/requirementsPipeline");
 const { isUpstreamLlmError } = require("../utils/llmErrors");
@@ -95,7 +97,7 @@ const setDetail = (set) =>
  *   Design       → needs approved requirements
  *   Development  → needs an approved design
  */
-const computePhases = ({ draft, approved, designDraft, designApproved, devDraft, devApproved, testDraft, testApproved, deployDraft, deployApproved }) => {
+const computePhases = ({ draft, approved, designDraft, designApproved, devDraft, devApproved, testDraft, testApproved, deployDraft, deployApproved, issueCounts }) => {
   const requirementsStatus = approved ? "approved" : draft ? "draft" : "not_started";
   return PHASES.map((key, index) => {
     if (key === "requirements") {
@@ -173,7 +175,11 @@ const computePhases = ({ draft, approved, designDraft, designApproved, devDraft,
       return { ...base, status: "ready" };
     }
     if (key === "maintenance") {
-      return deployApproved ? { key, status: "ready", inputVersion: deployApproved.version } : { key, status: "locked", order: index + 1 };
+      if (!deployApproved) return { key, status: "locked", order: index + 1 };
+      const total = issueCounts?.total || 0;
+      return total
+        ? { key, status: "active", inputVersion: deployApproved.version, openIssues: issueCounts.open || 0, totalIssues: total }
+        : { key, status: "ready", inputVersion: deployApproved.version };
     }
     return { key, status: "locked", order: index + 1 };
   });
@@ -181,7 +187,7 @@ const computePhases = ({ draft, approved, designDraft, designApproved, devDraft,
 
 /** Current draft + latest approved of each phase for one project. */
 const loadPhaseState = async (projectId) => {
-  const [draft, approved, designDraft, designApproved, devDraft, devApproved, testDraft, testApproved, deployDraft, deployApproved] = await Promise.all([
+  const [draft, approved, designDraft, designApproved, devDraft, devApproved, testDraft, testApproved, deployDraft, deployApproved, total, open] = await Promise.all([
     getDraft(projectId),
     getLatestApproved(projectId),
     DesignSet.findOne({ project: projectId, status: "draft" }).select("generation.status requirementsVersion"),
@@ -194,8 +200,10 @@ const loadPhaseState = async (projectId) => {
     TestingSet.findOne({ project: projectId, status: "approved" }).sort({ version: -1 }).select("version developmentVersion"),
     DeploymentSet.findOne({ project: projectId, status: "draft" }).select("generation.status"),
     DeploymentSet.findOne({ project: projectId, status: "approved" }).sort({ version: -1 }).select("version testingVersion readiness.decision"),
+    Issue.countDocuments({ project: projectId }),
+    Issue.countDocuments({ project: projectId, state: { $in: ["open", "in_progress"] } }),
   ]);
-  return { draft, approved, designDraft, designApproved, devDraft, devApproved, testDraft, testApproved, deployDraft, deployApproved };
+  return { draft, approved, designDraft, designApproved, devDraft, devApproved, testDraft, testApproved, deployDraft, deployApproved, issueCounts: { total, open } };
 };
 
 const projectSummary = (project, state = {}) => ({
@@ -259,6 +267,11 @@ const listProjects = handle(async (req, res) => {
     if (!byProject.has(key)) byProject.set(key, {});
     return byProject.get(key);
   };
+  const issueAgg = await Issue.aggregate([
+    { $match: { project: { $in: ids } } },
+    { $group: { _id: "$project", total: { $sum: 1 }, open: { $sum: { $cond: [{ $in: ["$state", ["open", "in_progress"]] }, 1, 0] } } } },
+  ]);
+  for (const a of issueAgg) entryFor(a._id).issueCounts = { total: a.total, open: a.open };
   for (const d of deploys) {
     const entry = entryFor(d.project);
     if (d.status === "draft") entry.deployDraft = d;
@@ -326,6 +339,8 @@ const deleteProject = handle(async (req, res) => {
   await DevelopmentSet.deleteMany({ project: project._id });
   await TestingSet.deleteMany({ project: project._id });
   await DeploymentSet.deleteMany({ project: project._id });
+  await Issue.deleteMany({ project: project._id });
+  await MaintenanceState.deleteMany({ project: project._id });
   await project.deleteOne();
   res.status(204).end();
 });
@@ -536,4 +551,6 @@ module.exports = {
   approveDraft,
   startRevision,
   discardDraft,
+  // shared with the Maintenance phase (adding recommended requirements to a draft)
+  requirementsFingerprint: fingerprint,
 };
