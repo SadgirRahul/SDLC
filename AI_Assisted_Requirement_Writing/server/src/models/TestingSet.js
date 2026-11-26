@@ -62,6 +62,10 @@ const testingSetSchema = new mongoose.Schema(
     coverage: { type: mongoose.Schema.Types.Mixed, default: null },
     summary: { type: mongoose.Schema.Types.Mixed, default: null },
     warnings: { type: [String], default: [] },
+    // Hand / AI edits: { "file:<path>" | "cases": { by: "manual" | "ai", at, instruction } }.
+    edits: { type: mongoose.Schema.Types.Mixed, default: {} },
+    // Test files changed since the last GitHub run (their results are out of date).
+    editedSinceRun: { type: [String], default: [] },
 
     approvedAt: { type: Date, default: null },
   },

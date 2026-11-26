@@ -12,6 +12,10 @@ import {
   getTesting,
   getTestingSet,
   runTestsOnGithub,
+  reviseTesting,
+  saveTestFile,
+  aiFixTestFile,
+  saveTestCases,
 } from "../../services/projectsApi";
 
 const POLL_MS = 3000;
@@ -38,6 +42,7 @@ const TestingPhase = ({ project, onProjectChange }) => {
   const [confirmRun, setConfirmRun] = useState(false);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [pendingFix, setPendingFix] = useState(null); // { path, instruction } from the Results tab
   const wasRunning = useRef(false);
 
   const load = useCallback(async () => {
@@ -100,7 +105,42 @@ const TestingPhase = ({ project, onProjectChange }) => {
     }
   };
 
-  const ctx = useMemo(() => ({ set: current || {}, lookup: reqLookup, setTab }), [current, reqLookup]);
+  const editable = isDraft && !busyJob;
+  const canRevise = !historic && !busyJob && current?.status === "approved" && !data?.draft;
+  const replaceDraft = (set) => setData((prev) => (prev ? { ...prev, draft: set } : prev));
+  const startEditing = async () => {
+    if (editable) return;
+    setBusy("revise");
+    setError("");
+    try {
+      await reviseTesting(projectId);
+      await load();
+      onProjectChange?.();
+    } catch (err) {
+      setError(apiErrorMessage(err));
+      throw err;
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const ctx = {
+    set: current || {},
+    lookup: reqLookup,
+    setTab,
+    editable,
+    canEdit: editable || canRevise,
+    startEditing,
+    onSaveFile: async (path, content, source, instruction) => replaceDraft(await saveTestFile(projectId, { path, content, source, instruction })),
+    onAiFix: (path, instruction) => aiFixTestFile(projectId, { path, instruction }),
+    onSaveCases: async (cases) => replaceDraft(await saveTestCases(projectId, cases)),
+    pendingFix,
+    openFix: (path, instruction) => {
+      setPendingFix({ path, instruction, at: Date.now() });
+      setTab("code");
+    },
+    clearFix: () => setPendingFix(null),
+  };
 
   if (!data && !loadError) {
     return (
@@ -371,8 +411,29 @@ const TestingPhase = ({ project, onProjectChange }) => {
             ) : null}
             {!isDraft ? (
               <p className="flex items-center gap-1.5 text-xs text-slate-500">
-                <Lock size={12} /> {historic ? "Viewing an older version." : "Approved test runs are read-only. Regenerate to start a new draft."}
+                <Lock size={12} />{" "}
+                {historic
+                  ? "Viewing an older version."
+                  : "Approved test runs are locked. Fix with AI, Edit code or editing a test case opens a revision draft for you."}
               </p>
+            ) : null}
+            {isDraft && (current?.editedSinceRun || []).length ? (
+              <div className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
+                <AlertTriangle size={15} className="shrink-0" />
+                <span className="min-w-0 flex-1">
+                  {current.editedSinceRun.length} test file(s) changed since the last run, so their results are out of date. Run the tests on GitHub
+                  again before approving.
+                </span>
+                {canRun ? (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmRun(true)}
+                    className="inline-flex items-center gap-1.5 rounded-md bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700"
+                  >
+                    <Play size={12} /> Run on GitHub
+                  </button>
+                ) : null}
+              </div>
             ) : null}
 
             <ActiveTab ctx={ctx} />

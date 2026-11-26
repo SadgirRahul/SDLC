@@ -149,3 +149,58 @@ test("failure explanation picks round-robin across files", () => {
   assert.equal(picked.length, 7);
   assert.deepEqual(picked.map((p) => p.file), ["a", "b", "c", "a", "b", "c", "a"]);
 });
+
+// ─── editing ───────────────────────────────────────────────────────────
+const editing = require("../src/services/testing/editing");
+
+test("parseTests reads Jest and pytest names and their requirement tags", () => {
+  const js = 'describe("cart", () => {\n  it("[FR-4] adds a product", () => {});\n  test(`[fr-5][NFR-2] places order`, async () => {});\n  it("untagged works", () => {});\n});';
+  const tests = editing.parseTests(js, "javascript", ["FR-9"]);
+  assert.deepEqual(tests.map((t) => t.name), ["[FR-4] adds a product", "[fr-5][NFR-2] places order", "untagged works"]);
+  assert.deepEqual(tests[1].covers, ["FR-5", "NFR-2"]);
+  assert.deepEqual(tests[2].covers, ["FR-9"], "untagged tests inherit the file's requirements");
+  const py = "def test_login_ok():\n    pass\n\nasync def test_fr_2_bad_password():\n    pass\n";
+  assert.deepEqual(editing.parseTests(py, "python").map((t) => t.name), ["test_login_ok", "test_fr_2_bad_password"]);
+});
+
+test("applyFileEdit re-checks an edited file against the repository", () => {
+  const ctx = {
+    allFiles: new Set(["src/utils/pricing.js"]),
+    deps: new Set(["supertest"]),
+    framework: { language: "javascript", moduleSystem: "cjs" },
+    routes: [],
+  };
+  const file = { path: "tests/smart-sdlc/a.test.js", content: "", covers: ["FR-1"], valid: true, problems: [] };
+  const good = editing.applyFileEdit(file, 'const p = require("../../src/utils/pricing");\ntest("[FR-1] totals", () => expect(1).toBe(1));\r\n', ctx, "javascript");
+  assert.equal(good.valid, true);
+  assert.equal(good.tests[0].name, "[FR-1] totals");
+  assert.ok(!good.content.includes("\r"));
+  const bad = editing.applyFileEdit(file, 'const p = require("../../src/nope");\ntest("x", () => {});', ctx, "javascript");
+  assert.equal(bad.valid, false);
+  assert.match(bad.problems[0], /does not exist/);
+});
+
+test("cleanCases validates edited acceptance cases", () => {
+  const valid = new Set(["FR-1", "NFR-2"]);
+  const base = { id: "TC-1", requirementIds: ["fr1", "FR-99"], title: "Register", type: "functional", priority: "high", given: "g", when: "w", then: "t", automatable: true };
+  const out = editing.cleanCases([base], valid);
+  assert.deepEqual(out[0].requirementIds, ["FR-1"]);
+  assert.throws(() => editing.cleanCases([base, { ...base }], valid), /Duplicate test case ID/);
+  assert.throws(() => editing.cleanCases([{ ...base, then: "" }], valid), /needs Given, When and Then/);
+  assert.throws(() => editing.cleanCases("nope", valid), /full list/);
+});
+
+test("the AI fix prompt carries failures, triage and the instruction", () => {
+  const p = editing.fixPrompt({
+    file: { path: "tests/smart-sdlc/a.test.js", content: "test('x',()=>{})" },
+    failures: [{ title: "[FR-2] login", failureMessage: "Expected 200, received 404", analysis: { verdict: "test-bug", explanation: "wrong route", fix: "use /api/auth/login" } }],
+    sources: [{ path: "src/auth.js", content: "module.exports = {}" }],
+    imports: [{ file: "src/auth.js", spec: "../../src/auth" }],
+    framework: { language: "javascript", moduleSystem: "cjs" },
+    instruction: "Use the real login route",
+  });
+  assert.match(p.user, /Expected 200, received 404/);
+  assert.match(p.user, /test-bug — wrong route/);
+  assert.match(p.user, /Use the real login route/);
+  assert.match(p.system, /never weaken an assertion/);
+});

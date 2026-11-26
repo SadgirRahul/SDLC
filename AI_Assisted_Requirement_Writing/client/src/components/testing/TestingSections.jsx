@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
-import { AlertTriangle, Bot, CheckCircle2, ChevronDown, ChevronRight, CircleDashed, ExternalLink, FileCode2, Hand, MinusCircle, Search, X, XCircle } from "lucide-react";
+import { AlertTriangle, Bot, CheckCircle2, ChevronDown, ChevronRight, CircleDashed, ExternalLink, FileCode2, Hand, MinusCircle, Pencil, Plus, Search, Sparkles, X, XCircle } from "lucide-react";
+import { AiFixPanel, CaseEditor, CodeEditor, nextCaseId } from "./TestEditors";
 import ReqChips from "../design/ReqChips";
 import TestGrid, { PassRing } from "../visual/TestGrid";
 
@@ -207,7 +208,7 @@ const CaseCard = ({ c, status, lookup, onOpen }) => {
   );
 };
 
-const CaseDetails = ({ c, status, rows, results, lookup, onClose }) => {
+const CaseDetails = ({ c, status, rows, results, lookup, onClose, onEdit }) => {
   React.useEffect(() => {
     const onKey = (e) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
@@ -223,7 +224,12 @@ const CaseDetails = ({ c, status, rows, results, lookup, onClose }) => {
           <span className="font-mono text-sm font-bold text-slate-600">{c.id}</span>
           <ReqChips ids={c.requirementIds} lookup={lookup} />
           <span className="text-[11px] capitalize text-slate-400">{c.priority} priority · {c.type}</span>
-          <button type="button" onClick={onClose} className="ml-auto rounded p-1 text-slate-500 hover:bg-slate-100" aria-label="Close">
+          {onEdit ? (
+            <button type="button" onClick={onEdit} className="ml-auto inline-flex items-center gap-1 rounded-md border border-[#185fa5]/30 bg-[#185fa5]/5 px-2 py-1 text-xs font-semibold text-[#185fa5] hover:bg-[#185fa5]/10">
+              <Pencil size={12} /> Edit
+            </button>
+          ) : null}
+          <button type="button" onClick={onClose} className={`${onEdit ? "" : "ml-auto "}rounded p-1 text-slate-500 hover:bg-slate-100`} aria-label="Close">
             <X size={16} />
           </button>
         </header>
@@ -272,6 +278,22 @@ export const CasesTab = ({ ctx }) => {
   const [kind, setKind] = useState(""); // "" | "auto" | "manual"
   const [statusFilter, setStatusFilter] = useState("");
   const [open, setOpen] = useState(null);
+  const [editing, setEditing] = useState(null); // case being edited ({} fields) or null
+
+  const allReqIds = useMemo(() => [...ctx.lookup.keys()].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })), [ctx.lookup]);
+  const beginEdit = async (c) => {
+    try {
+      await ctx.startEditing();
+      setOpen(null);
+      setEditing(c);
+    } catch {
+      /* shown in the page banner */
+    }
+  };
+  const saveCase = async (c) => {
+    const exists = cases.some((x) => x.id === c.id);
+    await ctx.onSaveCases(exists ? cases.map((x) => (x.id === c.id ? c : x)) : [...cases, c]);
+  };
 
   const reqIds = useMemo(
     () => [...new Set(cases.flatMap((c) => c.requirementIds || []))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })),
@@ -360,25 +382,79 @@ export const CasesTab = ({ ctx }) => {
         Plain-language acceptance scenarios for each approved requirement. Manual cases cover things code tests can't check, such as TLS or uptime.
         Click a card for the full scenario and the automated tests behind it.
       </p>
-      {shown.length ? (
+      {shown.length || ctx.canEdit ? (
         <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(300px,1fr))]">
           {shown.map(({ c, status }) => (
             <CaseCard key={c.id} c={c} status={status} lookup={ctx.lookup} onOpen={setOpen} />
           ))}
+          {ctx.canEdit && !active ? (
+            <button
+              type="button"
+              onClick={() =>
+                beginEdit({ id: nextCaseId(cases), requirementIds: [], title: "", type: "functional", priority: "medium", preconditions: "", given: "", when: "", then: "", automatable: true })
+              }
+              className="flex min-h-[180px] flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-slate-300 text-sm font-medium text-slate-500 transition hover:border-[#185fa5] hover:bg-[#185fa5]/5 hover:text-[#185fa5]"
+            >
+              <Plus size={20} /> Add test case
+              <span className="font-mono text-xs text-slate-400">{nextCaseId(cases)}</span>
+            </button>
+          ) : null}
         </div>
       ) : (
         <p className="rounded-lg border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">No test cases match the current filters.</p>
       )}
       {open ? (
-        <CaseDetails c={open} status={caseStatus(open, rows)} rows={rows} results={ctx.set.results} lookup={ctx.lookup} onClose={() => setOpen(null)} />
+        <CaseDetails
+          c={open}
+          status={caseStatus(open, rows)}
+          rows={rows}
+          results={ctx.set.results}
+          lookup={ctx.lookup}
+          onClose={() => setOpen(null)}
+          onEdit={ctx.canEdit ? () => beginEdit(open) : null}
+        />
+      ) : null}
+      {editing && ctx.editable ? (
+        <CaseEditor
+          initial={editing}
+          reqIds={allReqIds}
+          onSave={saveCase}
+          onDelete={cases.some((x) => x.id === editing.id) ? () => ctx.onSaveCases(cases.filter((x) => x.id !== editing.id)) : null}
+          onClose={() => setEditing(null)}
+        />
       ) : null}
     </div>
   );
 };
 
 // ─── Test code ─────────────────────────────────────────────────────────
-const CodeFile = ({ file, ctx, defaultOpen }) => {
+const CodeFile = ({ file, ctx, defaultOpen, editableFile = true }) => {
   const [open, setOpen] = useState(defaultOpen);
+  const [mode, setMode] = useState(null); // null | "edit" | "ai"
+  const [busy, setBusy] = useState(false);
+  const pending = ctx.pendingFix?.path === file.path ? ctx.pendingFix : null;
+  React.useEffect(() => {
+    if (pending) {
+      setOpen(true);
+      setMode("ai");
+    }
+  }, [pending]);
+  const failures = (ctx.set.results || []).filter((r) => r.file === file.path && (r.status === "failed" || r.status === "error")).length;
+  const edit = ctx.set.edits?.[`file:${file.path}`];
+  const changedSinceRun = (ctx.set.editedSinceRun || []).includes(file.path);
+  const canEdit = editableFile && ctx.canEdit;
+  const begin = async (next) => {
+    try {
+      setBusy(true);
+      await ctx.startEditing();
+      setOpen(true);
+      setMode(next);
+    } catch {
+      /* shown in the page banner */
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <article className="rounded-lg border border-slate-200 bg-white">
       <button type="button" onClick={() => setOpen((o) => !o)} className="flex w-full flex-wrap items-center gap-2 px-4 py-3 text-left" aria-expanded={open}>
@@ -391,10 +467,41 @@ const CodeFile = ({ file, ctx, defaultOpen }) => {
           <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">Checks passed</span>
         ) : null}
         <span className="text-xs text-slate-500">{file.tests?.length ?? 0} tests</span>
+        {failures && !changedSinceRun ? <span className="text-xs font-medium text-red-600">{failures} failing</span> : null}
+        {edit ? (
+          <span
+            className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${edit.by === "ai" ? "border-violet-200 bg-violet-50 text-violet-700" : "border-sky-200 bg-sky-50 text-sky-700"}`}
+            title={edit.instruction || undefined}
+          >
+            {edit.by === "ai" ? "Fixed with AI" : "Edited"}
+          </span>
+        ) : null}
+        {changedSinceRun ? <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">Not run since edit</span> : null}
         <span className="ml-auto">
           <ReqChips ids={file.covers || []} lookup={ctx.lookup} />
         </span>
       </button>
+      {canEdit ? (
+        <div className="flex flex-wrap gap-1.5 border-t border-slate-100 px-4 py-2">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => (mode === "ai" ? setMode(null) : begin("ai"))}
+            className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold ${mode === "ai" ? "bg-violet-600 text-white" : "border border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100"}`}
+          >
+            <Sparkles size={12} /> Fix with AI
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => (mode === "edit" ? setMode(null) : begin("edit"))}
+            className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold ${mode === "edit" ? "bg-[#185fa5] text-white" : "border border-[#185fa5]/30 bg-[#185fa5]/5 text-[#185fa5] hover:bg-[#185fa5]/10"}`}
+          >
+            <Pencil size={12} /> Edit code
+          </button>
+          {!ctx.editable ? <span className="self-center text-[11px] text-slate-500">Opens a revision draft of the approved run.</span> : null}
+        </div>
+      ) : null}
       {open ? (
         <div className="flex flex-col gap-2 border-t border-slate-100 px-4 py-3">
           {file.targets?.length ? (
@@ -409,7 +516,24 @@ const CodeFile = ({ file, ctx, defaultOpen }) => {
               ))}
             </ul>
           ) : null}
-          <pre className="max-h-[520px] overflow-auto rounded-md bg-slate-900 p-3 font-mono text-xs leading-5 text-slate-100">{file.content}</pre>
+          {mode === "ai" && ctx.editable ? (
+            <AiFixPanel
+              file={file}
+              failures={failures}
+              initialInstruction={pending?.instruction || ""}
+              onPropose={(instruction) => ctx.onAiFix(file.path, instruction)}
+              onAccept={(content, instruction) => ctx.onSaveFile(file.path, content, "ai", instruction)}
+              onClose={() => {
+                setMode(null);
+                ctx.clearFix?.();
+              }}
+            />
+          ) : null}
+          {mode === "edit" && ctx.editable ? (
+            <CodeEditor file={file} onSave={(content) => ctx.onSaveFile(file.path, content, "manual")} onClose={() => setMode(null)} />
+          ) : (
+            <pre className="max-h-[520px] overflow-auto rounded-md bg-slate-900 p-3 font-mono text-xs leading-5 text-slate-100">{file.content}</pre>
+          )}
         </div>
       ) : null}
     </article>
@@ -425,13 +549,14 @@ export const CodeTab = ({ ctx }) => {
         under test must not be mocked, and every API call must hit a real route.
       </p>
       {files.map((f, i) => (
-        <CodeFile key={f.path} file={f} ctx={ctx} defaultOpen={i === 0} />
+        <CodeFile key={f.path} file={f} ctx={ctx} defaultOpen={i === 0 && !ctx.pendingFix} />
       ))}
       {ctx.set.workflowFile ? (
         <CodeFile
           file={{ path: ctx.set.workflowFile.path, content: ctx.set.workflowFile.content, tests: [], covers: [], valid: undefined }}
           ctx={ctx}
           defaultOpen={false}
+          editableFile={false}
         />
       ) : null}
     </div>
@@ -498,6 +623,22 @@ export const ResultsTab = ({ ctx }) => {
                     <span className="font-semibold">Fix: </span>
                     {a.fix}
                   </p>
+                ) : null}
+                {a.verdict === "test-bug" && ctx.canEdit && !(ctx.set.editedSinceRun || []).includes(t.file) ? (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        await ctx.startEditing();
+                        ctx.openFix(t.file, `Fix the failing test "${t.title}". ${a.fix || a.explanation}`.slice(0, 990));
+                      } catch {
+                        /* shown in the page banner */
+                      }
+                    }}
+                    className="inline-flex items-center gap-1 self-start rounded-md border border-violet-200 bg-white px-2.5 py-1 text-xs font-semibold text-violet-700 hover:bg-violet-50"
+                  >
+                    <Sparkles size={12} /> Fix this test with AI
+                  </button>
                 ) : null}
               </div>
             ) : null}

@@ -7,6 +7,8 @@ const DevelopmentSet = require("../models/DevelopmentSet");
 const TestingSet = require("../models/TestingSet");
 const { GENERATE_STEPS, RUN_STEPS, steps, runGeneration, runOnGithub } = require("../services/testing/testingPipeline");
 const wf = require("../services/testing/workflow");
+const editing = require("../services/testing/editing");
+const { summarize } = require("../services/testing/testingPipeline");
 
 const runningJobs = new Set(); // `${id}:generation` / `${id}:run`
 const httpError = (status, message) => Object.assign(new Error(message), { status });
@@ -106,6 +108,8 @@ const detail = (set, ctx) =>
     coverage: set.coverage,
     summary: set.summary,
     warnings: set.warnings,
+    edits: set.edits || {},
+    editedSinceRun: set.editedSinceRun || [],
     workflowFile: set.framework ? { path: wf.WORKFLOW_PATH, content: wf.workflowYaml(set.framework) } : null,
     stale:
       (ctx.reqs && ctx.reqs.version > set.requirementsVersion) ||
@@ -224,6 +228,7 @@ const runTests = handle(async (req, res) => {
   };
   draft.results = [];
   draft.analyses = [];
+  draft.editedSinceRun = [];
   draft.markModified("run");
   await draft.save();
   start(draft, "run", runOnGithub, pipelineInput(project, ctx));
@@ -237,6 +242,9 @@ const approve = handle(async (req, res) => {
   if (!draft) throw httpError(409, "There is no test draft to approve.");
   if (draft.run.status === "running" || draft.generation.status === "running") throw httpError(409, "Wait for the running job to finish.");
   if (!(draft.results || []).length) throw httpError(400, "Run the tests on GitHub before approving.");
+  if ((draft.editedSinceRun || []).length) {
+    throw httpError(409, `${draft.editedSinceRun.length} test file(s) changed since the last run. Run them on GitHub before approving.`);
+  }
   if (
     (ctx.reqs && ctx.reqs.version > draft.requirementsVersion) ||
     (ctx.design && ctx.design.version > draft.designVersion) ||
@@ -257,6 +265,93 @@ const approve = handle(async (req, res) => {
   res.json(detail(draft, ctx));
 });
 
+// ─── editing ───────────────────────────────────────────────────────────
+const MAX_INSTRUCTION = 1000;
+
+/** The draft, ready for editing (no job running). */
+const editableDraft = async (projectId) => {
+  const draft = await reconcile(await getDraft(projectId));
+  if (!draft) {
+    const approved = await latest(TestingSet, projectId);
+    throw httpError(409, approved ? `Test run v${approved.version} is approved and read-only. Start a revision to edit.` : "There is no test draft.");
+  }
+  if (draft.generation.status === "running" || draft.run.status === "running") throw httpError(409, "Wait for the running job to finish before editing.");
+  return draft;
+};
+
+const markEdit = (draft, key, source, instruction = "") => {
+  draft.edits = { ...(draft.edits || {}), [key]: { by: source, at: new Date(), instruction: String(instruction || "").slice(0, MAX_INSTRUCTION) } };
+  draft.markModified("edits");
+};
+
+/** POST /testing/revise — new draft copied from the latest approved run, to edit and re-run. */
+const revise = handle(async (req, res) => {
+  const project = await loadProject(req.params.projectId);
+  const ctx = await inputs(project._id);
+  const existing = await getDraft(project._id);
+  if (existing) return res.json(detail(existing, ctx));
+  const approved = await latest(TestingSet, project._id);
+  if (!approved) throw httpError(409, "Nothing to revise yet. Generate and approve tests first.");
+  const copy = approved.toObject();
+  ["_id", "__v", "createdAt", "updatedAt", "approvedAt", "version"].forEach((k) => delete copy[k]);
+  const draft = await TestingSet.create({
+    ...copy,
+    status: "draft",
+    basedOnVersion: approved.version,
+    baseFingerprint: fingerprint(approved),
+    edits: {},
+    editedSinceRun: [],
+  });
+  res.status(201).json(detail(draft, ctx));
+});
+
+/** PUT /testing/draft/files { path, content, source?, instruction? } — save an edited test file (checked, not run). */
+const saveTestFile = handle(async (req, res) => {
+  const project = await loadProject(req.params.projectId);
+  const draft = await editableDraft(project._id);
+  const { path: filePath, content } = req.body || {};
+  const updated = await editing.saveFile({ doc: draft, path: filePath, content });
+  draft.testFiles = draft.testFiles.map((f) => (f.path === filePath ? updated : f));
+  draft.editedSinceRun = [...new Set([...(draft.editedSinceRun || []), filePath])];
+  markEdit(draft, `file:${filePath}`, req.body?.source === "ai" ? "ai" : "manual", req.body?.instruction);
+  draft.markModified("testFiles");
+  await draft.save();
+  res.json(detail(draft, await inputs(project._id)));
+});
+
+/** POST /testing/draft/files/ai-fix { path, instruction? } — AI proposal for one file (preview only). */
+const aiFixTestFile = handle(async (req, res) => {
+  const project = await loadProject(req.params.projectId);
+  const draft = await editableDraft(project._id);
+  const instruction = String(req.body?.instruction || "").trim();
+  if (instruction.length > MAX_INSTRUCTION) throw httpError(400, `Keep the instruction under ${MAX_INSTRUCTION} characters.`);
+  res.json(await editing.proposeFix({ doc: draft, path: req.body?.path, instruction }));
+});
+
+/** PUT /testing/draft/cases { cases } — replace the acceptance cases; coverage is recomputed. */
+const saveCases = handle(async (req, res) => {
+  const project = await loadProject(req.params.projectId);
+  const draft = await editableDraft(project._id);
+  const reqSet = await RequirementSet.findById(draft.requirementSet);
+  const requirements = reqSet?.requirements || {};
+  const valid = new Set([
+    ...(requirements.functional_requirements || []).map((r) => r.id),
+    ...(requirements.non_functional_requirements || []).map((r) => r.id),
+  ]);
+  draft.testCases = editing.cleanCases(req.body?.cases, valid);
+  draft.markModified("testCases");
+  if ((draft.results || []).length) {
+    const s = summarize(draft, draft.results, draft.analyses || [], requirements);
+    draft.coverage = s.coverage;
+    draft.summary = s.summary;
+    draft.markModified("coverage");
+    draft.markModified("summary");
+  }
+  markEdit(draft, "cases", "manual");
+  await draft.save();
+  res.json(detail(draft, await inputs(project._id)));
+});
+
 const discard = handle(async (req, res) => {
   const project = await loadProject(req.params.projectId);
   const draft = await getDraft(project._id);
@@ -266,4 +361,4 @@ const discard = handle(async (req, res) => {
   res.status(204).end();
 });
 
-module.exports = { getTesting, getTestingSet, generate, runTests, approve, discard };
+module.exports = { getTesting, getTestingSet, generate, runTests, approve, discard, revise, saveTestFile, aiFixTestFile, saveCases };
