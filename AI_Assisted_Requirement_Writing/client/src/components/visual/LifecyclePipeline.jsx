@@ -35,25 +35,22 @@ const LifecyclePipeline = ({ project, active }) => (
         const node = (
           <span
             className={`relative flex items-center gap-2 rounded-xl px-2.5 py-1.5 transition ${
-              isActive ? "bg-[#185fa5] shadow-md shadow-[#185fa5]/30" : "opacity-60 group-hover:bg-slate-100 group-hover:opacity-100"
+              isActive ? "" : "opacity-60 group-hover:bg-slate-100 group-hover:opacity-100"
             }`}
           >
             <span
               className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
-                isActive ? "bg-white text-[#185fa5]" : NODE[phase?.status] || NODE.locked
+                isActive ? "bg-[#185fa5] text-white ring-4 ring-[#185fa5]/20" : NODE[phase?.status] || NODE.locked
               }`}
               title={`${meta.label}: ${phaseStatusLabel(phase)}`}
             >
               {open ? <Icon size={16} /> : <Lock size={14} />}
             </span>
             <span className="flex flex-col items-start leading-tight">
-              <span className={`whitespace-nowrap text-sm font-semibold ${isActive ? "text-white" : open ? "text-slate-700" : "text-slate-400"}`}>
+              <span className={`whitespace-nowrap text-sm font-semibold ${isActive ? "text-[#185fa5]" : open ? "text-slate-700" : "text-slate-400"}`}>
                 {meta.label}
               </span>
             </span>
-            {isActive ? (
-              <span className="absolute -bottom-[9px] left-1/2 h-2 w-2 -translate-x-1/2 rotate-45 bg-[#185fa5]" aria-hidden="true" />
-            ) : null}
           </span>
         );
         return (
