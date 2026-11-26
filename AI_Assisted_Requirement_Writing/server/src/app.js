@@ -93,4 +93,10 @@ if (isConfiguredMongoUri(MONGO_URI)) {
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`Server running on http://localhost:${PORT}`);
   console.log(`CORS allowed origins: ${allowedOrigins.join(", ")}`);
+  // Code review needs the Python analysis service; start it alongside the server if it isn't running.
+  if (process.env.NODE_ENV !== "test") {
+    const { ensureAnalysisService } = require("./services/analysisLauncher");
+    const { BASE } = require("./services/analysisClient");
+    ensureAnalysisService(BASE);
+  }
 });
