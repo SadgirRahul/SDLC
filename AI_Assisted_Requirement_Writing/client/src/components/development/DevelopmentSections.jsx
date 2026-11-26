@@ -1,10 +1,14 @@
-import React, { useMemo, useState } from "react";
-import { AlertTriangle, BadgeCheck, Bot, CheckCircle2, CircleDashed, ExternalLink, Lock, Unlock, XCircle } from "lucide-react";
-import FindingCard, { SEVERITY_STYLE } from "./FindingCard";
-import ReqChips from "../design/ReqChips";
-import Gauge from "../visual/Gauge";
-import CodeHeatmap from "../visual/CodeHeatmap";
-
+import React, { useEffect, useMemo, useState } from "react";
+import { AlertTriangle, BadgeCheck, Bot, CheckCircle2, CircleDashed, Columns3, ExternalLink, FileCode2, List, Lock, Unlock, X, XCircle } from "lucide-react";
+import FindingCard, { SEVERITY_STYLE, SourceBadge } from "./FindingCard";
+import ReqChips from "../design/ReqChips";
+
+import Gauge from "../visual/Gauge";
+
+import CodeHeatmap from "../visual/CodeHeatmap";
+
+
+
 const SEV_FILL = { critical: "#b91c1c", high: "#ef4444", medium: "#f59e0b", low: "#94a3b8" };
 
 const Card = ({ title, right, children }) => (
@@ -152,6 +156,84 @@ export const SummaryTab = ({ ctx }) => {
   );
 };
 
+// ─── shared card helpers ───────────────────────────────────────────────
+const Modal = ({ label, onClose, children, wide }) => {
+  useEffect(() => {
+    const onKey = (e) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/40 p-4 sm:p-10" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <section role="dialog" aria-modal="true" aria-label={label} className={`relative w-full ${wide ? "max-w-3xl" : "max-w-xl"} rounded-xl bg-white shadow-2xl`}>
+        <button type="button" onClick={onClose} className="absolute right-3 top-3 z-10 rounded p-1 text-slate-500 hover:bg-slate-100" aria-label="Close">
+          <X size={16} />
+        </button>
+        {children}
+      </section>
+    </div>
+  );
+};
+
+const FilterChip = ({ active, onClick, dot, children }) => (
+  <button
+    type="button"
+    aria-pressed={active}
+    onClick={onClick}
+    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${
+      active ? "border-[#185fa5] bg-[#185fa5] text-white" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+    }`}
+  >
+    {dot ? <span className={`h-2 w-2 rounded-full ${dot}`} /> : null}
+    {children}
+  </button>
+);
+
+const usePersisted = (key, initial) => {
+  const [v, setV] = useState(() => {
+    try {
+      return localStorage.getItem(key) || initial;
+    } catch {
+      return initial;
+    }
+  });
+  const set = (next) => {
+    setV(next);
+    try {
+      localStorage.setItem(key, next);
+    } catch {
+      /* storage unavailable */
+    }
+  };
+  return [v, set];
+};
+
+const SEV_EDGE = { critical: "border-l-red-700", high: "border-l-red-500", medium: "border-l-amber-400", low: "border-l-slate-400", info: "border-l-slate-300" };
+const SEV_HEAD = { critical: "bg-red-700", high: "bg-red-500", medium: "bg-amber-400", low: "bg-slate-400" };
+
+const FindingTile = ({ f, lookup, onOpen }) => {
+  const closed = f.state !== "open";
+  return (
+    <button
+      type="button"
+      onClick={() => onOpen(f)}
+      className={`flex w-full flex-col gap-1.5 rounded-lg border border-l-4 border-slate-200 bg-white p-3 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${SEV_EDGE[f.severity] || SEV_EDGE.low} ${closed ? "opacity-60" : ""}`}
+    >
+      <span className={`line-clamp-2 text-sm font-semibold leading-5 ${closed ? "text-slate-500 line-through" : "text-slate-900"}`}>{f.title}</span>
+      <span className="truncate font-mono text-[11px] text-slate-500" title={`${f.file}:${f.line}`}>
+        {String(f.file || "").split("/").pop()}
+        {f.line ? `:${f.line}` : ""}
+      </span>
+      <span className="flex flex-wrap items-center gap-1">
+        <SourceBadge finding={f} />
+        {f.category ? <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] capitalize text-slate-600">{f.category}</span> : null}
+        {closed ? <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600">{f.state === "fixed" ? "Fixed" : "Not an issue"}</span> : null}
+      </span>
+      {f.requirementIds?.length ? <ReqChips ids={f.requirementIds.slice(0, 4)} lookup={lookup} /> : null}
+    </button>
+  );
+};
+
 // ─── Findings ──────────────────────────────────────────────────────────
 const CATEGORIES = ["security", "bug", "requirement", "design", "performance", "quality", "complexity"];
 
@@ -173,6 +255,10 @@ export const FindingsTab = ({ ctx }) => {
     [findings, f]
   );
   const counts = (key, value) => findings.filter((x) => x[key] === value).length;
+  const [view, setView] = usePersisted("dev-findings-view", "board");
+  const [openId, setOpen] = useState(null);
+  // Keep the open finding in sync with updates (e.g. after "mark fixed").
+  const openFinding = openId ? findings.find((x) => x.id === (openId.id || openId)) : null;
 
   const select = (id, label, key, options) => (
     <label htmlFor={id} className="flex items-center gap-1.5 text-xs text-slate-500">
@@ -220,13 +306,57 @@ export const FindingsTab = ({ ctx }) => {
           </button>
         ) : null}
       </div>
-      <p className="text-xs text-slate-500">
-        Showing {shown.length} of {findings.length} findings. Click a finding for details, the suggested fix and actions.
-      </p>
-      {shown.map((x) => (
-        <FindingCard key={x.id} finding={x} githubUrl={ctx.githubUrl} lookup={ctx.lookup} editable={ctx.editable} onUpdate={ctx.onUpdateFinding} />
-      ))}
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="text-xs text-slate-500">
+          Showing {shown.length} of {findings.length} findings. Click a finding for details, the suggested fix and actions.
+        </p>
+        <div className="ml-auto flex rounded-md border border-slate-200 bg-white p-0.5 text-xs" role="group" aria-label="Findings view">
+          {[
+            ["board", "Board", Columns3],
+            ["list", "List", List],
+          ].map(([k, l, Icon]) => (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={view === k}
+              onClick={() => setView(k)}
+              className={`inline-flex items-center gap-1 rounded px-2.5 py-1 font-medium ${view === k ? "bg-[#185fa5] text-white" : "text-slate-600 hover:bg-slate-100"}`}
+            >
+              <Icon size={12} /> {l}
+            </button>
+          ))}
+        </div>
+      </div>
+      {view === "board" ? (
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {["critical", "high", "medium", "low"].map((sev) => {
+            const col = shown.filter((x) => x.severity === sev);
+            return (
+              <section key={sev} className="flex min-w-0 flex-col gap-2 rounded-xl bg-slate-100/70 p-2" aria-label={`${sev} findings`}>
+                <header className="flex items-center gap-2 px-1 py-0.5">
+                  <span className={`h-2.5 w-2.5 rounded-full ${SEV_HEAD[sev]}`} />
+                  <span className="text-xs font-bold uppercase tracking-wide text-slate-700">{sev}</span>
+                  <span className="ml-auto rounded-full bg-white px-2 text-xs font-semibold text-slate-600">{col.length}</span>
+                </header>
+                {col.map((x) => (
+                  <FindingTile key={x.id} f={x} lookup={ctx.lookup} onOpen={setOpen} />
+                ))}
+                {!col.length ? <p className="px-1 py-3 text-center text-[11px] text-slate-400">None</p> : null}
+              </section>
+            );
+          })}
+        </div>
+      ) : (
+        shown.map((x) => <FindingCard key={x.id} finding={x} githubUrl={ctx.githubUrl} lookup={ctx.lookup} editable={ctx.editable} onUpdate={ctx.onUpdateFinding} />)
+      )}
       {shown.length === 0 ? <Card><p className="text-sm text-slate-500">No findings match these filters.</p></Card> : null}
+      {openFinding ? (
+        <Modal label={openFinding.title} onClose={() => setOpen(null)} wide>
+          <div className="p-2 pt-10">
+            <FindingCard finding={openFinding} githubUrl={ctx.githubUrl} lookup={ctx.lookup} editable={ctx.editable} onUpdate={ctx.onUpdateFinding} defaultOpen />
+          </div>
+        </Modal>
+      ) : null}
     </div>
   );
 };
@@ -239,54 +369,105 @@ const REQ_STATUS = {
   unknown: { label: "Not assessed", style: "bg-slate-50 text-slate-600 border-slate-200", Icon: CircleDashed },
 };
 
+const REQ_EDGE = { implemented: "border-l-emerald-500", partial: "border-l-amber-400", missing: "border-l-red-500", unknown: "border-l-slate-300" };
+const REQ_DOT = { implemented: "bg-emerald-500", partial: "bg-amber-400", missing: "bg-red-500", unknown: "bg-slate-400" };
+
 export const RequirementsTab = ({ ctx }) => {
   const rows = ctx.set.requirementMap || [];
   const findingsFor = (id) => (ctx.set.findings || []).filter((f) => f.state === "open" && f.requirementIds?.includes(id)).length;
+  const [status, setStatus] = useState("");
+  const [open, setOpen] = useState(null);
+  const count = (st) => rows.filter((r) => r.status === st).length;
+  const shown = rows.filter((r) => !status || r.status === status);
   return (
-    <Card title="Requirement → code traceability">
-      <p className="-mt-1 text-xs text-slate-500">
-        Which files implement each approved requirement, and whether open findings affect it. Infrastructure NFRs (TLS, uptime)
-        usually can't be seen in application code and show as missing.
-      </p>
-      <Table head={["Requirement", "Description", "Status", "Implemented in", "Open findings"]}>
-        {rows.map((r) => {
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3">
+        <span className="mr-1 text-sm font-semibold text-slate-900">Requirement → code</span>
+        {["implemented", "partial", "missing"].map((st) => (
+          <FilterChip key={st} active={status === st} dot={REQ_DOT[st]} onClick={() => setStatus(status === st ? "" : st)}>
+            {REQ_STATUS[st].label} ({count(st)})
+          </FilterChip>
+        ))}
+        <span className="ml-auto text-[11px] text-slate-500">Infrastructure NFRs (TLS, uptime) usually can't be seen in application code and show as missing.</span>
+      </div>
+      <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(300px,1fr))]">
+        {shown.map((r) => {
           const st = REQ_STATUS[r.status] || REQ_STATUS.unknown;
           const n = findingsFor(r.id);
           return (
-            <tr key={r.id}>
-              <td className="whitespace-nowrap px-3 py-2">
+            <button
+              key={r.id}
+              type="button"
+              onClick={() => setOpen(r)}
+              className={`flex h-full flex-col gap-2 rounded-xl border border-l-4 border-slate-200 bg-white p-3.5 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${REQ_EDGE[r.status] || REQ_EDGE.unknown}`}
+            >
+              <span className="flex items-center gap-2">
                 <ReqChips ids={[r.id]} lookup={ctx.lookup} />
-                <span className="mt-1 block text-[11px] text-slate-400">{r.priority}</span>
-              </td>
-              <td className="px-3 py-2 text-slate-700">
-                {r.description}
-                {r.gaps ? <span className="mt-1 block text-xs text-amber-700">{r.gaps}</span> : null}
-                {r.evidence && r.status === "implemented" ? <span className="mt-1 block text-xs text-slate-500">{r.evidence}</span> : null}
-              </td>
-              <td className="px-3 py-2">
-                <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium ${st.style}`}>
-                  <st.Icon size={12} /> {st.label}
+                <span className="text-[11px] text-slate-400">{r.priority}</span>
+                <span className={`ml-auto inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${st.style}`}>
+                  <st.Icon size={11} /> {st.label}
                 </span>
-              </td>
-              <td className="px-3 py-2">
-                <span className="flex flex-col gap-0.5">
-                  {r.files.length ? r.files.map((p) => <FileLink key={p} ctx={ctx} file={p} />) : <span className="text-xs text-slate-400">—</span>}
+              </span>
+              <span className="line-clamp-3 text-sm leading-5 text-slate-700">{r.description}</span>
+              {r.gaps ? <span className="line-clamp-2 text-xs text-amber-700">{r.gaps}</span> : null}
+              <span className="mt-auto flex items-center gap-3 pt-1 text-[11px] text-slate-500">
+                <span className="inline-flex items-center gap-1">
+                  <FileCode2 size={12} /> {r.files.length} file{r.files.length === 1 ? "" : "s"}
                 </span>
-              </td>
-              <td className="px-3 py-2">
-                {n ? (
-                  <button type="button" onClick={() => ctx.openFindings({ q: "" , requirement: r.id })} className="text-xs font-semibold text-red-600 hover:underline">
-                    {n} open
-                  </button>
-                ) : (
-                  <span className="text-xs text-slate-400">0</span>
-                )}
-              </td>
-            </tr>
+                {n ? <span className="font-semibold text-red-600">{n} open finding{n === 1 ? "" : "s"}</span> : <span>No open findings</span>}
+              </span>
+            </button>
           );
         })}
-      </Table>
-    </Card>
+      </div>
+      {open ? (
+        <Modal label={`${open.id} implementation`} onClose={() => setOpen(null)}>
+          <div className="flex flex-col gap-3 p-5">
+            <div className="flex items-center gap-2 pr-8">
+              <ReqChips ids={[open.id]} lookup={ctx.lookup} />
+              <span className="text-xs text-slate-400">{open.priority}</span>
+              {(() => {
+                const st = REQ_STATUS[open.status] || REQ_STATUS.unknown;
+                return (
+                  <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium ${st.style}`}>
+                    <st.Icon size={12} /> {st.label}
+                  </span>
+                );
+              })()}
+            </div>
+            <p className="text-[15px] leading-7 text-slate-800">{open.description}</p>
+            {open.gaps ? (
+              <div className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-700">What is missing</p>
+                {open.gaps}
+              </div>
+            ) : null}
+            {open.evidence ? (
+              <div className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Evidence</p>
+                {open.evidence}
+              </div>
+            ) : null}
+            <div className="flex flex-col gap-1">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Implemented in</p>
+              {open.files.length ? open.files.map((p) => <FileLink key={p} ctx={ctx} file={p} />) : <span className="text-sm text-slate-400">No files found</span>}
+            </div>
+            {findingsFor(open.id) ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(null);
+                  ctx.openFindings({ q: "", requirement: open.id });
+                }}
+                className="self-start rounded-md border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100"
+              >
+                Show {findingsFor(open.id)} open finding(s)
+              </button>
+            ) : null}
+          </div>
+        </Modal>
+      ) : null}
+    </div>
   );
 };
 
@@ -297,46 +478,72 @@ const DESIGN_STATUS = {
   matches: { label: "Matches", style: "bg-emerald-50 text-emerald-700 border-emerald-200" },
 };
 
+const DESIGN_EDGE = { missing: "border-l-red-500", deviates: "border-l-amber-400", matches: "border-l-emerald-500" };
+const DESIGN_DOT = { missing: "bg-red-500", deviates: "bg-amber-400", matches: "bg-emerald-500" };
+const DESIGN_TITLE = { missing: "Missing from the code", deviates: "Different from the design", matches: "Matches the design" };
+
 export const DesignCheckTab = ({ ctx }) => {
-  const checks = [...(ctx.set.designChecks || [])].sort(
-    (a, b) => ["missing", "deviates", "matches"].indexOf(a.status) - ["missing", "deviates", "matches"].indexOf(b.status)
-  );
+  const checks = ctx.set.designChecks || [];
+  const [kind, setKind] = useState("");
+  const kinds = [...new Set(checks.map((c) => c.kind))];
+  const shown = checks.filter((c) => !kind || c.kind === kind);
   return (
-    <Card title={`Code vs approved design v${ctx.set.designVersion}`}>
-      <p className="-mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
-        <span className="inline-flex items-center gap-1">
-          <BadgeCheck size={13} className="text-emerald-600" /> Verified from the code (endpoints are read from the route definitions)
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3">
+        <span className="mr-1 text-sm font-semibold text-slate-900">Code vs approved design v{ctx.set.designVersion}</span>
+        <FilterChip active={!kind} onClick={() => setKind("")}>
+          All ({checks.length})
+        </FilterChip>
+        {kinds.map((k) => (
+          <FilterChip key={k} active={kind === k} onClick={() => setKind(kind === k ? "" : k)}>
+            <span className="capitalize">{k}</span> ({checks.filter((c) => c.kind === k).length})
+          </FilterChip>
+        ))}
+        <span className="ml-auto flex flex-wrap gap-x-3 text-[11px] text-slate-500">
+          <span className="inline-flex items-center gap-1">
+            <BadgeCheck size={12} className="text-emerald-600" /> verified from the code
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <Bot size={12} className="text-violet-600" /> assessed by the AI
+          </span>
         </span>
-        <span className="inline-flex items-center gap-1">
-          <Bot size={13} className="text-violet-600" /> Assessed by the AI review
-        </span>
-      </p>
-      <Table head={["Design element", "Kind", "Status", "Detail", "Files", "Checked by"]}>
-        {checks.map((c, i) => {
-          const st = DESIGN_STATUS[c.status] || DESIGN_STATUS.matches;
-          return (
-            <tr key={`${c.element}-${i}`}>
-              <td className="px-3 py-2 font-medium text-slate-900">{c.element}</td>
-              <td className="px-3 py-2 capitalize text-slate-600">{c.kind}</td>
-              <td className="px-3 py-2">
-                <span className={`whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium ${st.style}`}>{st.label}</span>
-              </td>
-              <td className="px-3 py-2 text-slate-600">{c.detail}</td>
-              <td className="px-3 py-2">
-                <span className="flex flex-col gap-0.5">{(c.files || []).map((p) => <FileLink key={p} ctx={ctx} file={p} />)}</span>
-              </td>
-              <td className="px-3 py-2">
-                {c.verified ? (
-                  <BadgeCheck size={15} className="text-emerald-600" aria-label="Verified from code" />
-                ) : (
-                  <Bot size={15} className="text-violet-600" aria-label="AI" />
-                )}
-              </td>
-            </tr>
-          );
-        })}
-      </Table>
-    </Card>
+      </div>
+      {["missing", "deviates", "matches"].map((st) => {
+        const group = shown.filter((c) => (c.status || "matches") === st);
+        if (!group.length) return null;
+        return (
+          <section key={st} className="flex flex-col gap-2">
+            <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-800">
+              <span className={`h-2.5 w-2.5 rounded-full ${DESIGN_DOT[st]}`} /> {DESIGN_TITLE[st]}
+              <span className="rounded-full bg-slate-100 px-2 text-xs font-semibold text-slate-600">{group.length}</span>
+            </h3>
+            <div className="grid gap-2.5 [grid-template-columns:repeat(auto-fill,minmax(260px,1fr))]">
+              {group.map((c, i) => (
+                <article key={`${c.element}-${i}`} className={`flex flex-col gap-1.5 rounded-lg border border-l-4 border-slate-200 bg-white p-3 shadow-sm ${DESIGN_EDGE[st]}`}>
+                  <span className="flex items-start gap-2">
+                    <span className="min-w-0 flex-1 text-sm font-semibold leading-5 text-slate-900">{c.element}</span>
+                    {c.verified ? (
+                      <BadgeCheck size={15} className="mt-0.5 shrink-0 text-emerald-600" aria-label="Verified from code" />
+                    ) : (
+                      <Bot size={15} className="mt-0.5 shrink-0 text-violet-600" aria-label="Assessed by the AI" />
+                    )}
+                  </span>
+                  <span className="self-start rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium capitalize text-slate-600">{c.kind}</span>
+                  {c.detail ? <span className="text-xs leading-5 text-slate-600">{c.detail}</span> : null}
+                  {c.files?.length ? (
+                    <span className="flex flex-col gap-0.5 border-t border-slate-100 pt-1.5">
+                      {c.files.slice(0, 3).map((p) => (
+                        <FileLink key={p} ctx={ctx} file={p} />
+                      ))}
+                    </span>
+                  ) : null}
+                </article>
+              ))}
+            </div>
+          </section>
+        );
+      })}
+    </div>
   );
 };
 

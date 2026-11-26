@@ -10,7 +10,7 @@ export const SEVERITY_STYLE = {
   info: "bg-slate-50 text-slate-500 border border-slate-200",
 };
 
-const SourceBadge = ({ finding }) => {
+export const SourceBadge = ({ finding }) => {
   if (finding.source === "both") {
     return (
       <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700" title="Found by a static analysis tool and confirmed by the AI review">
@@ -38,8 +38,8 @@ const STATE_LABEL = { fixed: "Marked fixed", dismissed: "Not an issue" };
  * One finding: severity, source, location (links to the exact line on GitHub), code, explanation,
  * suggested fix, linked requirements, and triage actions for drafts.
  */
-const FindingCard = ({ finding, githubUrl, lookup, editable, onUpdate }) => {
-  const [open, setOpen] = useState(false);
+const FindingCard = ({ finding, githubUrl, lookup, editable, onUpdate, defaultOpen = false }) => {
+  const [open, setOpen] = useState(defaultOpen);
   const [dismissing, setDismissing] = useState(false);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
