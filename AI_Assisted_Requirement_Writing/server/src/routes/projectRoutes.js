@@ -43,6 +43,9 @@ router.use("/:projectId/testing", require("./testingRoutes"));
 // Deployment phase
 router.use("/:projectId/deployment", require("./deploymentRoutes"));
 
+// Cross-phase traceability (Overview page)
+router.get("/:projectId/traceability", require("../controllers/traceabilityController").getTraceability);
+
 // Maintenance phase
 router.use("/:projectId/maintenance", require("./maintenanceRoutes"));
 

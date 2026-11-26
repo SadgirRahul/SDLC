@@ -19,6 +19,7 @@ import DomainSelect, { DOMAIN_OPTIONS } from "../../components/DomainSelect";
 import FileUpload from "../../components/FileUpload";
 import RequirementsOutput from "../../components/RequirementsOutput";
 import RequirementsEditor from "../../components/RequirementsEditor";
+import RequirementsVisuals from "../../components/visual/RequirementsVisuals";
 import DeveloperView from "../../components/DeveloperView";
 import {
   apiErrorMessage,
@@ -705,13 +706,16 @@ const RequirementsPhase = ({ project, onProjectChange }) => {
                 onToggleTask={handleToggleTaskCheck}
               />
             ) : (
-              <RequirementsOutput
-                requirements={generating ? null : localReqs}
-                isLoading={generating}
-                view={view === "analysis" ? "analysis" : "list"}
-                showExportButton={false}
-                onRequirementsChange={isDraft ? handleEdit : undefined}
-              />
+              <div className="flex flex-col gap-4">
+                {view === "list" && hasResults && !generating ? <RequirementsVisuals requirements={localReqs} /> : null}
+                <RequirementsOutput
+                  requirements={generating ? null : localReqs}
+                  isLoading={generating}
+                  view={view === "analysis" ? "analysis" : "list"}
+                  showExportButton={false}
+                  onRequirementsChange={isDraft ? handleEdit : undefined}
+                />
+              </div>
             )}
           </div>
         </section>

@@ -2,6 +2,8 @@ import React, { useState } from "react";
 import { AlertTriangle, Check, Copy, Download, KeyRound, Link2 } from "lucide-react";
 import MermaidDiagram from "./MermaidDiagram";
 import ReqChips from "./ReqChips";
+import CoverageHeatmap from "../visual/CoverageHeatmap";
+import Gauge from "../visual/Gauge";
 
 const Card = ({ title, children, right, className = "" }) => (
   <section className={`flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 ${className}`}>
@@ -420,11 +422,11 @@ export const CoverageTab = ({ ctx }) => {
   return (
     <div className="flex flex-col gap-4">
       <Card title="Requirement coverage">
-        <div className="flex flex-wrap items-center gap-4">
-          <span className={`text-3xl font-bold ${cov.percent === 100 ? "text-emerald-600" : cov.percent >= 80 ? "text-amber-600" : "text-red-600"}`}>
-            {cov.percent}%
-          </span>
-          <span className="text-sm text-slate-600">
+        <div className="flex flex-col items-center gap-4 sm:flex-row">
+          <div className="w-[190px] shrink-0">
+            <Gauge value={cov.percent} label="Covered" sublabel={`${cov.covered} of ${cov.total} requirements`} size={190} />
+          </div>
+          <span className="max-w-2xl text-sm text-slate-600">
             {cov.covered} of {cov.total} requirements are implemented by at least one concrete design element (component, entity,
             endpoint, class, use case, process or sequence). Mentions in the architecture rationale or tech stack are listed but do
             not count.
@@ -436,6 +438,7 @@ export const CoverageTab = ({ ctx }) => {
           </p>
         ) : null}
       </Card>
+      <CoverageHeatmap coverage={cov} lookup={ctx.lookup} />
       {ctx.set.warnings?.length ? (
         <Card title="Consistency checks">
           <ul className="flex flex-col gap-1 text-sm text-amber-800">

@@ -1,7 +1,11 @@
 import React, { useMemo, useState } from "react";
 import { AlertTriangle, BadgeCheck, Bot, CheckCircle2, CircleDashed, ExternalLink, Lock, Unlock, XCircle } from "lucide-react";
 import FindingCard, { SEVERITY_STYLE } from "./FindingCard";
-import ReqChips from "../design/ReqChips";
+import ReqChips from "../design/ReqChips";
+import Gauge from "../visual/Gauge";
+import CodeHeatmap from "../visual/CodeHeatmap";
+
+const SEV_FILL = { critical: "#b91c1c", high: "#ef4444", medium: "#f59e0b", low: "#94a3b8" };
 
 const Card = ({ title, right, children }) => (
   <section className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
@@ -70,23 +74,59 @@ export const SummaryTab = ({ ctx }) => {
         <Stat label="Design deviations" value={s.designDeviations} tone={s.designDeviations ? "text-amber-600" : "text-emerald-600"} hint="vs approved design" />
       </div>
 
-      <Card title="Open findings by severity">
-        <div className="flex flex-wrap gap-2">
-          {["critical", "high", "medium", "low"].map((sev) => (
-            <button
-              key={sev}
-              type="button"
-              onClick={() => ctx.openFindings({ severity: sev })}
-              className={`rounded-md px-3 py-1.5 text-sm font-semibold ${SEVERITY_STYLE[sev]}`}
-            >
-              {s.bySeverity[sev] || 0} {sev}
-            </button>
-          ))}
-        </div>
-        <p className="text-xs text-slate-500">
-          Found by: {s.bySource.tool} static analysis only · {s.bySource.ai} AI review only · {s.bySource.both} both (tool finding confirmed by the AI).
-        </p>
-      </Card>
+      <div className="grid gap-4 lg:grid-cols-[240px_1fr]">
+        <section className="flex items-center justify-center rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <Gauge value={s.healthScore} label="Code health" sublabel={`${s.openFindings} open findings`} size={220} />
+        </section>
+        <Card title="Open findings by severity">
+          <div className="flex h-8 w-full overflow-hidden rounded-lg bg-slate-100" role="img" aria-label="Open findings by severity">
+            {["critical", "high", "medium", "low"].map((sev) =>
+              s.bySeverity[sev] ? (
+                <button
+                  key={sev}
+                  type="button"
+                  onClick={() => ctx.openFindings({ severity: sev })}
+                  title={`${s.bySeverity[sev]} ${sev}`}
+                  style={{ width: `${(s.bySeverity[sev] / Math.max(1, s.openFindings)) * 100}%`, background: SEV_FILL[sev] }}
+                  className="flex items-center justify-center text-xs font-bold text-white hover:opacity-90"
+                >
+                  {s.bySeverity[sev]}
+                </button>
+              ) : null
+            )}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {["critical", "high", "medium", "low"].map((sev) => (
+              <button
+                key={sev}
+                type="button"
+                onClick={() => ctx.openFindings({ severity: sev })}
+                className={`rounded-md px-3 py-1.5 text-sm font-semibold ${SEVERITY_STYLE[sev]}`}
+              >
+                {s.bySeverity[sev] || 0} {sev}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-col gap-1">
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Who found them</span>
+            <div className="flex h-3 w-full overflow-hidden rounded-full bg-slate-100">
+              {[
+                ["tool", "#0ea5e9"],
+                ["both", "#10b981"],
+                ["ai", "#8b5cf6"],
+              ].map(([k, color]) =>
+                s.bySource[k] ? <span key={k} style={{ width: `${(s.bySource[k] / Math.max(1, s.totalFindings)) * 100}%`, background: color }} /> : null
+              )}
+            </div>
+            <p className="text-xs text-slate-500">
+              <span className="text-sky-600">■</span> {s.bySource.tool} static analysis only · <span className="text-emerald-600">■</span> {s.bySource.both} tool + AI ·{" "}
+              <span className="text-violet-600">■</span> {s.bySource.ai} AI review only
+            </p>
+          </div>
+        </Card>
+      </div>
+
+      <CodeHeatmap inventory={ctx.set.inventory} findings={ctx.set.findings} onSelectFile={(file) => ctx.openFindings({ q: file })} />
 
       {s.text ? (
         <Card title="Reviewer summary">
