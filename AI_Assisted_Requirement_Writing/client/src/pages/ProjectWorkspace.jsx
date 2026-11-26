@@ -26,7 +26,7 @@ const statusTone = {
 
 const PhaseSidebar = ({ project, activePhase }) => (
   <nav
-    className="flex shrink-0 gap-1 overflow-x-auto bg-[#13284d] p-2 lg:w-60 lg:flex-col lg:overflow-visible lg:p-3"
+    className="flex shrink-0 gap-1 overflow-x-auto bg-[#13284d] p-2 lg:sticky lg:top-[59px] lg:self-start lg:h-[calc(100vh-59px)] lg:w-60 lg:flex-col lg:overflow-y-auto lg:overflow-x-hidden lg:p-3"
     aria-label="SDLC phases"
   >
     {project.phases.find((p) => p.key === "requirements")?.status === "approved" ? (

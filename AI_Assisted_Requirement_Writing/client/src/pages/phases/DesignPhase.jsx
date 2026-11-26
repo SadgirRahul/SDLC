@@ -9,6 +9,7 @@ import {
   History,
   Loader2,
   Lock,
+  Pencil,
   PenTool,
   RefreshCw,
   Sparkles,
@@ -26,6 +27,8 @@ import {
   resetDesignDiagram,
   reviseDesign,
   saveDesignDiagram,
+  saveDesignSection,
+  aiEditDesignDiagram,
 } from "../../services/projectsApi";
 import {
   ApiTab,
@@ -37,6 +40,16 @@ import {
   TechStackTab,
   UmlTab,
 } from "../../components/design/DesignSections";
+import SectionEditor from "../../components/design/SectionEditor";
+
+/** The current value of an editable design part (mirrors the server's editing targets). */
+const sectionValue = (design, target) => {
+  if (target === "useCases") {
+    const b = design.behaviour || {};
+    return { systemName: b.systemName, actors: b.actors || [], useCases: b.useCases || [] };
+  }
+  return design[target] || {};
+};
 
 const POLL_MS = 2500;
 
@@ -119,6 +132,7 @@ const DesignPhase = ({ project, onProjectChange }) => {
   const [tab, setTab] = useState("overview");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [editing, setEditing] = useState(null); // section key open in the form editor
   const wasRunning = useRef(false);
 
   const load = useCallback(async () => {
@@ -186,10 +200,65 @@ const DesignPhase = ({ project, onProjectChange }) => {
 
   const replaceDraft = (set) => setData((prev) => (prev ? { ...prev, draft: set } : prev));
 
+  const reqIds = useMemo(() => (current?.coverage?.rows || []).map((r) => r.id), [current?.coverage]);
+  const saveSection = async (target, value, index, source = "manual", instruction = "") =>
+    replaceDraft(await saveDesignSection(projectId, { target, value, index, source, instruction }));
+
+  // An approved design can be edited straight away: the first edit opens a revision draft.
+  const canRevise = !historic && !running && current?.status === "approved" && !data?.draft;
+  const startEditing = async () => {
+    if (editable) return;
+    setBusy("revise");
+    setError("");
+    try {
+      await reviseDesign(projectId);
+      await load();
+      onProjectChange?.();
+    } catch (err) {
+      setError(apiErrorMessage(err));
+      throw err;
+    } finally {
+      setBusy("");
+    }
+  };
+
   const ctx = {
     set: current || {},
     lookup,
     editable,
+    onStartEdit: canRevise ? startEditing : null,
+    onSaveSection: saveSection,
+    onAiPropose: (diagram, instruction, index) => aiEditDesignDiagram(projectId, { diagram, instruction, index }),
+    edit: (target) =>
+      editable || canRevise ? (
+        <button
+          type="button"
+          onClick={async () => {
+            try {
+              await startEditing();
+              setEditing(target);
+            } catch {
+              /* error shown in the page banner */
+            }
+          }}
+          disabled={!!busy}
+          title={editable ? "Edit this section by hand" : `Design v${current?.version} is approved: this opens a revision draft to edit`}
+          className="inline-flex items-center gap-1 rounded-md border border-[#185fa5]/30 bg-[#185fa5]/5 px-2 py-1 text-xs font-semibold text-[#185fa5] hover:bg-[#185fa5]/10 disabled:opacity-50"
+        >
+          <Pencil size={12} /> Edit
+        </button>
+      ) : null,
+    editBadge: (target) => {
+      const e = current?.edits?.[target];
+      if (!e) return null;
+      return e.by === "ai" ? (
+        <span className="rounded-full border border-violet-200 bg-violet-50 px-2 py-0.5 text-[11px] font-medium text-violet-700" title={e.instruction || undefined}>
+          Edited with AI
+        </span>
+      ) : (
+        <span className="rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-700">Edited</span>
+      );
+    },
     onSaveDiagram: async (key, code, index) => replaceDraft(await saveDesignDiagram(projectId, key, code, index)),
     onResetDiagram: async (key, index) => replaceDraft(await resetDesignDiagram(projectId, key, index)),
     regen: (section) =>
@@ -232,7 +301,7 @@ const DesignPhase = ({ project, onProjectChange }) => {
   return (
     <div className="flex flex-col">
       {/* Toolbar */}
-      <div className="flex flex-wrap items-center gap-3 border-b border-slate-200 bg-white px-4 py-3 sm:px-8">
+      <div className="sticky top-[115px] z-20 flex flex-wrap items-center gap-3 border-b border-slate-200 bg-white/95 px-4 py-3 shadow-sm backdrop-blur sm:px-8">
         <h1 className="flex items-center gap-2 text-base font-semibold text-slate-900">
           <PenTool size={17} className="text-[#185fa5]" /> Design
         </h1>
@@ -462,11 +531,20 @@ const DesignPhase = ({ project, onProjectChange }) => {
 
             {!editable && !running ? (
               <p className="flex items-center gap-1.5 text-xs text-slate-500">
-                <Lock size={12} /> {historic ? "Viewing an older version." : "Approved designs are read-only. Start a revision to edit diagrams."}
+                <Lock size={12} /> {historic ? "Viewing an older version." : "Approved designs are locked. Ask AI, Edit or Edit code opens a revision draft for you (or use Start revision)."}
               </p>
             ) : null}
 
             <ActiveTab ctx={ctx} />
+            {editing && editable ? (
+              <SectionEditor
+                target={editing}
+                initial={sectionValue(current?.design || {}, editing)}
+                reqIds={reqIds}
+                onSave={(value) => saveSection(editing, value)}
+                onClose={() => setEditing(null)}
+              />
+            ) : null}
           </>
         )}
       </div>

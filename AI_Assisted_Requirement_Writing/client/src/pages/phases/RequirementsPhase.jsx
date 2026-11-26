@@ -1,6 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import axios from "axios";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -20,7 +18,7 @@ import FileUpload from "../../components/FileUpload";
 import RequirementsOutput from "../../components/RequirementsOutput";
 import RequirementsEditor from "../../components/RequirementsEditor";
 import RequirementsVisuals from "../../components/visual/RequirementsVisuals";
-import DeveloperView from "../../components/DeveloperView";
+import RequirementsTree from "../../components/RequirementsTree";
 import {
   apiErrorMessage,
   approveDraft,
@@ -33,17 +31,12 @@ import {
 } from "../../services/projectsApi";
 import "../Home.css";
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
-const ANALYZE_DEVELOPER_ENDPOINT =
-  import.meta.env.VITE_ANALYZE_DEVELOPER_URL || `${API_BASE_URL}/api/analyze-developer`;
 const AUTOSAVE_DELAY_MS = 800;
 
 const VIEWS = [
   { key: "list", label: "List" },
   { key: "edit", label: "Edit" },
-  { key: "analysis", label: "Analysis" },
   { key: "tree", label: "Tree" },
-  { key: "developer", label: "Developer View" },
 ];
 
 const asArray = (value) => (Array.isArray(value) ? value : []);
@@ -81,7 +74,6 @@ const SaveIndicator = ({ state }) => {
 };
 
 const RequirementsPhase = ({ project, onProjectChange }) => {
-  const navigate = useNavigate();
   const projectId = project.id;
 
   // Server state
@@ -102,11 +94,6 @@ const RequirementsPhase = ({ project, onProjectChange }) => {
   const [saveState, setSaveState] = useState({ status: "idle", message: "" });
   const [actionBusy, setActionBusy] = useState("");
 
-  // Developer view (in-memory for now)
-  const [developerData, setDeveloperData] = useState([]);
-  const [developerLoading, setDeveloperLoading] = useState(false);
-  const [developerError, setDeveloperError] = useState("");
-  const [taskProgress, setTaskProgress] = useState({});
 
   // Auto-save bookkeeping
   const editSeq = useRef(0);
@@ -154,13 +141,6 @@ const RequirementsPhase = ({ project, onProjectChange }) => {
   useEffect(() => {
     if (!isDraft && view === "edit") setView("list");
   }, [isDraft, view]);
-
-  // Reset developer analysis when a different set is shown.
-  useEffect(() => {
-    setDeveloperData([]);
-    setDeveloperError("");
-    setTaskProgress({});
-  }, [current?.id]);
 
   // ─── Auto-save ─────────────────────────────────────────────
   const flushSave = useCallback(async () => {
@@ -304,81 +284,6 @@ const RequirementsPhase = ({ project, onProjectChange }) => {
   const domainLabel = DOMAIN_OPTIONS.find((d) => d.id === (current?.domain || selectedDomain))?.name;
   const duplicateGroupCount = localReqs?.duplicates?.groups?.length || 0;
 
-  // ─── Developer view ────────────────────────────────────────
-  const developerPayload = useMemo(
-    () => [
-      ...functionalRequirements.map((r) => ({ ...r, type: "Functional" })),
-      ...nonFunctionalRequirements.map((r) => ({ ...r, type: "Non-Functional" })),
-    ],
-    [functionalRequirements, nonFunctionalRequirements]
-  );
-
-  const handleAnalyzeForDevelopers = useCallback(async () => {
-    if (!hasResults) return;
-    setDeveloperLoading(true);
-    setDeveloperError("");
-    try {
-      const response = await axios.post(ANALYZE_DEVELOPER_ENDPOINT, {
-        requirements: developerPayload,
-        domain: domainLabel || "General",
-      });
-      setDeveloperData(Array.isArray(response.data) ? response.data : []);
-    } catch (err) {
-      setDeveloperError(apiErrorMessage(err, "Failed to analyze requirements for developers."));
-    } finally {
-      setDeveloperLoading(false);
-    }
-  }, [hasResults, developerPayload, domainLabel]);
-
-  const handleToggleTaskCheck = useCallback((reqId, taskIndex, totalTasks) => {
-    setTaskProgress((prev) => {
-      const list = Array.isArray(prev[reqId]) ? prev[reqId] : Array(totalTasks).fill(false);
-      return { ...prev, [reqId]: list.map((v, i) => (i === taskIndex ? !v : v)) };
-    });
-  }, []);
-
-  const handleExportDeveloperReport = useCallback(() => {
-    const lines = [];
-    let totalHours = 0;
-    lines.push("====================================");
-    lines.push("DEVELOPER IMPLEMENTATION REPORT");
-    lines.push(`Project: ${project.name}`);
-    lines.push(`Requirements: ${current?.version ? `v${current.version}` : "draft"}`);
-    lines.push(`Domain: ${domainLabel || "General"}`);
-    lines.push(`Generated: ${new Date().toLocaleString()}`);
-    lines.push("====================================", "");
-
-    functionalRequirements.forEach((req, index) => {
-      const reqId = req?.id || `FR-${index + 1}`;
-      const analysis = developerData.find((d) => String(d?.id || d?.requirement_id) === String(reqId));
-      const tasks = normalizeList(analysis?.tasks);
-      const stack = analysis?.tech_stack || {};
-      const complexity = analysis?.complexity || {};
-      const hours = Number.isFinite(Number(complexity.estimated_hours)) ? Number(complexity.estimated_hours) : 0;
-      totalHours += hours;
-
-      lines.push(`${reqId}: ${req?.description || ""}`);
-      lines.push(`Complexity: ${complexity.level || "Medium"} | Estimated: ${hours} hours`);
-      lines.push(`Category: ${req?.category || "General"}`, "", "Developer Tasks:");
-      if (tasks.length) tasks.forEach((t, i) => lines.push(`  ${i + 1}. ${t}`));
-      else lines.push("  1. No tasks returned");
-      lines.push("", "Tech Stack:");
-      ["frontend", "backend", "database", "other"].forEach((k) => {
-        const v = normalizeList(stack[k]);
-        lines.push(`  ${k.padEnd(9)} : ${v.length ? v.join(", ") : "-"}`);
-      });
-      lines.push("", "------------------------------------", "");
-    });
-    lines.push(`TOTAL ESTIMATED HOURS: ${totalHours}`);
-
-    const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "developer-report.txt";
-    a.click();
-    URL.revokeObjectURL(url);
-  }, [project.name, current, domainLabel, functionalRequirements, developerData]);
 
   const handleExportJson = () => {
     if (!localReqs) return;
@@ -392,12 +297,6 @@ const RequirementsPhase = ({ project, onProjectChange }) => {
   };
 
   const selectView = (key) => {
-    if (key === "tree") {
-      navigate(`/projects/${projectId}/requirements/tree`, {
-        state: { requirements: localReqs, selectedDomain: current?.domain || null, fileName: sourceLabel(current) },
-      });
-      return;
-    }
     setView(key);
   };
 
@@ -424,7 +323,7 @@ const RequirementsPhase = ({ project, onProjectChange }) => {
   return (
     <div className="flex flex-col">
       {/* Toolbar */}
-      <div className="flex flex-wrap items-center gap-3 border-b border-slate-200 bg-white px-4 py-3 sm:px-8">
+      <div className="sticky top-[115px] z-20 flex flex-wrap items-center gap-3 border-b border-slate-200 bg-white/95 px-4 py-3 shadow-sm backdrop-blur sm:px-8">
         <div className="mr-2 flex items-center gap-2">
           <h1 className="text-base font-semibold text-slate-900">Requirements</h1>
           {current ? (
@@ -494,6 +393,13 @@ const RequirementsPhase = ({ project, onProjectChange }) => {
         </div>
       )}
 
+      {view === "tree" && hasResults && !generating ? (
+        <div className="px-4 py-5 sm:px-8">
+          <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm" aria-label="Requirements tree">
+            <RequirementsTree requirements={localReqs} projectId={projectId} projectName={project.name} />
+          </section>
+        </div>
+      ) : (
       <div className="home-container">
         {/* Left panel: input or version control */}
         <section className="panel input-panel" aria-label="Input and versions">
@@ -693,25 +599,13 @@ const RequirementsPhase = ({ project, onProjectChange }) => {
           <div className="panel-body">
             {view === "edit" && isDraft ? (
               <RequirementsEditor requirements={localReqs} onChange={handleEdit} />
-            ) : view === "developer" ? (
-              <DeveloperView
-                functionalRequirements={functionalRequirements}
-                developerData={developerData}
-                selectedDomainLabel={domainLabel || "General"}
-                isLoading={developerLoading}
-                error={developerError}
-                onAnalyze={handleAnalyzeForDevelopers}
-                onExportReport={handleExportDeveloperReport}
-                taskProgress={taskProgress}
-                onToggleTask={handleToggleTaskCheck}
-              />
             ) : (
               <div className="flex flex-col gap-4">
                 {view === "list" && hasResults && !generating ? <RequirementsVisuals requirements={localReqs} /> : null}
                 <RequirementsOutput
                   requirements={generating ? null : localReqs}
                   isLoading={generating}
-                  view={view === "analysis" ? "analysis" : "list"}
+                  view="list"
                   showExportButton={false}
                   onRequirementsChange={isDraft ? handleEdit : undefined}
                 />
@@ -720,6 +614,7 @@ const RequirementsPhase = ({ project, onProjectChange }) => {
           </div>
         </section>
       </div>
+      )}
     </div>
   );
 };

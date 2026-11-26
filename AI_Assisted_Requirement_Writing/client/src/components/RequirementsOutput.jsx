@@ -1,7 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, ClipboardList, Download, Maximize2, Minimize2, MousePointer2, X } from "lucide-react";
-import Tree from "react-d3-tree";
-import AnalysisDashboard from "./AnalysisDashboard";
+import React, { useEffect, useMemo, useState } from "react";
+import { AlertTriangle, ClipboardList, Download, Search, X } from "lucide-react";
 import "./RequirementsOutput.css";
 
 // Summary bar showing total FR + NFR counts and priority breakdown
@@ -160,6 +158,9 @@ const RequirementsTable = ({ items, title, accentColor }) => {
                         <p>{req.ambiguity.suggestedRewrite}</p>
                       </div>
                     ) : null}
+                    {reviewReasons(req).length ? (
+                      <p className="mt-1 text-[11px] text-amber-700">Needs review: {reviewReasons(req).join("; ")}</p>
+                    ) : null}
                   </td>
                   <td>
                     <span className={`priority-badge priority-${(req.priority || "unknown").toLowerCase()}`}>
@@ -237,12 +238,21 @@ const RequirementsTable = ({ items, title, accentColor }) => {
 
 const QualityScoreCard = ({ scorecard }) => {
   if (!scorecard) return null;
-
+  const c = scorecard.counts || {};
+  const missing = scorecard.coverageAreas?.missing || [];
   const breakdownItems = [
-    { key: "testability", label: "Testability" },
-    { key: "specificity", label: "Specificity" },
-    { key: "clarity", label: "Clarity" },
-    { key: "coverage", label: "Coverage" },
+    { key: "testability", label: "Testability", hint: c.total ? `${c.testable} of ${c.total} can be verified by a test as written` : "" },
+    { key: "specificity", label: "Specificity", hint: c.total ? `${c.specific} of ${c.total} state one concrete action without vague quantities` : "" },
+    { key: "clarity", label: "Clarity", hint: c.total ? `${c.unambiguous ?? c.total - (c.ambiguous || 0)} of ${c.total} free of vague wording` : "" },
+    {
+      key: "coverage",
+      label: "Coverage",
+      hint: scorecard.coverageAreas
+        ? missing.length
+          ? `Quality areas not addressed: ${missing.join(", ")}`
+          : "All key quality areas addressed"
+        : "",
+    },
   ];
 
   return (
@@ -264,6 +274,7 @@ const QualityScoreCard = ({ scorecard }) => {
               <div className="quality-breakdown-track">
                 <div className="quality-breakdown-fill" style={{ width: `${value}%` }} />
               </div>
+              {item.hint ? <p className="mt-0.5 text-[11px] text-slate-500">{item.hint}</p> : null}
             </div>
           );
         })}
@@ -336,13 +347,31 @@ const normalizePriorityWeight = (p = "") => {
   return 0;
 };
 
-const getRequirementConfidence = (req) =>
-  typeof req?.confidence === "number" ? req.confidence : null;
-
 // Mirrors server/src/services/qualityService.js computeCompletenessScorecard, using the
 // per-requirement qualitySignals the server attached. Recomputed client-side so the card
 // stays accurate after duplicates are merged. No floors: scores are reported as measured.
 const percentOf = (num, den) => (den <= 0 ? 0 : Math.round((num / den) * 100));
+
+// Mirrors QUALITY_AREAS in server/src/services/qualityService.js.
+const QUALITY_AREAS = [
+  { label: "Performance", regex: /\b(performance|response time|latency|load(?:s|ing)?|throughput|concurrent|speed|within \d)/i },
+  { label: "Security", regex: /\b(secur\w*|encrypt\w*|authenticat\w*|authori[sz]\w*|password|tls|privacy|access control|vulnerab\w*|injection)/i },
+  { label: "Availability", regex: /\b(availab\w*|uptime|reliab\w*|failover|backup|recover\w*|downtime)/i },
+  { label: "Usability", regex: /\b(usab\w*|accessib\w*|wcag|user experience|ux\b|learnab\w*|ease of use|intuitive)/i },
+  { label: "Maintainability", regex: /\b(maintainab\w*|modular\w*|code quality|test coverage|refactor\w*|documentation|logging|monitoring|extensib\w*)/i },
+  { label: "Data integrity", regex: /\b(validat\w*|integrity|consisten\w*|accura\w*|data quality|sanitiz\w*)/i },
+];
+
+/** A requirement needs review when any quality check fails. */
+export const reviewReasons = (r) => {
+  const q = r?.qualitySignals;
+  if (!q) return [];
+  return [
+    !q.unambiguous && `vague wording${r.ambiguity?.ambiguousTerms?.length ? ` (${r.ambiguity.ambiguousTerms.join(", ")})` : ""}`,
+    !q.testable && "not testable as written",
+    !q.specific && "not specific (vague quantity or missing action)",
+  ].filter(Boolean);
+};
 
 const buildScorecard = (baseScorecard, functional, nonFunctional) => {
   const fr = functional || [];
@@ -355,149 +384,112 @@ const buildScorecard = (baseScorecard, functional, nonFunctional) => {
   const testable = all.filter((r) => r?.qualitySignals?.testable).length;
   const specific = all.filter((r) => r?.qualitySignals?.specific).length;
   const unambiguous = all.filter((r) => r?.qualitySignals?.unambiguous).length;
+  const coveredAreas = QUALITY_AREAS.filter((a) => nfr.some((r) => a.regex.test(`${r.category || ""} ${r.description || ""}`)));
 
   const testability = percentOf(testable, total);
   const specificity = percentOf(specific, total);
   const clarity = percentOf(unambiguous, total);
-  const coverage = fr.length > 0 && nfr.length > 0 ? 100 : 60;
-  const overall = Math.round(
-    testability * 0.3 + specificity * 0.25 + clarity * 0.25 + coverage * 0.2
-  );
+  const coverage = Math.round((coveredAreas.length / QUALITY_AREAS.length) * 100 * (fr.length ? 1 : 0.5));
+  const overall = Math.round(testability * 0.3 + specificity * 0.25 + clarity * 0.25 + coverage * 0.2);
 
   return {
     ...baseScorecard,
     overall,
     breakdown: { testability, specificity, clarity, coverage },
+    coverageAreas: {
+      covered: coveredAreas.map((a) => a.label),
+      missing: QUALITY_AREAS.filter((a) => !coveredAreas.includes(a)).map((a) => a.label),
+    },
+    counts: { total, testable, specific, unambiguous },
   };
 };
 
-const AdvancedFilters = ({
+const chipCls = (active) =>
+  `rounded-full border px-2.5 py-1 text-xs font-medium transition ${
+    active ? "border-[#185fa5] bg-[#185fa5] text-white" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+  }`;
+
+/** One compact panel: search, category, sort, type, priority and needs-review. */
+const CompactFilters = ({
   search,
   onSearch,
   selectedTypes,
   onToggleType,
   selectedPriorities,
   onTogglePriority,
-  selectedConfidenceBands,
-  onToggleConfidenceBand,
-  selectedStatuses,
-  onToggleStatus,
   categories,
-  selectedCategories,
-  onCategoriesChange,
+  category,
+  onCategory,
   sortBy,
   onSortBy,
-  reviewNeededOnly,
-  onToggleReviewNeeded,
+  ambiguousOnly,
+  onToggleAmbiguous,
+  ambiguousCount,
+  shown,
+  total,
+  onClear,
 }) => {
-  const typeOptions = [
-    { id: "functional", label: "Functional" },
-    { id: "nonFunctional", label: "Non-Functional" },
-  ];
-  const priorityOptions = ["High", "Medium", "Low"];
-  const confidenceBandOptions = [
-    { id: "high", label: "High (>= 85%)" },
-    { id: "medium", label: "Medium (70-84%)" },
-    { id: "low", label: "Low (< 70%)" },
-    { id: "unknown", label: "Unknown" },
-  ];
-
+  const active = search || selectedTypes.length || selectedPriorities.length || category || ambiguousOnly;
+  const select =
+    "rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-700 focus:border-[#185fa5] focus:outline-none focus:ring-2 focus:ring-[#185fa5]/20";
   return (
-    <div className="advanced-filters" role="region" aria-label="Search and filters">
-      <div className="filter-row filter-row-search">
-        <input
-          type="search"
-          value={search}
-          onChange={(e) => onSearch(e.target.value)}
-          className="filter-search"
-          placeholder="Search by ID, description, category, priority"
-          aria-label="Search requirements"
-        />
-        <select value={sortBy} onChange={(e) => onSortBy(e.target.value)} className="filter-sort-select">
-          <option value="id">Sort: ID</option>
-          <option value="priority">Sort: Priority</option>
-          <option value="confidence">Sort: Confidence</option>
-        </select>
-        <label className="review-toggle">
-          <input type="checkbox" checked={reviewNeededOnly} onChange={onToggleReviewNeeded} />
-          Review Needed
+    <div className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-3" role="region" aria-label="Search and filters">
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="relative min-w-[180px] flex-1">
+          <span className="sr-only">Search requirements</span>
+          <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => onSearch(e.target.value)}
+            placeholder="Search ID, text or category…"
+            className="w-full rounded-md border border-slate-300 py-1.5 pl-8 pr-2 text-sm focus:border-[#185fa5] focus:outline-none focus:ring-2 focus:ring-[#185fa5]/20"
+          />
         </label>
-      </div>
-
-      <div className="filter-row">
-        <span className="filter-label">Type</span>
-        {typeOptions.map((opt) => (
-          <button
-            key={opt.id}
-            type="button"
-            className={`chip ${selectedTypes.includes(opt.id) ? "active" : ""}`}
-            onClick={() => onToggleType(opt.id)}
-          >
-            {opt.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="filter-row">
-        <span className="filter-label">Priority</span>
-        {priorityOptions.map((p) => (
-          <button
-            key={p}
-            type="button"
-            className={`chip ${selectedPriorities.includes(p) ? "active" : ""}`}
-            onClick={() => onTogglePriority(p)}
-          >
-            {p}
-          </button>
-        ))}
-      </div>
-
-      <div className="filter-row">
-        <span className="filter-label">Confidence</span>
-        {confidenceBandOptions.map((band) => (
-          <button
-            key={band.id}
-            type="button"
-            className={`chip ${selectedConfidenceBands.includes(band.id) ? "active" : ""}`}
-            onClick={() => onToggleConfidenceBand(band.id)}
-          >
-            {band.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="filter-row">
-        <span className="filter-label">Status</span>
-        {["Draft", "Reviewed", "Approved", "Implemented", "Unknown"].map((s) => (
-          <button
-            key={s}
-            type="button"
-            className={`chip ${selectedStatuses.includes(s) ? "active" : ""}`}
-            onClick={() => onToggleStatus(s)}
-          >
-            {s}
-          </button>
-        ))}
-      </div>
-
-      <div className="filter-row filter-row-categories">
-        <span className="filter-label">Categories</span>
-        <select
-          className="filter-category-select"
-          multiple
-          value={selectedCategories}
-          onChange={(e) => {
-            const next = Array.from(e.target.selectedOptions).map((o) => o.value);
-            onCategoriesChange(next);
-          }}
-          aria-label="Filter by category"
-        >
+        <select value={category} onChange={(e) => onCategory(e.target.value)} className={select} aria-label="Filter by category">
+          <option value="">All categories</option>
           {categories.map((c) => (
             <option key={c} value={c}>
               {c}
             </option>
           ))}
         </select>
+        <select value={sortBy} onChange={(e) => onSortBy(e.target.value)} className={select} aria-label="Sort requirements">
+          <option value="id">Sort by ID</option>
+          <option value="priority">Sort by priority</option>
+        </select>
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5">
+        {[
+          ["functional", "Functional"],
+          ["nonFunctional", "Non-functional"],
+        ].map(([id, label]) => (
+          <button key={id} type="button" aria-pressed={selectedTypes.includes(id)} className={chipCls(selectedTypes.includes(id))} onClick={() => onToggleType(id)}>
+            {label}
+          </button>
+        ))}
+        <span className="mx-1 h-4 w-px bg-slate-200" aria-hidden="true" />
+        {["High", "Medium", "Low"].map((p) => (
+          <button key={p} type="button" aria-pressed={selectedPriorities.includes(p)} className={chipCls(selectedPriorities.includes(p))} onClick={() => onTogglePriority(p)}>
+            {p}
+          </button>
+        ))}
+        <span className="mx-1 h-4 w-px bg-slate-200" aria-hidden="true" />
+        <button
+          type="button"
+          aria-pressed={ambiguousOnly}
+          onClick={onToggleAmbiguous}
+          title="Requirements that fail a quality check: vague wording, not testable or not specific"
+          className={`${chipCls(ambiguousOnly)} inline-flex items-center gap-1`}
+        >
+          <AlertTriangle size={11} /> Needs review ({ambiguousCount})
+        </button>
+        <span className="ml-auto text-[11px] text-slate-500">{active ? `${shown} of ${total} shown` : `${total} requirements`}</span>
+        {active ? (
+          <button type="button" onClick={onClear} className="inline-flex items-center gap-0.5 text-[11px] font-medium text-[#185fa5] hover:underline">
+            <X size={11} /> Clear
+          </button>
+        ) : null}
       </div>
     </div>
   );
@@ -527,10 +519,8 @@ const RequirementsOutput = ({ requirements, isLoading, view = "list", showExport
   const [search, setSearch] = useState("");
   const [selectedTypes, setSelectedTypes] = useState([]);
   const [selectedPriorities, setSelectedPriorities] = useState([]);
-  const [selectedConfidenceBands, setSelectedConfidenceBands] = useState([]);
-  const [selectedStatuses, setSelectedStatuses] = useState([]);
-  const [selectedCategories, setSelectedCategories] = useState([]);
-  const [reviewNeededOnly, setReviewNeededOnly] = useState(false);
+  const [category, setCategory] = useState("");
+  const [ambiguousOnly, setAmbiguousOnly] = useState(false);
   const [sortBy, setSortBy] = useState("id");
   const [dismissedDuplicateGroupIds, setDismissedDuplicateGroupIds] = useState([]);
   const [mergedDuplicateGroupIds, setMergedDuplicateGroupIds] = useState([]);
@@ -560,14 +550,6 @@ const RequirementsOutput = ({ requirements, isLoading, view = "list", showExport
     setter((prev) => (prev.includes(value) ? prev.filter((v) => v !== value) : [...prev, value]));
   };
 
-  const confidenceBandOf = (req) => {
-    const confidence = getRequirementConfidence(req);
-    if (confidence === null) return "unknown";
-    if (confidence >= 85) return "high";
-    if (confidence >= 70) return "medium";
-    return "low";
-  };
-
   const filteredAndSorted = useMemo(() => {
     const q = search.trim().toLowerCase();
 
@@ -581,18 +563,8 @@ const RequirementsOutput = ({ requirements, isLoading, view = "list", showExport
 
       if (selectedTypes.length > 0 && !selectedTypes.includes(r.__type)) return false;
       if (selectedPriorities.length > 0 && !selectedPriorities.includes(r.priority || "")) return false;
-      if (selectedCategories.length > 0 && !selectedCategories.includes(r.category || "General")) return false;
-
-      const status = r.status || "Unknown";
-      if (selectedStatuses.length > 0 && !selectedStatuses.includes(status)) return false;
-
-      const band = confidenceBandOf(r);
-      if (selectedConfidenceBands.length > 0 && !selectedConfidenceBands.includes(band)) return false;
-
-      if (reviewNeededOnly) {
-        const confidence = getRequirementConfidence(r);
-        if (!(typeof confidence === "number" && confidence < 70)) return false;
-      }
+      if (category && (r.category || "General") !== category) return false;
+      if (ambiguousOnly && reviewReasons(r).length === 0) return false;
 
       return true;
     });
@@ -600,11 +572,6 @@ const RequirementsOutput = ({ requirements, isLoading, view = "list", showExport
     const sorted = [...filtered].sort((a, b) => {
       if (sortBy === "priority") {
         return normalizePriorityWeight(b.priority) - normalizePriorityWeight(a.priority);
-      }
-      if (sortBy === "confidence") {
-        const ca = getRequirementConfidence(a);
-        const cb = getRequirementConfidence(b);
-        return (cb ?? -1) - (ca ?? -1);
       }
 
       return String(a.id || "").localeCompare(String(b.id || ""), undefined, {
@@ -616,12 +583,10 @@ const RequirementsOutput = ({ requirements, isLoading, view = "list", showExport
     return sorted;
   }, [
     allRequirements,
-    reviewNeededOnly,
+    ambiguousOnly,
     search,
-    selectedCategories,
-    selectedConfidenceBands,
+    category,
     selectedPriorities,
-    selectedStatuses,
     selectedTypes,
     sortBy,
   ]);
@@ -722,271 +687,6 @@ const RequirementsOutput = ({ requirements, isLoading, view = "list", showExport
     URL.revokeObjectURL(url);
   };
 
-  const toCategoryMap = (items) => {
-    const map = new Map();
-    items.forEach((r, idx) => {
-      const category = (r.category || "General").trim() || "General";
-      if (!map.has(category)) map.set(category, []);
-      map.get(category).push({ ...r, _idx: idx });
-    });
-    return map;
-  };
-
-  const treeData = useMemo(() => {
-    const fnMap = toCategoryMap(functional_requirements);
-    const nfnMap = toCategoryMap(non_functional_requirements);
-    const norm = (v) => String(v || "").trim().toLowerCase();
-
-    const categoryChildren = (map, prefix) =>
-      Array.from(map.entries())
-        .sort(([a], [b]) => a.localeCompare(b))
-        .map(([category, reqs]) => ({
-          name: category,
-          categoryRaw: category,
-          nodeId: `category:${prefix}:${norm(category)}`,
-          nodeType: "category",
-          branch: prefix,
-          children: reqs.map((r) => ({
-            name: r.id || `#${r._idx + 1}`,
-            nodeId: `leaf:${prefix}:${norm(category)}:${norm(r.id || `#${r._idx + 1}`)}:${r._idx}`,
-            nodeType: "leaf",
-            branch: prefix,
-            requirement: {
-              id: r.id || `#${r._idx + 1}`,
-              description: r.description || "",
-              priority: r.priority || "—",
-              category: r.category || category,
-              branch: prefix,
-            },
-          })),
-        }));
-
-    return [
-      {
-        name: "Requirements",
-        nodeId: "root",
-        nodeType: "root",
-        children: [
-          {
-            name: "Functional",
-            nodeId: "branch:functional",
-            nodeType: "branch",
-            branch: "functional",
-            children: categoryChildren(fnMap, "functional"),
-          },
-          {
-            name: "NonFunctional",
-            nodeId: "branch:nonFunctional",
-            nodeType: "branch",
-            branch: "nonFunctional",
-            children: categoryChildren(nfnMap, "nonFunctional"),
-          },
-        ],
-      },
-    ];
-  }, [functional_requirements, non_functional_requirements]);
-
-  const treeWrapRef = useRef(null);
-  const [treeSize, setTreeSize] = useState({ width: 0, height: 0 });
-  const [selectedNode, setSelectedNode] = useState(null);
-  const [priorityFilter, setPriorityFilter] = useState(null); // null | "HIGH" | "MEDIUM" | "LOW"
-  const [isTreeMaximized, setIsTreeMaximized] = useState(false);
-  const [showMaximizedDetails, setShowMaximizedDetails] = useState(true);
-
-  useEffect(() => {
-    if (view !== "tree") return;
-    if (!treeWrapRef.current) return;
-    const el = treeWrapRef.current;
-
-    const update = () => {
-      const rect = el.getBoundingClientRect();
-      setTreeSize({
-        width: Math.max(0, Math.floor(rect.width)),
-        height: Math.max(0, Math.floor(rect.height)),
-      });
-    };
-
-    update();
-    const ro = new ResizeObserver(update);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [view]);
-
-  // Reset selection and priority when requirements change or we leave Tree view
-  useEffect(() => {
-    if (view !== "tree") {
-      setSelectedNode(null);
-      setPriorityFilter(null);
-      setIsTreeMaximized(false);
-      setShowMaximizedDetails(true);
-    }
-  }, [view, functional_requirements, non_functional_requirements]);
-
-  const COLORS = {
-    root: "#7b1fa2", // purple
-    functional: "#1a73e8", // blue
-    nonFunctional: "#0f766e", // teal
-    functionalLight: "#93c5fd",
-    nonFunctionalLight: "#5eead4",
-    leaf: "#6b7280", // gray
-  };
-
-  const nodeFill = (nodeDatum) => {
-    const t = nodeDatum?.nodeType;
-    const b = nodeDatum?.branch;
-    if (t === "root") return COLORS.root;
-    if (t === "branch") return b === "functional" ? COLORS.functional : COLORS.nonFunctional;
-    if (t === "category")
-      return b === "functional" ? COLORS.functionalLight : COLORS.nonFunctionalLight;
-    return COLORS.leaf;
-  };
-
-  const nodeStroke = (nodeDatum) => {
-    const t = nodeDatum?.nodeType;
-    const b = nodeDatum?.branch;
-    if (t === "root") return COLORS.root;
-    if (t === "branch") return b === "functional" ? COLORS.functional : COLORS.nonFunctional;
-    if (t === "category") return b === "functional" ? COLORS.functional : COLORS.nonFunctional;
-    return "#9ca3af";
-  };
-
-  const nodeLabelColor = (nodeDatum) => {
-    const t = nodeDatum?.nodeType;
-    if (t === "root" || t === "branch") return "#111827";
-    return "#374151";
-  };
-
-  const nodeKey = (nodeDatum) => {
-    if (nodeDatum?.nodeId) return nodeDatum.nodeId;
-    const t = nodeDatum?.nodeType || "";
-    const b = nodeDatum?.branch || "";
-    const n = nodeDatum?.name || "";
-    const leafId = nodeDatum?.requirement?.id || "";
-    return `${t}:${b}:${n}:${leafId}`;
-  };
-
-  const normalizePriority = (p) => String(p || "").trim().toUpperCase();
-  const normalizeCategory = (value) => String(value || "").trim().toLowerCase();
-
-  const clampLabel = (value = "", max = 24) => {
-    const text = String(value || "");
-    return text.length > max ? `${text.slice(0, max - 1)}...` : text;
-  };
-
-  const getScopedRequirements = () => {
-    const fn = functional_requirements || [];
-    const nfn = non_functional_requirements || [];
-
-    if (!selectedNode) return [];
-
-    if (selectedNode.nodeType === "root") {
-      return [...fn, ...nfn];
-    }
-
-    if (selectedNode.nodeType === "branch") {
-      return selectedNode.branch === "functional" ? fn : nfn;
-    }
-
-    if (selectedNode.nodeType === "category") {
-      const items = selectedNode.branch === "functional" ? fn : nfn;
-      const categoryNameNorm = normalizeCategory(selectedNode.categoryRaw || selectedNode.name || "General");
-      return items.filter((r) => normalizeCategory(r.category || "General") === categoryNameNorm);
-    }
-
-    if (selectedNode.nodeType === "leaf") {
-      const req = selectedNode.requirement;
-      if (!req) return [];
-      return [req];
-    }
-
-    return [];
-  };
-
-  const scopedRequirements = useMemo(() => {
-    const scoped = getScopedRequirements();
-    if (!priorityFilter) return scoped;
-    return scoped.filter((r) => normalizePriority(r.priority) === priorityFilter);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedNode, priorityFilter, functional_requirements, non_functional_requirements]);
-
-  const scopeTitle = useMemo(() => {
-    if (!selectedNode) return "Requirements";
-    if (selectedNode.nodeType === "root") return "All Requirements";
-    if (selectedNode.nodeType === "branch") {
-      return selectedNode.branch === "functional" ? "Functional Requirements" : "Non-Functional Requirements";
-    }
-    if (selectedNode.nodeType === "category") return `Category: ${selectedNode.name || "General"}`;
-    if (selectedNode.nodeType === "leaf") return `Requirement: ${selectedNode.requirement?.id || selectedNode.name || ""}`;
-    return "Requirements";
-  }, [selectedNode]);
-
-  const renderRequirementCards = (items) => {
-    if (!items || items.length === 0) {
-      return (
-        <p className="req-tree-detail-empty-state">
-          No requirements match the current scope and priority filter.
-        </p>
-      );
-    }
-
-    return (
-      <div className="req-tree-detail-list">
-        {items.map((r, idx) => {
-          const id = r.id || `#${idx + 1}`;
-          const priority = r.priority || "—";
-          const category = r.category || "General";
-          return (
-            <div className="req-tree-item-card" key={id + ":" + idx}>
-              <div className="req-tree-item-header">
-                <span className="req-id">{id}</span>
-                <span
-                  className={`priority-badge priority-${normalizePriority(priority).toLowerCase()}`}
-                >
-                  {priority}
-                </span>
-              </div>
-              <p className="req-tree-item-desc">{r.description || "—"}</p>
-              <div className="req-tree-item-meta">
-                <span className="category-tag">{category}</span>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    );
-  };
-
-  const renderNode = ({ nodeDatum }) => {
-    const key = nodeKey(nodeDatum);
-    const isSelected = selectedNode?.__key === key;
-    const fill = nodeFill(nodeDatum);
-    const stroke = nodeStroke(nodeDatum);
-    const radius = nodeDatum.nodeType === "leaf" ? 10 : 14;
-    const label = clampLabel(
-      nodeDatum.name,
-      nodeDatum.nodeType === "leaf" ? 14 : nodeDatum.nodeType === "category" ? 20 : 22
-    );
-
-    return (
-      <g>
-        <circle
-          r={radius}
-          fill={fill}
-          stroke={isSelected ? "#111827" : stroke}
-          strokeWidth={isSelected ? 3 : 2}
-        />
-        <text
-          x={radius + 8}
-          dy="0.32em"
-          style={{ fontSize: 12, fontWeight: 700, fill: nodeLabelColor(nodeDatum) }}
-        >
-          <title>{nodeDatum.name}</title>
-          {label}
-        </text>
-      </g>
-    );
-  };
-
   // Early-render branches AFTER hooks to keep hook order stable.
   if (isLoading) {
     return (
@@ -1022,134 +722,6 @@ const RequirementsOutput = ({ requirements, isLoading, view = "list", showExport
     );
   }
 
-  if (view === "tree") {
-    const rootTranslate = {
-      x: Math.max(60, Math.floor(treeSize.width / 2)),
-      y: 70,
-    };
-
-    return (
-      <div className="requirements-output">
-        <SummaryBar fr={functional_requirements} nfr={non_functional_requirements} />
-        <div className="export-row tree-actions-row">
-          <button
-            className="export-btn tree-layout-btn"
-            type="button"
-            onClick={() => setIsTreeMaximized((prev) => !prev)}
-          >
-            {isTreeMaximized ? (
-              <>
-                <Minimize2 size={14} />
-                Normal View
-              </>
-            ) : (
-              <>
-                <Maximize2 size={14} />
-                Maximize Tree
-              </>
-            )}
-          </button>
-          {showExportButton ? (
-            <button className="export-btn" onClick={handleExport}>
-              <Download size={14} />
-              Export JSON
-            </button>
-          ) : null}
-        </div>
-
-        <div className={`req-tree-layout${isTreeMaximized ? " maximized" : ""}`}>
-          <div className={`req-tree-canvas${isTreeMaximized ? " maximized" : ""}`} ref={treeWrapRef}>
-            {treeSize.width > 0 && treeSize.height > 0 ? (
-              <Tree
-                data={treeData}
-                orientation="vertical"
-                translate={rootTranslate}
-                nodeSize={{ x: 180, y: 115 }}
-                separation={{ siblings: 1.25, nonSiblings: 1.5 }}
-                renderCustomNodeElement={renderNode}
-                onNodeClick={(nodeData) => {
-                  // Use explicit nodeId first; fallback to synthesized key if missing.
-                  const nd = nodeData?.data || nodeData;
-                  const key = nodeKey(nd);
-                  setSelectedNode({ ...nd, __key: key });
-                }}
-                zoomable
-                collapsible
-                enableLegacyTransitions
-                pathFunc="diagonal"
-              />
-            ) : null}
-            <p className="req-tree-guide">Tip: scroll to zoom, drag to pan, click a node to view details.</p>
-          </div>
-
-          <aside
-            className={`req-tree-detail${isTreeMaximized ? " req-tree-detail-drawer" : ""}`}
-            aria-label="Requirement details"
-          >
-            {isTreeMaximized ? (
-              <div className="req-tree-drawer-header">
-                <h4>Details Panel</h4>
-                <button
-                  className="req-tree-filter-btn"
-                  type="button"
-                  onClick={() => setShowMaximizedDetails((prev) => !prev)}
-                >
-                  {showMaximizedDetails ? "Hide details" : "Show details"}
-                </button>
-              </div>
-            ) : null}
-
-            {!isTreeMaximized || showMaximizedDetails ? (
-              <>
-                <div className="req-tree-detail-top">
-                  <div className="req-tree-detail-scope">
-                    <h4 className="req-tree-detail-scope-title">{scopeTitle}</h4>
-                    <p className="req-tree-detail-scope-sub">
-                      Showing {scopedRequirements.length} item(s){priorityFilter ? ` • ${priorityFilter}` : ""}
-                    </p>
-                  </div>
-
-                  <div className="req-tree-detail-filters" role="group" aria-label="Priority filter">
-                    {["HIGH", "MEDIUM", "LOW"].map((p) => (
-                      <button
-                        key={p}
-                        type="button"
-                        className={`req-tree-filter-btn${priorityFilter === p ? " active" : ""}`}
-                        onClick={() => setPriorityFilter(priorityFilter === p ? null : p)}
-                      >
-                        {p[0] + p.slice(1).toLowerCase()}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {selectedNode ? (
-                  renderRequirementCards(scopedRequirements)
-                ) : (
-                  <div className="req-tree-detail-empty">
-                    <div className="placeholder-icon" aria-hidden>
-                      <MousePointer2 size={20} />
-                    </div>
-                    <p>Select a node</p>
-                    <span>Click root/branch/category/ID to see details.</span>
-                  </div>
-                )}
-              </>
-            ) : null}
-          </aside>
-        </div>
-      </div>
-    );
-  }
-
-  if (view === "analysis") {
-    return (
-      <div className="requirements-output">
-        <AnalysisDashboard requirements={localRequirements} loading={isLoading} />
-      </div>
-    );
-  }
-
   return (
     <div className="requirements-output">
       <SummaryBar fr={functional_requirements} nfr={non_functional_requirements} />
@@ -1159,24 +731,30 @@ const RequirementsOutput = ({ requirements, isLoading, view = "list", showExport
         onMergeGroup={onRequirementsChange ? handleMergeDuplicateGroup : undefined}
       />
       <QualityScoreCard scorecard={qualityScorecard} />
-      <AdvancedFilters
+      <CompactFilters
         search={search}
         onSearch={setSearch}
         selectedTypes={selectedTypes}
         onToggleType={(value) => toggleFromSetState(setSelectedTypes, value)}
         selectedPriorities={selectedPriorities}
         onTogglePriority={(value) => toggleFromSetState(setSelectedPriorities, value)}
-        selectedConfidenceBands={selectedConfidenceBands}
-        onToggleConfidenceBand={(value) => toggleFromSetState(setSelectedConfidenceBands, value)}
-        selectedStatuses={selectedStatuses}
-        onToggleStatus={(value) => toggleFromSetState(setSelectedStatuses, value)}
         categories={availableCategories}
-        selectedCategories={selectedCategories}
-        onCategoriesChange={setSelectedCategories}
+        category={category}
+        onCategory={setCategory}
         sortBy={sortBy}
         onSortBy={setSortBy}
-        reviewNeededOnly={reviewNeededOnly}
-        onToggleReviewNeeded={() => setReviewNeededOnly((prev) => !prev)}
+        ambiguousOnly={ambiguousOnly}
+        onToggleAmbiguous={() => setAmbiguousOnly((prev) => !prev)}
+        ambiguousCount={allRequirements.filter((r) => reviewReasons(r).length > 0).length}
+        shown={filteredAndSorted.length}
+        total={allRequirements.length}
+        onClear={() => {
+          setSearch("");
+          setSelectedTypes([]);
+          setSelectedPriorities([]);
+          setCategory("");
+          setAmbiguousOnly(false);
+        }}
       />
       {showExportButton ? (
         <div className="export-row">

@@ -295,3 +295,67 @@ test("schemas tolerate sloppy fields but reject empty essentials", () => {
   assert.equal(ok.data.relationships[0].cardinality, "one-to-many");
   assert.equal(schemas.dataModelStep.safeParse({ entities: [] }).success, false);
 });
+
+// ─── editing (forms + AI edit) ─────────────────────────────────────────
+const editing = require("../src/services/design/editing");
+
+test("editing an entity rebuilds the ER diagram, schema and coverage, replacing hand-written code", () => {
+  const diagrams = buildDiagrams(design, {}, new Set(), []);
+  diagrams.er = { code: "erDiagram\n  HAND {}", edited: true };
+  diagrams.class = { code: "classDiagram\n  class Hand", edited: true };
+  const dataModel = JSON.parse(JSON.stringify(design.dataModel));
+  dataModel.entities.push({
+    name: "Wishlist",
+    covers: ["fr3", "FR-99"],
+    fields: [{ name: "id", type: "uuid", pk: true, fk: null, required: true, unique: true, note: "" }],
+  });
+  const out = editing.applyEdit({ design, diagrams, requirements, targetKey: "dataModel", value: dataModel });
+  assert.match(out.diagrams.er.code, /Wishlist/);
+  assert.equal(out.diagrams.er.edited, false);
+  assert.equal(out.diagrams.class.code, "classDiagram\n  class Hand", "unrelated hand edits are kept");
+  assert.deepEqual(out.value.entities.at(-1).covers, ["FR-3"], "IDs are normalised and invented ones dropped");
+  assert.ok(out.coverage.rows.find((r) => r.id === "FR-3").links.some((l) => l.label === "Wishlist"));
+  assert.match(out.schemaCode.code, /wishlist/i);
+  assert.ok(out.warnings.some((w) => /1 unknown requirement reference/.test(w)));
+  assert.equal(design.dataModel.entities.length, 2, "input design is not mutated");
+});
+
+test("editing rejects invalid values with a readable message", () => {
+  assert.throws(
+    () => editing.applyEdit({ design, diagrams: {}, requirements, targetKey: "api", value: { endpoints: [] } }),
+    (e) => e.status === 400 && /API endpoints is not valid/.test(e.message)
+  );
+  assert.throws(() => editing.applyEdit({ design, diagrams: {}, requirements, targetKey: "nope", value: {} }), (e) => e.status === 400);
+  assert.throws(
+    () => editing.applyEdit({ design, diagrams: {}, requirements, targetKey: "sequence", index: 5, value: design.sequences[0] }),
+    /Unknown sequence/
+  );
+});
+
+test("picked behaviour parts and indexed sequences only replace their own slice", () => {
+  const diagrams = buildDiagrams(design, {}, new Set(), []);
+  const activity = { activity: { ...design.behaviour.activity, name: "Express checkout" } };
+  const a = editing.applyEdit({ design, diagrams, requirements, targetKey: "activity", value: activity });
+  assert.equal(a.design.behaviour.activity.name, "Express checkout");
+  assert.deepEqual(a.design.behaviour.useCases, design.behaviour.useCases);
+
+  const seq = { ...design.sequences[0], title: "Checkout flow" };
+  const s = editing.applyEdit({ design, diagrams, requirements, targetKey: "sequence", index: 0, value: seq });
+  assert.equal(s.diagrams.sequences[0].title, "Checkout flow");
+  assert.equal(editing.readTarget(s.design, editing.TARGETS.sequence, 0).title, "Checkout flow");
+});
+
+test("every diagram maps to an editable part and the AI prompt carries the instruction", () => {
+  Object.values(editing.DIAGRAM_TARGET).forEach((t) => assert.ok(editing.TARGETS[t]));
+  const p = editing.editPrompt({
+    diagramKey: "er",
+    target: editing.TARGETS.dataModel,
+    current: design.dataModel,
+    instruction: "Add a Wishlist entity",
+    design,
+    requirements,
+  });
+  assert.match(p.user, /Add a Wishlist entity/);
+  assert.match(p.user, /FR-3/);
+  assert.match(p.user, /entity-relationship/);
+});

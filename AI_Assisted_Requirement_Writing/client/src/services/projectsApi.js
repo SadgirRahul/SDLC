@@ -37,6 +37,8 @@ export const saveDesignDiagram = (id, key, code, index) =>
   axios.put(`${base}/${id}/design/draft/diagrams`, { key, code, index }).then((r) => r.data);
 export const resetDesignDiagram = (id, key, index) =>
   axios.post(`${base}/${id}/design/draft/diagrams/reset`, { key, index }).then((r) => r.data);
+export const saveDesignSection = (id, body) => axios.put(`${base}/${id}/design/draft/section`, body).then((r) => r.data);
+export const aiEditDesignDiagram = (id, body) => axios.post(`${base}/${id}/design/draft/ai-edit`, body).then((r) => r.data);
 export const approveDesign = (id) => axios.post(`${base}/${id}/design/approve`).then((r) => r.data);
 export const reviseDesign = (id) => axios.post(`${base}/${id}/design/revise`).then((r) => r.data);
 export const discardDesignDraft = (id) => axios.delete(`${base}/${id}/design/draft`);

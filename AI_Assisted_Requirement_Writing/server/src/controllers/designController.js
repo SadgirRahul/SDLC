@@ -11,6 +11,7 @@ const {
   runDesignGeneration,
   buildDiagrams,
 } = require("../services/design/designPipeline");
+const editing = require("../services/design/editing");
 
 const MAX_DIAGRAM_CODE = 30000;
 
@@ -97,6 +98,7 @@ const detail = (set, latestRequirementsVersion) =>
     schemaCode: set.schemaCode,
     coverage: set.coverage,
     warnings: set.warnings,
+    edits: set.edits || {},
     stale: !!latestRequirementsVersion && latestRequirementsVersion > set.requirementsVersion,
     latestRequirementsVersion: latestRequirementsVersion || null,
     unchanged:
@@ -299,6 +301,105 @@ const resetDiagram = handle(async (req, res) => {
   res.json(detail(draft, reqs?.version));
 });
 
+const MAX_INSTRUCTION = 1000;
+const editKey = (target, index) => (Number.isInteger(index) ? `${target}:${index}` : target);
+
+const draftRequirements = async (draft) => {
+  const reqSet = await RequirementSet.findById(draft.requirementSet);
+  if (!reqSet) throw httpError(409, "The requirements this design was built from no longer exist. Generate a new design.");
+  return reqSet.requirements;
+};
+
+/**
+ * PUT /api/projects/:projectId/design/draft/section  { target, index?, value, source?, instruction? }
+ * Replace one part of the structured design (a form edit, or an accepted AI edit) and rebuild
+ * the diagrams, schema code and coverage from it.
+ */
+const saveSection = handle(async (req, res) => {
+  const project = await loadProject(req.params.projectId);
+  const draft = await editableDraft(project._id);
+  const { target, index, value } = req.body || {};
+  const source = req.body?.source === "ai" ? "ai" : "manual";
+  const requirements = await draftRequirements(draft);
+
+  const out = editing.applyEdit({ design: draft.design || {}, diagrams: draft.diagrams, requirements, targetKey: target, index, value });
+  draft.design = out.design;
+  draft.diagrams = out.diagrams;
+  draft.schemaCode = out.schemaCode;
+  draft.coverage = out.coverage;
+  draft.warnings = out.warnings;
+  draft.edits = {
+    ...(draft.edits || {}),
+    [editKey(target, index)]: {
+      by: source,
+      at: new Date(),
+      instruction: source === "ai" ? String(req.body?.instruction || "").slice(0, MAX_INSTRUCTION) : "",
+    },
+  };
+  draft.revision += 1;
+  ["design", "diagrams", "schemaCode", "coverage", "edits"].forEach((f) => draft.markModified(f));
+  await draft.save();
+  await touchProject(project);
+
+  const reqs = await latestApprovedRequirements(project._id);
+  res.json(detail(draft, reqs?.version));
+});
+
+/**
+ * POST /api/projects/:projectId/design/draft/ai-edit  { diagram, index?, instruction }
+ * Ask the AI to change the data a diagram is drawn from. Returns a preview only; the client
+ * saves it through saveSection when the user accepts.
+ */
+const aiEditDiagram = handle(async (req, res) => {
+  const project = await loadProject(req.params.projectId);
+  const draft = await editableDraft(project._id);
+  const { diagram, index } = req.body || {};
+  const instruction = String(req.body?.instruction || "").trim();
+  if (instruction.length < 4) throw httpError(400, "Describe the change you want.");
+  if (instruction.length > MAX_INSTRUCTION) throw httpError(400, `Keep the instruction under ${MAX_INSTRUCTION} characters.`);
+  const requirements = await draftRequirements(draft);
+  const design = draft.design || {};
+
+  const proposal = await editing.proposeAiEdit({ design, requirements, diagramKey: diagram, index, instruction });
+  if (JSON.stringify(proposal.value) === JSON.stringify(proposal.current) || !proposal.changes.length) {
+    throw httpError(422, "The AI could not apply that to this diagram. Try describing the change differently.");
+  }
+  let out;
+  try {
+    out = editing.applyEdit({ design, diagrams: draft.diagrams, requirements, targetKey: proposal.targetKey, index, value: proposal.value });
+  } catch (e) {
+    if (e.status === 400) throw httpError(422, `The AI's change was not usable (${e.message}). Try again or rephrase.`);
+    throw e;
+  }
+  const before = draft.coverage || { percent: 0, uncovered: [] };
+  const wasUncovered = new Set(before.uncovered || []);
+  const nowUncovered = new Set(out.coverage.uncovered);
+  const after = editing.diagramCode(out.diagrams, diagram, index);
+  if (!after) throw httpError(422, "The AI's change could not be drawn. Try again or rephrase.");
+
+  res.json({
+    diagram,
+    index: Number.isInteger(index) ? index : null,
+    target: proposal.targetKey,
+    targetLabel: out.target.label,
+    instruction,
+    changes: proposal.changes,
+    value: out.value,
+    before: editing.diagramCode(draft.diagrams, diagram, index),
+    after,
+    replacesManualCode: out.target.diagrams.some((k) =>
+      k === "sequences" ? !!draft.diagrams?.sequences?.[index]?.edited : !!draft.diagrams?.[k]?.edited
+    ),
+    coverage: {
+      before: before.percent ?? 0,
+      after: out.coverage.percent,
+      gained: [...wasUncovered].filter((id) => !nowUncovered.has(id)),
+      lost: [...nowUncovered].filter((id) => !wasUncovered.has(id)),
+    },
+    newWarnings: out.warnings.filter((w) => !(draft.warnings || []).includes(w)),
+  });
+});
+
 /** POST /api/projects/:projectId/design/approve */
 const approveDesign = handle(async (req, res) => {
   const project = await loadProject(req.params.projectId);
@@ -351,6 +452,7 @@ const reviseDesign = handle(async (req, res) => {
     schemaCode: approved.schemaCode,
     coverage: approved.coverage,
     warnings: approved.warnings,
+    edits: approved.edits || {},
   });
   res.status(201).json(detail(draft, reqs?.version));
 });
@@ -372,6 +474,8 @@ module.exports = {
   regenerateSection,
   saveDiagram,
   resetDiagram,
+  saveSection,
+  aiEditDiagram,
   approveDesign,
   reviseDesign,
   discardDesignDraft,
