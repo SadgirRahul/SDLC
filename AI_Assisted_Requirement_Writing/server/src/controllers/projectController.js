@@ -10,6 +10,7 @@ const Issue = require("../models/Issue");
 const MaintenanceState = require("../models/MaintenanceState");
 const { parseFile } = require("../services/fileParser");
 const { generateFromText, rescore } = require("../services/requirementsPipeline");
+const { refreshQuality } = require("../services/qualityService");
 const { isUpstreamLlmError } = require("../utils/llmErrors");
 
 const PHASES = ["requirements", "design", "development", "testing", "deployment", "maintenance"];
@@ -88,7 +89,8 @@ const setDetail = (set) =>
     ...setSummary(set),
     unchanged: isUnchangedDraft(set),
     autoDetection: set.autoDetection,
-    requirements: set.requirements,
+    // Quality signals are derived data: recompute so sets saved under older rules show current scores.
+    requirements: refreshQuality(set.requirements),
   };
 
 /**

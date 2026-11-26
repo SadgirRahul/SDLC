@@ -158,6 +158,9 @@ const RequirementsTable = ({ items, title, accentColor }) => {
                         <p>{req.ambiguity.suggestedRewrite}</p>
                       </div>
                     ) : null}
+                    {reviewReasons(req).length ? (
+                      <p className="mt-1 text-[11px] text-amber-700">Needs review: {reviewReasons(req).join("; ")}</p>
+                    ) : null}
                   </td>
                   <td>
                     <span className={`priority-badge priority-${(req.priority || "unknown").toLowerCase()}`}>
@@ -235,12 +238,21 @@ const RequirementsTable = ({ items, title, accentColor }) => {
 
 const QualityScoreCard = ({ scorecard }) => {
   if (!scorecard) return null;
-
+  const c = scorecard.counts || {};
+  const missing = scorecard.coverageAreas?.missing || [];
   const breakdownItems = [
-    { key: "testability", label: "Testability" },
-    { key: "specificity", label: "Specificity" },
-    { key: "clarity", label: "Clarity" },
-    { key: "coverage", label: "Coverage" },
+    { key: "testability", label: "Testability", hint: c.total ? `${c.testable} of ${c.total} can be verified by a test as written` : "" },
+    { key: "specificity", label: "Specificity", hint: c.total ? `${c.specific} of ${c.total} state one concrete action without vague quantities` : "" },
+    { key: "clarity", label: "Clarity", hint: c.total ? `${c.unambiguous ?? c.total - (c.ambiguous || 0)} of ${c.total} free of vague wording` : "" },
+    {
+      key: "coverage",
+      label: "Coverage",
+      hint: scorecard.coverageAreas
+        ? missing.length
+          ? `Quality areas not addressed: ${missing.join(", ")}`
+          : "All key quality areas addressed"
+        : "",
+    },
   ];
 
   return (
@@ -262,6 +274,7 @@ const QualityScoreCard = ({ scorecard }) => {
               <div className="quality-breakdown-track">
                 <div className="quality-breakdown-fill" style={{ width: `${value}%` }} />
               </div>
+              {item.hint ? <p className="mt-0.5 text-[11px] text-slate-500">{item.hint}</p> : null}
             </div>
           );
         })}
@@ -339,6 +352,27 @@ const normalizePriorityWeight = (p = "") => {
 // stays accurate after duplicates are merged. No floors: scores are reported as measured.
 const percentOf = (num, den) => (den <= 0 ? 0 : Math.round((num / den) * 100));
 
+// Mirrors QUALITY_AREAS in server/src/services/qualityService.js.
+const QUALITY_AREAS = [
+  { label: "Performance", regex: /\b(performance|response time|latency|load(?:s|ing)?|throughput|concurrent|speed|within \d)/i },
+  { label: "Security", regex: /\b(secur\w*|encrypt\w*|authenticat\w*|authori[sz]\w*|password|tls|privacy|access control|vulnerab\w*|injection)/i },
+  { label: "Availability", regex: /\b(availab\w*|uptime|reliab\w*|failover|backup|recover\w*|downtime)/i },
+  { label: "Usability", regex: /\b(usab\w*|accessib\w*|wcag|user experience|ux\b|learnab\w*|ease of use|intuitive)/i },
+  { label: "Maintainability", regex: /\b(maintainab\w*|modular\w*|code quality|test coverage|refactor\w*|documentation|logging|monitoring|extensib\w*)/i },
+  { label: "Data integrity", regex: /\b(validat\w*|integrity|consisten\w*|accura\w*|data quality|sanitiz\w*)/i },
+];
+
+/** A requirement needs review when any quality check fails. */
+export const reviewReasons = (r) => {
+  const q = r?.qualitySignals;
+  if (!q) return [];
+  return [
+    !q.unambiguous && `vague wording${r.ambiguity?.ambiguousTerms?.length ? ` (${r.ambiguity.ambiguousTerms.join(", ")})` : ""}`,
+    !q.testable && "not testable as written",
+    !q.specific && "not specific (vague quantity or missing action)",
+  ].filter(Boolean);
+};
+
 const buildScorecard = (baseScorecard, functional, nonFunctional) => {
   const fr = functional || [];
   const nfr = nonFunctional || [];
@@ -350,19 +384,23 @@ const buildScorecard = (baseScorecard, functional, nonFunctional) => {
   const testable = all.filter((r) => r?.qualitySignals?.testable).length;
   const specific = all.filter((r) => r?.qualitySignals?.specific).length;
   const unambiguous = all.filter((r) => r?.qualitySignals?.unambiguous).length;
+  const coveredAreas = QUALITY_AREAS.filter((a) => nfr.some((r) => a.regex.test(`${r.category || ""} ${r.description || ""}`)));
 
   const testability = percentOf(testable, total);
   const specificity = percentOf(specific, total);
   const clarity = percentOf(unambiguous, total);
-  const coverage = fr.length > 0 && nfr.length > 0 ? 100 : 60;
-  const overall = Math.round(
-    testability * 0.3 + specificity * 0.25 + clarity * 0.25 + coverage * 0.2
-  );
+  const coverage = Math.round((coveredAreas.length / QUALITY_AREAS.length) * 100 * (fr.length ? 1 : 0.5));
+  const overall = Math.round(testability * 0.3 + specificity * 0.25 + clarity * 0.25 + coverage * 0.2);
 
   return {
     ...baseScorecard,
     overall,
     breakdown: { testability, specificity, clarity, coverage },
+    coverageAreas: {
+      covered: coveredAreas.map((a) => a.label),
+      missing: QUALITY_AREAS.filter((a) => !coveredAreas.includes(a)).map((a) => a.label),
+    },
+    counts: { total, testable, specific, unambiguous },
   };
 };
 
@@ -441,7 +479,7 @@ const CompactFilters = ({
           type="button"
           aria-pressed={ambiguousOnly}
           onClick={onToggleAmbiguous}
-          title="Requirements with vague wording that should be reviewed"
+          title="Requirements that fail a quality check: vague wording, not testable or not specific"
           className={`${chipCls(ambiguousOnly)} inline-flex items-center gap-1`}
         >
           <AlertTriangle size={11} /> Needs review ({ambiguousCount})
@@ -526,7 +564,7 @@ const RequirementsOutput = ({ requirements, isLoading, view = "list", showExport
       if (selectedTypes.length > 0 && !selectedTypes.includes(r.__type)) return false;
       if (selectedPriorities.length > 0 && !selectedPriorities.includes(r.priority || "")) return false;
       if (category && (r.category || "General") !== category) return false;
-      if (ambiguousOnly && !r.ambiguity?.isAmbiguous) return false;
+      if (ambiguousOnly && reviewReasons(r).length === 0) return false;
 
       return true;
     });
@@ -707,7 +745,7 @@ const RequirementsOutput = ({ requirements, isLoading, view = "list", showExport
         onSortBy={setSortBy}
         ambiguousOnly={ambiguousOnly}
         onToggleAmbiguous={() => setAmbiguousOnly((prev) => !prev)}
-        ambiguousCount={allRequirements.filter((r) => r.ambiguity?.isAmbiguous).length}
+        ambiguousCount={allRequirements.filter((r) => reviewReasons(r).length > 0).length}
         shown={filteredAndSorted.length}
         total={allRequirements.length}
         onClear={() => {
