@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
 import Tree from "react-d3-tree";
-import { ChevronsDownUp, ChevronsUpDown, Maximize, Minus, Plus, Search, X } from "lucide-react";
+import { ArrowDownFromLine, ArrowRightFromLine, ChevronsDownUp, ChevronsUpDown, Maximize, Minus, Plus, Search, X } from "lucide-react";
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
@@ -17,6 +17,41 @@ const LEAF_W = 270;
 const LEAF_H = 54;
 const NODE_SIZE = { x: 215, y: 64 };
 const SPREAD = 1.2; // extra gap between different categories
+// Top-down layout: narrower, taller requirement cards spread in a row.
+const DOWN_W = 152;
+const DOWN_H = 96;
+const DOWN_NODE = { x: 168, y: 130 };
+// Column layout (top-down): each category is a column, its requirements stacked under it.
+const COL_W = 166;
+const BRANCH_GAP = 36;
+const ROW = { root: 0, branch: 72, category: 148, cards: 210 };
+const CARD_GAP = 12;
+const elbow = (x1, y1, x2, y2) => {
+  const mid = (y1 + y2) / 2;
+  return `M${x1},${y1} V${mid} H${x2} V${y2}`;
+};
+const DOWN_PILL_MAX = 152;
+
+/** Split text into at most `maxLines` lines of about `width` characters (last line gets "…"). */
+const wrap = (text, width, maxLines) => {
+  const words = String(text || "").replace(/\s+/g, " ").trim().split(" ");
+  const lines = [];
+  let line = "";
+  for (const w of words) {
+    if ((line + " " + w).trim().length > width && line) {
+      lines.push(line);
+      line = w;
+      if (lines.length === maxLines) break;
+    } else line = (line + " " + w).trim();
+  }
+  if (lines.length < maxLines && line) lines.push(line);
+  const used = lines.join(" ").length;
+  if (used < String(text || "").replace(/\s+/g, " ").trim().length) {
+    const last = lines[lines.length - 1] || "";
+    lines[lines.length - 1] = `${last.slice(0, Math.max(0, width - 1))}…`;
+  }
+  return lines.slice(0, maxLines);
+};
 const ROOT_HALF = 115; // half the widest root pill
 
 const snippet = (text, max) => {
@@ -59,6 +94,25 @@ const RequirementsTree = ({ requirements, projectId, projectName }) => {
   const [selected, setSelected] = useState(null); // { kind: "leaf" | "group", id, title, items }
   const [query, setQuery] = useState("");
   const [colourBy, setColourBy] = useState("priority");
+  const [layout, setLayout] = useState(() => {
+    try {
+      return localStorage.getItem("req-tree-layout") || "down";
+    } catch {
+      return "down";
+    }
+  });
+  const down = layout === "down";
+  const chooseLayout = (next) => {
+    setLayout(next);
+    try {
+      localStorage.setItem("req-tree-layout", next);
+    } catch {
+      /* storage unavailable */
+    }
+  };
+  const svgRef = useRef(null);
+  const drag = useRef(null);
+  const view = useRef({ zoom: 0.85, translate: { x: 0, y: 0 } });
   const [trace, setTrace] = useState(null);
 
   useEffect(() => {
@@ -120,6 +174,94 @@ const RequirementsTree = ({ requirements, projectId, projectName }) => {
     [groups, collapsed]
   );
 
+  view.current = { zoom, translate };
+
+  /** Top-down column layout: positions for every node and the connecting lines. */
+  const columns = useMemo(() => {
+    const nodes = [];
+    const links = [];
+    const branches = [];
+    let x = 0;
+    [
+      ["functional", groups.functional, fr],
+      ["nonFunctional", groups.nonFunctional, nfr],
+    ].forEach(([key, gs, all]) => {
+      if (!gs.length) return;
+      const cats = gs.map((g) => {
+        const cx = x + COL_W / 2;
+        x += COL_W;
+        return { cx, g, isCollapsed: collapsed.has(g.id) };
+      });
+      x += BRANCH_GAP;
+      branches.push({ key, bx: (cats[0].cx + cats[cats.length - 1].cx) / 2, cats, count: all.length });
+    });
+    if (!branches.length) return { nodes, links, width: 0, height: 0 };
+    const rootX = (branches[0].bx + branches[branches.length - 1].bx) / 2;
+    nodes.push({ key: "root", x: rootX, y: ROW.root, datum: { name: projectName || "Requirements", attributes: { kind: "root", count: fr.length + nfr.length, id: "root" } } });
+    let height = ROW.category + 30;
+    branches.forEach((b) => {
+      nodes.push({ key: b.key, x: b.bx, y: ROW.branch, datum: { name: BRANCH[b.key].label, attributes: { kind: "branch", branch: b.key, count: b.count, id: b.key } } });
+      links.push(elbow(rootX, ROW.root + 23, b.bx, ROW.branch - 20));
+      b.cats.forEach((c) => {
+        nodes.push({
+          key: c.g.id,
+          x: c.cx,
+          y: ROW.category,
+          datum: { name: c.g.name, attributes: { kind: "category", branch: b.key, count: c.g.items.length, id: c.g.id, collapsed: c.isCollapsed } },
+        });
+        links.push(elbow(b.bx, ROW.branch + 20, c.cx, ROW.category - 22));
+        if (c.isCollapsed || !c.g.items.length) return;
+        const lastTop = ROW.cards + (c.g.items.length - 1) * (DOWN_H + CARD_GAP);
+        links.push(`M${c.cx},${ROW.category + 22} V${lastTop - 14}`); // spine behind the stacked cards
+        c.g.items.forEach((r, i) => {
+          const y = ROW.cards + i * (DOWN_H + CARD_GAP);
+          nodes.push({ key: `leaf:${r.id}`, x: c.cx, y, datum: { name: r.id, attributes: { kind: "leaf", branch: b.key, id: r.id }, req: r } });
+          height = Math.max(height, y + DOWN_H);
+        });
+      });
+    });
+    return { nodes, links, width: x - BRANCH_GAP, height: height + 30 };
+  }, [groups, collapsed, projectName, fr, nfr]);
+
+  // Pan by dragging and zoom with the wheel (column layout; the left-right tree handles its own).
+  useEffect(() => {
+    const el = svgRef.current;
+    if (!el || !down) return undefined;
+    const onWheel = (e) => {
+      e.preventDefault();
+      const rect = el.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      const { zoom: z, translate: t } = view.current;
+      const nz = Math.min(1.6, Math.max(0.3, +(z * (e.deltaY < 0 ? 1.1 : 0.9)).toFixed(3)));
+      setZoom(nz);
+      setTranslate({ x: mx - ((mx - t.x) * nz) / z, y: my - ((my - t.y) * nz) / z });
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [down, size.width]);
+
+  useEffect(() => {
+    if (!down) return undefined;
+    const move = (e) => {
+      if (!drag.current) return;
+      setTranslate({ x: drag.current.t.x + e.clientX - drag.current.x, y: drag.current.t.y + e.clientY - drag.current.y });
+    };
+    const up = () => {
+      drag.current = null;
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    return () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+  }, [down]);
+
+  // Column layout: the canvas is as tall as the fitted tree (no empty band).
+  const downFitZoom = columns.width && size.width ? Math.max(0.3, Math.min(1, (size.width - 48) / columns.width)) : 1;
+  const canvasHeight = down ? Math.max(460, Math.round(columns.height * Math.max(downFitZoom, 0.6) + 120)) : null;
+
   // Fit using the drawn tree's real bounds. whole = everything visible; otherwise fit the width
   // at a readable zoom and start from the top.
   const fit = (whole = true) => {
@@ -153,7 +295,7 @@ const RequirementsTree = ({ requirements, projectId, projectName }) => {
     // After the tree has drawn (and again once its layout transition has settled).
     const timers = [60, 450].map((ms) => setTimeout(() => fit(false), ms));
     return () => timers.forEach(clearTimeout);
-  }, [size.width, size.height, visibleLeaves]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [size.width, size.height, visibleLeaves, layout]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const toggleGroup = (id) =>
     setCollapsed((prev) => {
@@ -184,6 +326,36 @@ const RequirementsTree = ({ requirements, projectId, projectName }) => {
       const r = nodeDatum.req;
       const hit = matches(r);
       const row = trace?.get(r.id);
+      if (down) {
+        const lines = wrap(r.description, 23, 3);
+        return (
+          <g onClick={() => selectNode(a, nodeDatum)} style={{ cursor: "pointer", opacity: q && !hit ? 0.25 : 1, stroke: "none" }}>
+            <title>{`${r.id} · ${r.priority}\n${r.description}`}</title>
+            <rect x={-DOWN_W / 2} y={-14} width={DOWN_W} height={DOWN_H} rx={10} fill="#fff" stroke={isSel ? "#0f172a" : q && hit ? "#f59e0b" : "#e2e8f0"} strokeWidth={isSel || (q && hit) ? 2.5 : 1.2} />
+            <rect x={-DOWN_W / 2} y={-14} width={DOWN_W} height={5} rx={2.5} fill={leafColour(r)} />
+            <text x={-DOWN_W / 2 + 10} y={6} style={{ fontSize: 11.5, fontWeight: 700, fill: BRANCH[a.branch].text, fontFamily: "ui-monospace, monospace" }}>
+              {r.id}
+            </text>
+            <text x={DOWN_W / 2 - 10} y={6} textAnchor="end" style={{ fontSize: 9.5, fontWeight: 700, fill: PRIORITY[r.priority] || "#64748b" }}>
+              {String(r.priority || "").toUpperCase()}
+            </text>
+            {lines.map((ln, k) => (
+              <text key={k} x={-DOWN_W / 2 + 10} y={23 + k * 14} style={{ fontSize: 10.5, fill: "#334155" }}>
+                {ln}
+              </text>
+            ))}
+            {checkpoints(row).map((c, i) => (
+              <g key={c.key} transform={`translate(${DOWN_W / 2 - 50 + i * 18}, ${DOWN_H - 26})`}>
+                <title>{`${c.label}: ${HEALTH_LABEL[c.tone] || c.tone}`}</title>
+                <circle r={7} fill={HEALTH[c.tone]} />
+                <text textAnchor="middle" dy="0.35em" style={{ fontSize: 8, fontWeight: 700, fill: "#fff" }}>
+                  {c.key}
+                </text>
+              </g>
+            ))}
+          </g>
+        );
+      }
       return (
         <g onClick={() => selectNode(a, nodeDatum)} style={{ cursor: "pointer", opacity: q && !hit ? 0.25 : 1, stroke: "none" }}>
           <title>{`${r.id} · ${r.priority}\n${r.description}`}</title>
@@ -213,18 +385,31 @@ const RequirementsTree = ({ requirements, projectId, projectName }) => {
     const isRoot = a.kind === "root";
     const isBranch = a.kind === "branch";
     const b = BRANCH[a.branch];
-    const label = snippet(nodeDatum.name, isRoot ? 20 : 20);
-    const w = Math.min(isRoot ? ROOT_HALF * 2 : 200, Math.max(isRoot ? 150 : 110, label.length * (isRoot ? 8.6 : 7.6) + 54));
-    const h = isRoot ? 46 : isBranch ? 40 : 34;
+    const isCategory = a.kind === "category";
+    const lines = down && isCategory ? wrap(nodeDatum.name, 14, 2) : [snippet(nodeDatum.name, 20)];
+    const label = lines[0];
+    const longest = Math.max(...lines.map((l) => l.length));
+    const w = down && isCategory
+      ? Math.min(DOWN_PILL_MAX, Math.max(100, longest * 7.4 + 54))
+      : Math.min(isRoot ? ROOT_HALF * 2 : 200, Math.max(isRoot ? 150 : 110, label.length * (isRoot ? 8.6 : 7.6) + 54));
+    const h = isRoot ? 46 : isBranch ? 40 : lines.length > 1 ? 44 : 34;
     const fill = isRoot ? "#0f2040" : isBranch ? b.fill : b.soft;
     const color = isRoot || isBranch ? "#fff" : b.text;
     return (
       <g onClick={() => selectNode(a, nodeDatum)} style={{ cursor: "pointer", stroke: "none" }}>
         <title>{a.kind === "category" ? `${nodeDatum.name}: click to ${a.collapsed ? "expand" : "collapse"}` : nodeDatum.name}</title>
         <rect x={-w / 2} y={-h / 2} width={w} height={h} rx={h / 2} fill={fill} stroke={isSel ? "#0f172a" : a.kind === "category" ? b.fill : "none"} strokeWidth={isSel ? 2.5 : 1.2} />
-        <text x={-w / 2 + 16} dy="0.35em" style={{ fontSize: isRoot ? 14 : 12.5, fontWeight: isRoot || isBranch ? 700 : 600, fill: color }}>
-          {label}
-        </text>
+        {lines.map((ln, k) => (
+          <text
+            key={k}
+            x={-w / 2 + 16}
+            y={lines.length > 1 ? (k === 0 ? -7 : 8) : 0}
+            dy="0.35em"
+            style={{ fontSize: isRoot ? 14 : lines.length > 1 ? 11.5 : 12.5, fontWeight: isRoot || isBranch ? 700 : 600, fill: color }}
+          >
+            {ln}
+          </text>
+        ))}
         <g transform={`translate(${w / 2 - 18}, 0)`}>
           <circle r={11} fill={isRoot || isBranch ? "rgba(255,255,255,0.22)" : a.collapsed ? b.fill : "#fff"} stroke={a.kind === "category" ? b.fill : "none"} />
           <text textAnchor="middle" dy="0.35em" style={{ fontSize: 10, fontWeight: 700, fill: isRoot || isBranch || a.collapsed ? "#fff" : b.text }}>
@@ -259,6 +444,22 @@ const RequirementsTree = ({ requirements, projectId, projectName }) => {
           ) : null}
         </label>
         {q ? <span className="text-xs text-slate-500">{matchCount} match{matchCount === 1 ? "" : "es"}</span> : null}
+        <div className="flex rounded-md border border-slate-200 bg-white p-0.5 text-xs" role="group" aria-label="Tree layout">
+          {[
+            ["down", "Top-down", ArrowDownFromLine],
+            ["right", "Left-right", ArrowRightFromLine],
+          ].map(([k, l, Icon]) => (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={layout === k}
+              onClick={() => chooseLayout(k)}
+              className={`inline-flex items-center gap-1 rounded px-2.5 py-1 font-medium ${layout === k ? "bg-[#185fa5] text-white" : "text-slate-600 hover:bg-slate-100"}`}
+            >
+              <Icon size={12} /> {l}
+            </button>
+          ))}
+        </div>
         <div className="flex rounded-md border border-slate-200 bg-white p-0.5 text-xs" role="group" aria-label="Colour requirements by">
           {[
             ["priority", "Priority"],
@@ -296,17 +497,44 @@ const RequirementsTree = ({ requirements, projectId, projectName }) => {
         </span>
       </div>
 
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_290px]">
-        <div ref={wrapRef} className="relative h-[calc(100vh-260px)] min-h-[480px] overflow-hidden rounded-xl border border-slate-200 bg-[radial-gradient(#e2e8f0_1px,transparent_1px)] [background-size:18px_18px]">
-          {size.width > 0 ? (
+      <div className="relative">
+        <div
+          ref={wrapRef}
+          style={down ? { height: `min(${canvasHeight}px, calc(100vh - 230px))` } : undefined}
+          className={`relative overflow-hidden rounded-xl border border-slate-200 bg-[radial-gradient(#e2e8f0_1px,transparent_1px)] [background-size:18px_18px] ${
+            down ? "min-h-[460px]" : "h-[calc(100vh-260px)] min-h-[480px]"
+          }`}
+        >
+          {size.width > 0 && down ? (
+            <svg
+              ref={svgRef}
+              className="rd3t-svg h-full w-full cursor-grab touch-none select-none active:cursor-grabbing"
+              onPointerDown={(e) => {
+                drag.current = { x: e.clientX, y: e.clientY, t: { ...translate } };
+              }}
+            >
+              <g transform={`translate(${translate.x},${translate.y}) scale(${zoom})`}>
+                {columns.links.map((d, k) => (
+                  <path key={k} d={d} fill="none" stroke="#cbd5e1" strokeWidth={1.5} />
+                ))}
+                {columns.nodes.map((n) => (
+                  <g key={n.key} transform={`translate(${n.x},${n.y})`}>
+                    {renderNode({ nodeDatum: n.datum })}
+                  </g>
+                ))}
+              </g>
+            </svg>
+          ) : null}
+          {size.width > 0 && !down ? (
             <Tree
               data={data}
-              orientation="horizontal"
+              key={layout}
+              orientation={down ? "vertical" : "horizontal"}
               translate={translate}
               zoom={zoom}
               scaleExtent={{ min: 0.3, max: 1.6 }}
-              nodeSize={NODE_SIZE}
-              separation={{ siblings: 1, nonSiblings: SPREAD }}
+              nodeSize={down ? DOWN_NODE : NODE_SIZE}
+              separation={down ? { siblings: 1, nonSiblings: 1.12 } : { siblings: 1, nonSiblings: SPREAD }}
               renderCustomNodeElement={renderNode}
               pathFunc="step"
               pathClassFunc={() => "!stroke-slate-300 !stroke-[1.5px]"}
@@ -333,16 +561,20 @@ const RequirementsTree = ({ requirements, projectId, projectName }) => {
                 ))}
             {trace ? <span className="text-slate-400">· D / C / T = designed / coded / tested</span> : null}
           </div>
-          <p className="pointer-events-none absolute right-2 top-2 z-10 rounded bg-white/90 px-2 py-0.5 text-[10px] text-slate-400 shadow-sm">Drag to pan · scroll to zoom · click a category to fold it</p>
+          <p className="pointer-events-none absolute right-2 top-2 z-10 rounded bg-white/90 px-2 py-0.5 text-[10px] text-slate-400 shadow-sm">
+            Click a requirement for details · drag to pan · scroll to zoom · click a category to fold it
+          </p>
         </div>
 
-        <aside className="flex max-h-[calc(100vh-260px)] min-h-[200px] flex-col gap-3 overflow-y-auto rounded-xl border border-slate-200 bg-white p-4" aria-label="Selected node details">
-          {!selected ? (
-            <div className="m-auto text-center text-sm text-slate-500">
-              <p className="font-medium text-slate-700">Click any node</p>
-              <p className="mt-1 text-xs">A requirement shows its full text and where it went in design, code and testing. A group lists what it contains.</p>
-            </div>
-          ) : selected.kind === "leaf" ? (
+        {selected ? (
+        <aside
+          className="absolute right-3 top-9 z-20 flex max-h-[calc(100%-3rem)] w-[300px] flex-col gap-3 overflow-y-auto rounded-xl border border-slate-200 bg-white p-4 shadow-xl"
+          aria-label="Selected node details"
+        >
+          <button type="button" onClick={() => setSelected(null)} className="absolute right-2 top-2 rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Close details">
+            <X size={14} />
+          </button>
+          {selected.kind === "leaf" ? (
             <LeafDetails req={selected.req} row={selRow} />
           ) : (
             <>
@@ -373,6 +605,7 @@ const RequirementsTree = ({ requirements, projectId, projectName }) => {
             </>
           )}
         </aside>
+        ) : null}
       </div>
     </div>
   );
@@ -392,7 +625,7 @@ const LeafDetails = ({ req, row }) => {
   const cp = Object.fromEntries(checkpoints(row).map((c) => [c.key, c.tone]));
   return (
     <>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 pr-6">
         <span className="font-mono text-sm font-bold text-slate-900">{req.id}</span>
         <span className="rounded px-1.5 py-0.5 text-[10px] font-bold uppercase text-white" style={{ background: PRIORITY[req.priority] || "#64748b" }}>
           {req.priority}
