@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Navigate, NavLink, useParams } from "react-router-dom";
-import { AlertTriangle, Loader2, Lock } from "lucide-react";
+import { AlertTriangle, Loader2, Lock, Network } from "lucide-react";
+import LifecyclePipeline from "../components/visual/LifecyclePipeline";
+import OverviewPhase from "./phases/OverviewPhase";
 import AppHeader from "../components/AppHeader";
 import { PHASES, isPhaseOpen, phaseStatusLabel } from "./phases/phaseMeta";
 import RequirementsPhase from "./phases/RequirementsPhase";
@@ -27,7 +29,21 @@ const PhaseSidebar = ({ project, activePhase }) => (
     className="flex shrink-0 gap-1 overflow-x-auto bg-[#13284d] p-2 lg:w-60 lg:flex-col lg:overflow-visible lg:p-3"
     aria-label="SDLC phases"
   >
-    <p className="hidden px-2 pb-2 pt-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400 lg:block">
+    {project.phases.find((p) => p.key === "requirements")?.status === "approved" ? (
+      <NavLink
+        to={`/projects/${project.id}/overview`}
+        className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 no-underline transition ${activePhase === "overview" ? "bg-white/15 text-white" : "text-slate-200 hover:bg-white/10"}`}
+      >
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-gradient-to-br from-[#185fa5] to-[#1d9e75]">
+          <Network size={15} />
+        </span>
+        <span className="flex min-w-0 flex-col leading-tight">
+          <span className="whitespace-nowrap text-sm font-medium">Overview</span>
+          <span className="whitespace-nowrap text-[11px] text-sky-300">Traceability</span>
+        </span>
+      </NavLink>
+    ) : null}
+    <p className="hidden px-2 pb-2 pt-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 lg:block">
       Lifecycle
     </p>
     {PHASES.map((meta, index) => {
@@ -96,7 +112,7 @@ const ProjectWorkspace = () => {
     refreshProject();
   }, [refreshProject]);
 
-  if (!PHASES.some((p) => p.key === phase)) {
+  if (phase !== "overview" && !PHASES.some((p) => p.key === phase)) {
     return <Navigate to={`/projects/${projectId}/requirements`} replace />;
   }
 
@@ -123,7 +139,8 @@ const ProjectWorkspace = () => {
     );
   }
 
-  const phaseState = project.phases.find((p) => p.key === phase);
+  const phaseState =
+    phase === "overview" ? project.phases.find((p) => p.key === "requirements" && p.status === "approved") : project.phases.find((p) => p.key === phase);
   if (!isPhaseOpen(phaseState)) {
     return <Navigate to={`/projects/${projectId}/requirements`} replace />;
   }
@@ -135,7 +152,10 @@ const ProjectWorkspace = () => {
       <div className="flex flex-1 flex-col lg:flex-row">
         <PhaseSidebar project={project} activePhase={phase} />
         <div className="min-w-0 flex-1">
-          {phase === "requirements" ? (
+          <LifecyclePipeline project={project} active={phase} />
+          {phase === "overview" ? (
+            <OverviewPhase project={project} />
+          ) : phase === "requirements" ? (
             <RequirementsPhase project={project} onProjectChange={refreshProject} />
           ) : phase === "design" ? (
             <DesignPhase project={project} onProjectChange={refreshProject} />

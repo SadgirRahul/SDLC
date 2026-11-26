@@ -118,3 +118,28 @@ test("requirements bridge appends with the next free ID and never reuses one", (
   const f = appendRequirement(requirements, { type: "functional", description: "The system shall let users remove items from the wishlist." });
   assert.equal(f.id, "FR-10");
 });
+
+const { buildTraceability } = require("../src/controllers/traceabilityController");
+
+test("traceability joins every phase per requirement and rates its health", () => {
+  const t = buildTraceability({
+    reqs: { version: 5, requirements: { functional_requirements: [{ id: "FR-1", priority: "High", description: "Register" }, { id: "FR-9", priority: "Medium", description: "Wishlist" }], non_functional_requirements: [{ id: "NFR-2", priority: "High", description: "Fast" }] } },
+    design: { version: 1, coverage: { rows: [{ id: "FR-1", links: [{ section: "API", label: "POST /register", concrete: true }] }, { id: "FR-9", links: [{ section: "Architecture rationale", label: "x", concrete: false }] }, { id: "NFR-2", links: [{ section: "Component", label: "Cache", concrete: true }] }] } },
+    dev: { version: 1, requirementMap: [{ id: "FR-1", status: "implemented", files: ["a.js"] }, { id: "FR-9", status: "missing", files: [] }, { id: "NFR-2", status: "implemented", files: [] }], findings: [{ state: "open", severity: "critical", title: "Plain password", requirementIds: ["FR-1"] }] },
+    test: { version: 1, coverage: { rows: [{ id: "FR-1", status: "failing", passed: 1, failed: 2 }, { id: "NFR-2", status: "passing", passed: 2, failed: 0 }] } },
+    deploy: { version: 1, readiness: { decision: "no-go", score: 51, blockers: [{ title: "High-priority requirement(s) fail their tests: FR-1", detail: "" }] } },
+    issues: [{ state: "open", triage: { requirementIds: ["FR-1"] }, title: "Login broken" }],
+  });
+  const by = Object.fromEntries(t.rows.map((r) => [r.id, r]));
+  assert.equal(by["FR-1"].design.status, "covered");
+  assert.equal(by["FR-1"].findings.worst, "critical");
+  assert.equal(by["FR-1"].tests.status, "failing");
+  assert.equal(by["FR-1"].blocker, true);
+  assert.equal(by["FR-1"].issues.open, 1);
+  assert.equal(by["FR-1"].health, "bad");
+  assert.equal(by["FR-9"].design.status, "uncovered", "rationale-only mention is not coverage");
+  assert.equal(by["FR-9"].code.status, "missing");
+  assert.equal(by["FR-9"].tests.status, "untested");
+  assert.equal(by["NFR-2"].health, "good");
+  assert.deepEqual(t.readiness, { decision: "no-go", score: 51 });
+});

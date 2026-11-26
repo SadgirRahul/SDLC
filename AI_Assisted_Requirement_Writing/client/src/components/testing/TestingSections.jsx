@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { AlertTriangle, Bot, CheckCircle2, ChevronDown, ChevronRight, CircleDashed, ExternalLink, FileCode2, Hand, MinusCircle, XCircle } from "lucide-react";
 import ReqChips from "../design/ReqChips";
+import TestGrid, { PassRing } from "../visual/TestGrid";
 
 const Card = ({ title, right, children }) => (
   <section className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
@@ -85,6 +86,19 @@ export const OverviewTab = ({ ctx }) => {
           hint={cov ? `${cov.failing} failing · ${cov.manual} manual · ${cov.untested} untested` : "Not run yet"}
         />
       </div>
+
+      {ctx.set.results?.length ? (
+        <section className="grid gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 lg:grid-cols-[170px_1fr]">
+          <div className="flex flex-col items-center justify-center gap-1">
+            <PassRing passed={s?.passed || 0} total={s?.executed || 0} />
+          </div>
+          <div className="flex min-w-0 flex-col gap-2">
+            <h3 className="text-sm font-semibold text-slate-900">Every test, by requirement</h3>
+            <p className="-mt-1 text-[11px] text-slate-500">One square per automated test. Click a square to see its result.</p>
+            <TestGrid results={ctx.set.results} lookup={ctx.lookup} onSelect={() => ctx.setTab("results")} />
+          </div>
+        </section>
+      ) : null}
 
       {s && (s.codeBugs || s.testBugs || s.environment) ? (
         <Card title="Why tests failed">

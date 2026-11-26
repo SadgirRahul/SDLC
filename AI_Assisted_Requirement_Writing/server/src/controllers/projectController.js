@@ -185,21 +185,46 @@ const computePhases = ({ draft, approved, designDraft, designApproved, devDraft,
   });
 };
 
+/**
+ * One headline number per phase for the lifecycle pipeline banner, from the latest approved
+ * version of each phase.
+ */
+const withMetrics = (phases, s) => {
+  const reqCount = s.approved
+    ? (s.approved.requirements?.functional_requirements?.length || 0) + (s.approved.requirements?.non_functional_requirements?.length || 0)
+    : null;
+  const metric = {
+    requirements: reqCount != null ? { value: reqCount, label: "requirements" } : null,
+    design: s.designApproved?.coverage?.percent != null ? { value: `${s.designApproved.coverage.percent}%`, label: "coverage" } : null,
+    development: s.devApproved?.summary?.healthScore != null ? { value: s.devApproved.summary.healthScore, label: "code health", tone: s.devApproved.summary.healthScore >= 80 ? "good" : s.devApproved.summary.healthScore >= 50 ? "warn" : "bad" } : null,
+    testing: s.testApproved?.summary?.passRate != null ? { value: `${s.testApproved.summary.passRate}%`, label: "tests pass", tone: s.testApproved.summary.passRate >= 90 ? "good" : s.testApproved.summary.passRate >= 60 ? "warn" : "bad" } : null,
+    deployment: s.deployApproved?.readiness?.decision
+      ? {
+          value: `${{ go: "GO", "go-with-risks": "RISKY", "no-go": "NO-GO" }[s.deployApproved.readiness.decision]} ${s.deployApproved.readiness.score ?? ""}`.trim(),
+          label: "readiness",
+          tone: { go: "good", "go-with-risks": "warn", "no-go": "bad" }[s.deployApproved.readiness.decision],
+        }
+      : null,
+    maintenance: s.issueCounts?.total ? { value: s.issueCounts.open, label: "open issues", tone: s.issueCounts.open ? "warn" : "good" } : null,
+  };
+  return phases.map((p) => ({ ...p, metric: metric[p.key] || null }));
+};
+
 /** Current draft + latest approved of each phase for one project. */
 const loadPhaseState = async (projectId) => {
   const [draft, approved, designDraft, designApproved, devDraft, devApproved, testDraft, testApproved, deployDraft, deployApproved, total, open] = await Promise.all([
     getDraft(projectId),
     getLatestApproved(projectId),
     DesignSet.findOne({ project: projectId, status: "draft" }).select("generation.status requirementsVersion"),
-    DesignSet.findOne({ project: projectId, status: "approved" }).sort({ version: -1 }).select("version requirementsVersion"),
+    DesignSet.findOne({ project: projectId, status: "approved" }).sort({ version: -1 }).select("version requirementsVersion coverage.percent"),
     DevelopmentSet.findOne({ project: projectId, status: "draft" }).select("generation.status"),
     DevelopmentSet.findOne({ project: projectId, status: "approved" })
       .sort({ version: -1 })
-      .select("version requirementsVersion designVersion"),
+      .select("version requirementsVersion designVersion summary.healthScore summary.openFindings"),
     TestingSet.findOne({ project: projectId, status: "draft" }).select("generation.status run.status"),
-    TestingSet.findOne({ project: projectId, status: "approved" }).sort({ version: -1 }).select("version developmentVersion"),
+    TestingSet.findOne({ project: projectId, status: "approved" }).sort({ version: -1 }).select("version developmentVersion summary.passRate summary.executed"),
     DeploymentSet.findOne({ project: projectId, status: "draft" }).select("generation.status"),
-    DeploymentSet.findOne({ project: projectId, status: "approved" }).sort({ version: -1 }).select("version testingVersion readiness.decision"),
+    DeploymentSet.findOne({ project: projectId, status: "approved" }).sort({ version: -1 }).select("version testingVersion readiness.decision readiness.score"),
     Issue.countDocuments({ project: projectId }),
     Issue.countDocuments({ project: projectId, state: { $in: ["open", "in_progress"] } }),
   ]);
@@ -222,7 +247,7 @@ const projectSummary = (project, state = {}) => ({
   repository: project.repository?.name
     ? { owner: project.repository.owner, name: project.repository.name, branch: project.repository.branch }
     : null,
-  phases: computePhases(state),
+  phases: withMetrics(computePhases(state), state),
 });
 
 const handle = (fn) => async (req, res) => {
@@ -246,19 +271,19 @@ const listProjects = handle(async (req, res) => {
     .lean();
 
   const designs = await DesignSet.find({ project: { $in: ids }, status: { $in: ["draft", "approved"] } })
-    .select("project status version requirementsVersion generation.status")
+    .select("project status version requirementsVersion generation.status coverage.percent")
     .lean();
 
   const devs = await DevelopmentSet.find({ project: { $in: ids }, status: { $in: ["draft", "approved"] } })
-    .select("project status version requirementsVersion designVersion generation.status")
+    .select("project status version requirementsVersion designVersion generation.status summary.healthScore summary.openFindings")
     .lean();
 
   const testSets = await TestingSet.find({ project: { $in: ids }, status: { $in: ["draft", "approved"] } })
-    .select("project status version developmentVersion generation.status run.status")
+    .select("project status version developmentVersion generation.status run.status summary.passRate summary.executed")
     .lean();
 
   const deploys = await DeploymentSet.find({ project: { $in: ids }, status: { $in: ["draft", "approved"] } })
-    .select("project status version testingVersion generation.status readiness.decision")
+    .select("project status version testingVersion generation.status readiness.decision readiness.score")
     .lean();
 
   const byProject = new Map();

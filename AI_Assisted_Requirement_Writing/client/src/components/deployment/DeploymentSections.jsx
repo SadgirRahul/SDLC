@@ -1,4 +1,6 @@
 import React, { useState } from "react";
+import { ResponsiveContainer, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar, Tooltip } from "recharts";
+import Gauge from "../visual/Gauge";
 import { AlertOctagon, AlertTriangle, Bot, Check, CheckCircle2, ChevronDown, ChevronRight, Copy, Download, ExternalLink, FileCode2, Info, ShieldAlert, XCircle } from "lucide-react";
 
 const Card = ({ title, right, children }) => (
@@ -59,23 +61,44 @@ export const ReadinessTab = ({ ctx }) => {
         </div>
       </section>
 
-      <Card title="Category scores">
-        <div className="grid gap-3 sm:grid-cols-2">
-          {Object.entries(r.categories).map(([k, v]) => (
-            <div key={k} className="flex flex-col gap-1">
-              <div className="flex justify-between text-sm">
-                <span className="text-slate-700">
-                  {CATEGORY_LABEL[k]} <span className="text-xs text-slate-400">· weight {Math.round(r.weights[k] * 100)}%</span>
-                </span>
-                <span className="font-semibold tabular-nums text-slate-900">{v}</span>
-              </div>
-              <div className="h-2 overflow-hidden rounded-full bg-slate-100">
-                <div className={`h-full ${scoreTone(v)}`} style={{ width: `${v}%` }} />
-              </div>
+      <div className="grid gap-4 lg:grid-cols-[280px_1fr]">
+        <section className="flex flex-col items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <Gauge value={r.score} label="Readiness" sublabel={`GO needs ≥ ${r.threshold}`} bands={[50, r.threshold]} size={250} />
+          <span className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-sm font-bold ${d.style}`}>
+            <d.Icon size={15} /> {d.label}
+          </span>
+        </section>
+        <Card title="Category scores">
+          <div className="grid items-center gap-4 md:grid-cols-[1fr_1fr]">
+            <div className="h-[220px]">
+              <ResponsiveContainer>
+                <RadarChart data={Object.entries(r.categories).map(([k, v]) => ({ axis: CATEGORY_LABEL[k], value: v }))} outerRadius="70%">
+                  <PolarGrid stroke="#e2e8f0" />
+                  <PolarAngleAxis dataKey="axis" tick={{ fontSize: 11, fill: "#475569" }} />
+                  <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />
+                  <Radar dataKey="value" stroke={r.decision === "no-go" ? "#dc2626" : r.decision === "go" ? "#059669" : "#d97706"} fill={r.decision === "no-go" ? "#dc2626" : r.decision === "go" ? "#059669" : "#d97706"} fillOpacity={0.3} />
+                  <Tooltip />
+                </RadarChart>
+              </ResponsiveContainer>
             </div>
-          ))}
-        </div>
-      </Card>
+            <div className="flex flex-col gap-3">
+              {Object.entries(r.categories).map(([k, v]) => (
+                <div key={k} className="flex flex-col gap-1">
+                  <div className="flex justify-between text-sm">
+                    <span className="text-slate-700">
+                      {CATEGORY_LABEL[k]} <span className="text-xs text-slate-400">· weight {Math.round(r.weights[k] * 100)}%</span>
+                    </span>
+                    <span className="font-semibold tabular-nums text-slate-900">{v}</span>
+                  </div>
+                  <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+                    <div className={`h-full ${scoreTone(v)}`} style={{ width: `${v}%` }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </Card>
+      </div>
 
       <Card title={`Blockers (${r.blockers.length})`}>
         {r.blockers.length ? (
