@@ -15,3 +15,8 @@
     color: #333;
   }
 }
+
+/* Compact diagram previews: whole diagram visible inside a capped box (see MermaidDiagram Preview). */
+.mermaid-view[style*="--mmd-max-h"] svg {
+  max-height: var(--mmd-max-h);
+}

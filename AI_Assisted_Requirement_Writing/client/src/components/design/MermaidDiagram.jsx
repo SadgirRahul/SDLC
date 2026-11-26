@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from "react";
-import { AlertTriangle, Code2, Download, Image as ImageIcon, Loader2, Maximize2, Minimize2, RotateCcw, Save, Sparkles } from "lucide-react";
+import { AlertTriangle, Code2, Download, Image as ImageIcon, Loader2, Maximize2, Minus, Plus, RotateCcw, Save, Scan, Sparkles, X } from "lucide-react";
 import ReqChips from "./ReqChips";
 import AiEditPanel from "./AiEditPanel";
 
@@ -83,7 +83,7 @@ const exportPng = (svg, title) =>
   });
 
 /** Live SVG preview of some Mermaid code. */
-export const Preview = ({ code, fit, onSvg }) => {
+export const Preview = ({ code, fit, onSvg, maxHeight = 420 }) => {
   const [state, setState] = useState({ svg: "", error: "", loading: true });
 
   useEffect(() => {
@@ -126,10 +126,66 @@ export const Preview = ({ code, fit, onSvg }) => {
   }
   return (
     <div
-      className={`mermaid-view ${fit ? "[&_svg]:h-auto [&_svg]:max-w-full" : "[&_svg]:!max-w-none"} overflow-auto`}
+      className={`mermaid-view ${fit ? "flex justify-center [&_svg]:h-auto [&_svg]:max-w-full" : "[&_svg]:!max-w-none"} overflow-auto`}
+      style={fit ? { "--mmd-max-h": `${maxHeight}px` } : undefined}
       // Mermaid output is generated locally from our own code with securityLevel "strict".
       dangerouslySetInnerHTML={{ __html: state.svg }}
     />
+  );
+};
+
+/** Full-screen viewer: zoom in/out, 100 %, fit, scroll to pan. */
+const DiagramLightbox = ({ title, svg, onClose }) => {
+  const [zoom, setZoom] = useState(null); // null = fit the whole diagram; otherwise share of the window width
+  const step = (d) => setZoom((z) => Math.min(4, Math.max(0.25, +((z ?? 1) + d).toFixed(2))));
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === "Escape") onClose();
+      if (e.key === "+" || e.key === "=") step(0.25);
+      if (e.key === "-") step(-0.25);
+    };
+    window.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [onClose]); // eslint-disable-line react-hooks/exhaustive-deps
+  const btn = "inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50";
+  return (
+    <div className="fixed inset-0 z-50 flex flex-col bg-slate-900/60 p-3 sm:p-6" role="dialog" aria-modal="true" aria-label={`${title} (full screen)`}>
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-white shadow-2xl">
+        <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 px-4 py-2.5">
+          <h2 className="mr-auto text-sm font-semibold text-slate-900">{title}</h2>
+          <button type="button" className={btn} onClick={() => step(-0.25)} aria-label="Zoom out">
+            <Minus size={13} />
+          </button>
+          <span className="w-12 text-center text-xs tabular-nums text-slate-600">{zoom == null ? "Fit" : `${Math.round(zoom * 100)}%`}</span>
+          <button type="button" className={btn} onClick={() => step(0.25)} aria-label="Zoom in">
+            <Plus size={13} />
+          </button>
+          <button type="button" className={btn} onClick={() => setZoom(null)}>
+            <Scan size={12} /> Fit
+          </button>
+          <button type="button" onClick={onClose} className="ml-1 rounded-md p-1.5 text-slate-500 hover:bg-slate-100" aria-label="Close full screen">
+            <X size={16} />
+          </button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-auto bg-[radial-gradient(#e2e8f0_1px,transparent_1px)] p-4 [background-size:18px_18px]">
+          <div
+            className={
+              zoom == null
+                ? "h-full w-full [&_svg]:!h-full [&_svg]:!w-full [&_svg]:!max-w-none"
+                : "mx-auto [&_svg]:!h-auto [&_svg]:!w-full [&_svg]:!max-w-none"
+            }
+            style={zoom == null ? undefined : { width: `${zoom * 100}%` }}
+            // Mermaid output is generated locally from our own code with securityLevel "strict".
+            dangerouslySetInnerHTML={{ __html: svg }}
+          />
+        </div>
+      </div>
+    </div>
   );
 };
 
@@ -140,7 +196,8 @@ export const Preview = ({ code, fit, onSvg }) => {
 const MermaidDiagram = ({ title, description, diagram, diagramKey, covers, reqLookup, editable, onSave, onReset, onAiPropose, onAiAccept, onStartEdit, editInfo, actions }) => {
   const code = diagram?.code || "";
   const [tab, setTab] = useState("diagram");
-  const [fit, setFit] = useState(true);
+  const [expanded, setExpanded] = useState(false);
+  const [svgReady, setSvgReady] = useState(false);
   const [draftCode, setDraftCode] = useState(code);
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
@@ -242,11 +299,13 @@ const MermaidDiagram = ({ title, description, diagram, diagramKey, covers, reqLo
           </div>
           <button
             type="button"
-            onClick={() => setFit((f) => !f)}
-            title={fit ? "Show at full size" : "Fit to width"}
+            onClick={() => svgRef.current && setExpanded(true)}
+            disabled={!svgReady}
+            title="Open full screen (zoom and pan)"
+            aria-label="Open full screen"
             className="rounded-md border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-50"
           >
-            {fit ? <Maximize2 size={13} /> : <Minimize2 size={13} />}
+            <Maximize2 size={13} />
           </button>
           <button
             type="button"
@@ -272,7 +331,22 @@ const MermaidDiagram = ({ title, description, diagram, diagramKey, covers, reqLo
 
       {tab === "diagram" ? (
         <div className="rounded-lg border border-slate-100 bg-white p-2">
-          <Preview code={code} fit={fit} onSvg={(svg) => (svgRef.current = svg)} />
+          <button
+            type="button"
+            onClick={() => svgRef.current && setExpanded(true)}
+            className="block w-full cursor-zoom-in rounded"
+            title="Click to open full screen"
+            aria-label={`Open ${title} full screen`}
+          >
+            <Preview
+              code={code}
+              fit
+              onSvg={(svg) => {
+                svgRef.current = svg;
+                setSvgReady(!!svg);
+              }}
+            />
+          </button>
         </div>
       ) : (
         <div className="grid gap-3 lg:grid-cols-2">
@@ -338,6 +412,7 @@ const MermaidDiagram = ({ title, description, diagram, diagramKey, covers, reqLo
         </div>
       )}
       {message ? <p className="text-xs text-red-600">{message}</p> : null}
+      {expanded && svgRef.current ? <DiagramLightbox title={title} svg={svgRef.current} onClose={() => setExpanded(false)} /> : null}
     </section>
   );
 };
