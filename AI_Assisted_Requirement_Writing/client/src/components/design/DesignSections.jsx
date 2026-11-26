@@ -76,6 +76,12 @@ export const OverviewTab = ({ ctx }) => {
   if (!a) return <Empty what="The architecture" action={ctx.regen("architecture")} />;
   return (
     <div className="flex flex-col gap-4">
+      <MermaidDiagram
+        title={`Architecture diagram: ${a.style}`}
+        description="Components grouped by tier, with how they communicate."
+        {...diagramProps(ctx, "architecture")}
+      />
+
       <Card
         title="Recommended architecture"
         right={
@@ -115,12 +121,6 @@ export const OverviewTab = ({ ctx }) => {
           </div>
         </div>
       </Card>
-
-      <MermaidDiagram
-        title="Architecture diagram"
-        description="Components grouped by tier, with how they communicate."
-        {...diagramProps(ctx, "architecture")}
-      />
 
       <Card title="Components" right={ctx.edit("architecture")}>
         <Table head={["Component", "Type", "Technology", "Responsibility", "Requirements"]}>
