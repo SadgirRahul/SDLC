@@ -1,8 +1,7 @@
 import React, { useRef, useState } from "react";
-import { FileText, Loader2, Paperclip, X, Zap } from "lucide-react";
+import { ArrowLeft, CheckCircle2, FileText, Loader2, RefreshCw, Sparkles, UploadCloud, Wand2, X } from "lucide-react";
 import axios from "axios";
 import { DOMAIN_OPTIONS } from "./DomainSelect";
-import "./FileUpload.css";
 
 // Default `/api` uses Vite proxy in dev (same origin → no CORS). Override VITE_API_URL for production.
 const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
@@ -153,50 +152,72 @@ const FileUpload = ({
     await submitGeneration();
   };
 
-  return (
-    <div className="file-upload-wrapper">
-      {domainLabel ? (
-        <p className="file-upload__domain">
-          Domain: <strong>{domainLabel}</strong>
-        </p>
-      ) : null}
+  const detected = domainDetection?.detectedDomainId ? domainDetection : null;
+  const detectedDiffers = detected && selectedDomain && detected.detectedDomainId !== selectedDomain;
+  const ext = selectedFile ? (selectedFile.name.split(".").pop() || "").toUpperCase() : "";
+  const sizeLabel = selectedFile
+    ? selectedFile.size > 1024 * 1024
+      ? `${(selectedFile.size / 1024 / 1024).toFixed(1)} MB`
+      : `${Math.max(1, Math.round(selectedFile.size / 1024))} KB`
+    : "";
+  const steps = mode === "text" ? ["Send text", "Generate with AI"] : ["Upload", "Extract text", "Generate with AI"];
+  const stepIndex = !loading ? -1 : /generat/i.test(status) ? steps.length - 1 : /extract/i.test(status) ? 1 : 0;
+  const canGenerate = !loading && (mode === "file" ? !!selectedFile && !detectingDomain : text.trim().length >= MIN_TEXT_LENGTH);
 
-      <div className="domain-picker-row">
-        <label htmlFor="domain-select">Domain</label>
+  return (
+    <div className="flex flex-col gap-4">
+      {/* Domain */}
+      <div className="flex flex-col gap-1.5">
+        <div className="flex items-center justify-between">
+          <label htmlFor="domain-select" className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+            Domain
+          </label>
+          {onBackToDomainSelect ? (
+            <button type="button" onClick={onBackToDomainSelect} disabled={loading} className="inline-flex items-center gap-1 text-xs font-medium text-[#185fa5] hover:underline disabled:opacity-50">
+              <ArrowLeft size={12} /> Choose from cards
+            </button>
+          ) : null}
+        </div>
         <select
           id="domain-select"
           value={selectedDomain || ""}
           onChange={(e) => onDomainChange && onDomainChange(e.target.value || null)}
           disabled={loading}
+          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-[#185fa5] focus:outline-none focus:ring-2 focus:ring-[#185fa5]/20"
         >
-          <option value="">Auto-detect / not selected</option>
+          <option value="">Detect automatically</option>
           {DOMAIN_OPTIONS.map((d) => (
             <option key={d.id} value={d.id}>
               {d.name}
             </option>
           ))}
         </select>
+        {detectingDomain ? (
+          <p className="inline-flex items-center gap-1.5 text-xs text-slate-500">
+            <Loader2 size={12} className="animate-spin" /> Detecting the domain from your document…
+          </p>
+        ) : detected ? (
+          <p className="flex flex-wrap items-center gap-1.5 text-xs" role="status" aria-live="polite">
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700">
+              <Sparkles size={11} /> Detected: {detected.detectedDomainLabel} · {detected.confidenceScore}%
+            </span>
+            {detectedDiffers ? (
+              <button type="button" onClick={() => onDomainChange?.(detected.detectedDomainId)} className="font-medium text-[#185fa5] hover:underline">
+                Use {detected.detectedDomainLabel} instead of {domainLabel}
+              </button>
+            ) : null}
+          </p>
+        ) : domainDetectionError ? (
+          <p className="text-xs text-amber-700">Could not detect the domain automatically. Choose one above.</p>
+        ) : null}
       </div>
 
-      {detectingDomain ? (
-        <p className="domain-detecting">Detecting domain from document...</p>
-      ) : null}
-
-      {domainDetection?.detectedDomainId ? (
-        <div className="domain-confidence-badge" role="status" aria-live="polite">
-          <span className="badge-title">Auto-detected:</span>
-          <span className="badge-domain">{domainDetection.detectedDomainLabel}</span>
-          <span className="badge-confidence">{domainDetection.confidenceScore}% confident</span>
-        </div>
-      ) : null}
-
-      {domainDetectionError ? <p className="domain-detect-error">{domainDetectionError}</p> : null}
       {/* Input mode */}
       <div className="flex rounded-lg border border-slate-200 bg-slate-50 p-1 text-sm" role="tablist" aria-label="Input type">
         {[
-          ["file", "Upload file"],
-          ["text", "Paste text"],
-        ].map(([key, label]) => (
+          ["file", "Upload document", UploadCloud],
+          ["text", "Type or paste", FileText],
+        ].map(([key, label, Icon]) => (
           <button
             key={key}
             type="button"
@@ -204,63 +225,79 @@ const FileUpload = ({
             aria-selected={mode === key}
             disabled={loading}
             onClick={() => setMode(key)}
-            className={`flex-1 rounded-md px-3 py-1.5 font-medium transition ${
+            className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition ${
               mode === key ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"
             }`}
           >
-            {label}
+            <Icon size={14} /> {label}
           </button>
         ))}
       </div>
 
+      <input ref={inputRef} type="file" accept={ACCEPTED_TYPES.join(",")} onChange={handleFileChange} className="hidden" disabled={loading} />
+
       {mode === "file" ? (
-        <>
-        {/* Drop zone */}
-        <div
-          className={`drop-zone ${
-            dragOver ? "drag-over" : ""
-          } ${loading ? "disabled" : ""}`}
-          onClick={() => !loading && inputRef.current.click()}
-          onDragOver={(e) => { e.preventDefault(); if (!loading) setDragOver(true); }}
-          onDragLeave={() => setDragOver(false)}
-          onDrop={!loading ? handleDrop : undefined}
-        >
-          <div className="drop-icon">{selectedFile ? <Paperclip size={22} /> : <FileText size={22} />}</div>
-          <p>
-            {selectedFile
-              ? selectedFile.name
-              : "Click or drag & drop your file here"}
-          </p>
-          <span className="file-hint">Supported: PDF, DOC, DOCX</span>
-          <input
-            ref={inputRef}
-            type="file"
-            accept={ACCEPTED_TYPES.join(",")}
-            onChange={handleFileChange}
-            style={{ display: "none" }}
-            disabled={loading}
-          />
-        </div>
-
-        {/* Selected file info bar */}
-        {selectedFile && !loading && (
-          <div className="selected-file-info">
-            <span className="selected-file-name">
-              <Paperclip size={14} />
-              {selectedFile.name}
+        selectedFile ? (
+          /* Selected file card */
+          <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+            <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-[11px] font-bold text-white ${ext === "PDF" ? "bg-red-500" : "bg-[#185fa5]"}`}>
+              {ext || "DOC"}
             </span>
-            <span className="file-size">({(selectedFile.size / 1024).toFixed(1)} KB)</span>
-            <button
-              className="remove-btn"
-              onClick={handleRemoveFile}
-              title="Remove file"
-            >
-              <X size={14} />
-            </button>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-semibold text-slate-900" title={selectedFile.name}>
+                {selectedFile.name}
+              </span>
+              <span className="flex items-center gap-1.5 text-xs text-slate-500">
+                {sizeLabel}
+                {!detectingDomain && !loading ? (
+                  <span className="inline-flex items-center gap-0.5 text-emerald-700">
+                    · <CheckCircle2 size={11} /> Ready
+                  </span>
+                ) : null}
+              </span>
+            </span>
+            {!loading ? (
+              <>
+                <button type="button" onClick={() => inputRef.current.click()} className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100" title="Replace file" aria-label="Replace file">
+                  <RefreshCw size={15} />
+                </button>
+                <button type="button" onClick={handleRemoveFile} className="rounded-md p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-600" title="Remove file" aria-label="Remove file">
+                  <X size={15} />
+                </button>
+              </>
+            ) : null}
           </div>
-        )}
-
-        </>
+        ) : (
+          /* Drop zone */
+          <button
+            type="button"
+            className={`flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-4 py-8 text-center transition ${
+              dragOver ? "border-[#185fa5] bg-[#185fa5]/5" : "border-slate-300 bg-slate-50/60 hover:border-[#185fa5] hover:bg-[#185fa5]/5"
+            } ${loading ? "cursor-not-allowed opacity-60" : ""}`}
+            onClick={() => !loading && inputRef.current.click()}
+            onDragOver={(e) => {
+              e.preventDefault();
+              if (!loading) setDragOver(true);
+            }}
+            onDragLeave={() => setDragOver(false)}
+            onDrop={!loading ? handleDrop : undefined}
+          >
+            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#185fa5]/10 text-[#185fa5]">
+              <UploadCloud size={24} />
+            </span>
+            <span className="text-sm font-semibold text-slate-800">
+              Drag & drop your document, or <span className="text-[#185fa5] underline">browse</span>
+            </span>
+            <span className="flex flex-wrap items-center justify-center gap-1.5 text-[11px] text-slate-500">
+              {["PDF", "DOC", "DOCX"].map((t) => (
+                <span key={t} className="rounded bg-white px-1.5 py-0.5 font-semibold text-slate-600 ring-1 ring-slate-200">
+                  {t}
+                </span>
+              ))}
+              <span>· up to 10 MB</span>
+            </span>
+          </button>
+        )
       ) : (
         <div className="flex flex-col gap-1.5">
           <label htmlFor="project-text" className="sr-only">
@@ -273,65 +310,68 @@ const FileUpload = ({
             disabled={loading}
             rows={9}
             placeholder="Describe the software: who uses it, what they need to do, and any constraints such as speed, security or availability."
-            className="w-full resize-y rounded-lg border border-slate-300 px-3 py-2 text-sm leading-6 focus:border-[#185fa5] focus:outline-none focus:ring-2 focus:ring-[#185fa5]/20"
+            className="w-full resize-y rounded-xl border border-slate-300 px-3 py-2.5 text-sm leading-6 focus:border-[#185fa5] focus:outline-none focus:ring-2 focus:ring-[#185fa5]/20"
           />
           <span className={`text-xs ${text.trim().length < MIN_TEXT_LENGTH ? "text-slate-400" : "text-emerald-700"}`}>
-            {text.trim().length < MIN_TEXT_LENGTH
-              ? `${MIN_TEXT_LENGTH - text.trim().length} more characters needed`
-              : `${text.trim().split(/\s+/).length} words`}
+            {text.trim().length < MIN_TEXT_LENGTH ? `${MIN_TEXT_LENGTH - text.trim().length} more characters needed` : `${text.trim().split(/\s+/).length} words`}
           </span>
         </div>
       )}
 
-      {/* Loading spinner + progress */}
-      {loading && (
-        <div className="loading-section">
-          <div className="spinner" />
-          <div className="loading-info">
-            <span className="loading-status">{status}</span>
-            {uploadProgress > 0 && uploadProgress < 100 && (
-              <div className="progress-bar-wrapper">
-                <div
-                  className="progress-bar"
-                  style={{ width: `${uploadProgress}%` }}
-                />
-                <span className="progress-label">{uploadProgress}%</span>
-              </div>
-            )}
+      {/* Progress */}
+      {loading ? (
+        <div className="flex flex-col gap-2.5 rounded-xl border border-[#185fa5]/20 bg-[#185fa5]/5 p-3" role="status" aria-live="polite">
+          <div className="flex items-center">
+            {steps.map((label, i) => (
+              <React.Fragment key={label}>
+                <span className="flex flex-col items-center gap-1">
+                  <span
+                    className={`flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold ${
+                      i < stepIndex ? "bg-emerald-500 text-white" : i === stepIndex ? "bg-[#185fa5] text-white" : "bg-white text-slate-400 ring-1 ring-slate-200"
+                    }`}
+                  >
+                    {i < stepIndex ? <CheckCircle2 size={13} /> : i === stepIndex ? <Loader2 size={12} className="animate-spin" /> : i + 1}
+                  </span>
+                  <span className={`whitespace-nowrap text-[10px] font-medium ${i <= stepIndex ? "text-slate-700" : "text-slate-400"}`}>{label}</span>
+                </span>
+                {i < steps.length - 1 ? <span className={`mx-1 mb-4 h-0.5 flex-1 rounded ${i < stepIndex ? "bg-emerald-400" : "bg-slate-200"}`} /> : null}
+              </React.Fragment>
+            ))}
           </div>
+          {uploadProgress > 0 && uploadProgress < 100 ? (
+            <div className="h-1.5 overflow-hidden rounded-full bg-white">
+              <div className="h-full rounded-full bg-[#185fa5] transition-all" style={{ width: `${uploadProgress}%` }} />
+            </div>
+          ) : null}
+          <p className="text-xs text-slate-600">{status} The AI step usually takes 30–90 seconds.</p>
         </div>
-      )}
+      ) : null}
 
-      {/* Generate button */}
+      {/* Generate */}
       <button
-        className="generate-btn"
+        type="button"
         onClick={handleGenerate}
-        disabled={loading || (mode === "file" ? !selectedFile || detectingDomain : text.trim().length < MIN_TEXT_LENGTH)}
+        disabled={!canGenerate}
+        className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#185fa5] to-[#0f4d89] px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:shadow-md disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none"
       >
         {loading ? (
-          <span className="generate-label">
-            <Loader2 size={16} />
-            Processing…
-          </span>
+          <>
+            <Loader2 size={16} className="animate-spin" /> Generating…
+          </>
         ) : mode === "file" && detectingDomain ? (
-          <span className="generate-label">
-            <Loader2 size={16} />
-            Detecting domain…
-          </span>
+          <>
+            <Loader2 size={16} className="animate-spin" /> Detecting domain…
+          </>
         ) : (
-          <span className="generate-label">
-            <Zap size={16} />
-            Generate Requirements
-          </span>
+          <>
+            <Wand2 size={16} /> Generate requirements
+          </>
         )}
       </button>
-
-      {onBackToDomainSelect ? (
-        <div className="file-upload-actions-row">
-          <button type="button" className="back-to-domain-btn" onClick={onBackToDomainSelect}>
-            Back to domain cards
-          </button>
-        </div>
+      {!canGenerate && !loading ? (
+        <p className="-mt-2 text-center text-[11px] text-slate-400">
+          {mode === "file" ? (selectedFile ? "Waiting for domain detection…" : "Add a document to continue") : "Describe the project to continue"}
+        </p>
       ) : null}
     </div>
   );
