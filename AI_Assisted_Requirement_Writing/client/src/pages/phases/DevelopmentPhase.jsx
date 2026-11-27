@@ -161,13 +161,12 @@ const DevelopmentPhase = ({ project, onProjectChange }) => {
 
   return (
     <div className="flex flex-col">
-      <div className="sticky top-[115px] z-20 flex flex-wrap items-center gap-3 border-b border-slate-200 bg-white/95 px-4 py-3 shadow-sm backdrop-blur sm:px-8">
-        <h1 className="flex items-center gap-2 text-base font-semibold text-slate-900">
-          <Code2 size={17} className="text-[#185fa5]" /> Development
-        </h1>
-        {badge ? <span className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${badge.tone}`}>{badge.text}</span> : null}
+      <div className="sticky top-[115px] z-20 grid grid-cols-1 items-center gap-2 border-b md:grid-cols-[1fr_auto_1fr] md:gap-3 border-slate-200 bg-white/95 px-4 py-3 shadow-sm backdrop-blur sm:px-8">
+        <div className="flex items-center gap-2">
+          {badge ? <span className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${badge.tone}`}>{badge.text}</span> : null}
+        </div>
         {current && !running ? (
-          <div className="flex flex-wrap gap-1" role="tablist" aria-label="Code review sections">
+          <div className="flex flex-wrap justify-center gap-1 md:justify-self-center" role="tablist" aria-label="Code review sections">
             {TABS.map((t) => (
               <button
                 key={t.key}

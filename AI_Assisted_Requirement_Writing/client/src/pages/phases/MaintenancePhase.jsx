@@ -147,16 +147,15 @@ const MaintenancePhase = ({ project, onProjectChange }) => {
 
   return (
     <div className="flex flex-col">
-      <div className="sticky top-[115px] z-20 flex flex-wrap items-center gap-3 border-b border-slate-200 bg-white/95 px-4 py-3 shadow-sm backdrop-blur sm:px-8">
-        <h1 className="flex items-center gap-2 text-base font-semibold text-slate-900">
-          <Wrench size={17} className="text-[#185fa5]" /> Maintenance
-        </h1>
-        {ins.total ? (
-          <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-medium text-slate-600">
-            {(ins.byState?.open || 0) + (ins.byState?.in_progress || 0)} open · {ins.byState?.resolved || 0} resolved
-          </span>
-        ) : null}
-        <div className="flex flex-wrap gap-1" role="tablist" aria-label="Maintenance sections">
+      <div className="sticky top-[115px] z-20 grid grid-cols-1 items-center gap-2 border-b md:grid-cols-[1fr_auto_1fr] md:gap-3 border-slate-200 bg-white/95 px-4 py-3 shadow-sm backdrop-blur sm:px-8">
+        <div className="flex items-center gap-2">
+          {ins.total ? (
+            <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-medium text-slate-600">
+              {(ins.byState?.open || 0) + (ins.byState?.in_progress || 0)} open · {ins.byState?.resolved || 0} resolved
+            </span>
+          ) : null}
+        </div>
+        <div className="flex flex-wrap justify-center gap-1 md:justify-self-center" role="tablist" aria-label="Maintenance sections">
           {TABS.map((t) => (
             <button
               key={t.key}

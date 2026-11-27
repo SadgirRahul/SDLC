@@ -326,9 +326,8 @@ const RequirementsPhase = ({ project, onProjectChange }) => {
   return (
     <div className="flex flex-col">
       {/* Toolbar */}
-      <div className="sticky top-[115px] z-20 flex flex-wrap items-center gap-3 border-b border-slate-200 bg-white/95 px-4 py-3 shadow-sm backdrop-blur sm:px-8">
-        <div className="mr-2 flex items-center gap-2">
-          <h1 className="text-base font-semibold text-slate-900">Requirements</h1>
+      <div className="sticky top-[115px] z-20 grid grid-cols-1 items-center gap-2 border-b md:grid-cols-[1fr_auto_1fr] md:gap-3 border-slate-200 bg-white/95 px-4 py-3 shadow-sm backdrop-blur sm:px-8">
+        <div className="flex items-center gap-2">
           {current ? (
             <span
               className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${
@@ -343,7 +342,7 @@ const RequirementsPhase = ({ project, onProjectChange }) => {
             </span>
           ) : null}
         </div>
-        <div className="flex flex-wrap gap-1" role="tablist" aria-label="Requirements view">
+        <div className="flex flex-wrap justify-center gap-1 md:justify-self-center" role="tablist" aria-label="Requirements view">
           {VIEWS.map((v) => {
             const disabled = !hasResults || (v.key === "edit" && !isDraft);
             return (
@@ -370,7 +369,7 @@ const RequirementsPhase = ({ project, onProjectChange }) => {
             );
           })}
         </div>
-        <div className="ml-auto flex items-center gap-3">
+        <div className="flex items-center justify-end gap-3">
           {isDraft ? <SaveIndicator state={saveState} /> : null}
           {hasResults ? (
             <button
