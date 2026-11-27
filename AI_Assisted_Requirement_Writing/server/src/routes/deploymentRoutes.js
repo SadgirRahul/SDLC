@@ -8,6 +8,9 @@ router.get("/", c.getDeployment);
 router.get("/sets/:setId", c.getDeploymentSet);
 router.post("/assess", c.assess);
 router.post("/approve", c.approve);
+router.post("/revise", c.revise);
+router.put("/draft/checks/:checkId", c.overrideCheck);
+router.put("/sets/:setId/checklist/:index", c.updateChecklist);
 router.delete("/draft", c.discard);
 
 module.exports = router;

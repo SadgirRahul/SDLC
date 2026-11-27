@@ -3,7 +3,17 @@ import { Link } from "react-router-dom";
 import { AlertTriangle, CheckSquare, Download, History, Loader2, Lock, Play, RefreshCw, Rocket, X, XCircle } from "lucide-react";
 import GenerationProgress from "../../components/GenerationProgress";
 import { ChecksTab, DECISION, DependenciesTab, FilesTab, ReadinessTab, ReportTab } from "../../components/deployment/DeploymentSections";
-import { apiErrorMessage, approveDeployment, assessDeployment, discardDeploymentDraft, getDeployment, getDeploymentSet } from "../../services/projectsApi";
+import {
+  apiErrorMessage,
+  approveDeployment,
+  assessDeployment,
+  discardDeploymentDraft,
+  getDeployment,
+  getDeploymentSet,
+  overrideDeploymentCheck,
+  reviseDeployment,
+  updateDeploymentChecklist,
+} from "../../services/projectsApi";
 
 const POLL_MS = 3000;
 const TABS = [
@@ -111,7 +121,39 @@ const DeploymentPhase = ({ project, onProjectChange }) => {
     }
   };
 
-  const ctx = useMemo(() => ({ set: current || {} }), [current]);
+  const editable = isDraft && !running;
+  const canRevise = !historic && !running && current?.status === "approved" && !data?.draft;
+  const replaceSet = (set) =>
+    setData((prev) => (prev ? { ...prev, draft: prev.draft?.id === set.id ? set : prev.draft, approved: prev.approved?.id === set.id ? set : prev.approved } : prev));
+  const startEditing = async () => {
+    if (editable) return;
+    setBusy("revise");
+    setError("");
+    try {
+      await reviseDeployment(projectId);
+      await load();
+      onProjectChange?.();
+    } catch (err) {
+      setError(apiErrorMessage(err));
+      throw err;
+    } finally {
+      setBusy("");
+    }
+  };
+  const ctx = {
+    set: current || {},
+    setTab,
+    editable,
+    canEdit: editable || canRevise,
+    onOverride: async (checkId, body) => {
+      await startEditing();
+      replaceSet(await overrideDeploymentCheck(projectId, checkId, body));
+      if (!editable) await load();
+      onProjectChange?.();
+    },
+    // Checklist progress can be tracked on the draft and on the approved assessment.
+    onChecklist: current && !historic && !running ? async (index, body) => replaceSet(await updateDeploymentChecklist(projectId, current.id, index, body)) : null,
+  };
 
   if (!data && !loadError) {
     return (

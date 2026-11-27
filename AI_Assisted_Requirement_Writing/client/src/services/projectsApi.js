@@ -76,6 +76,11 @@ export const getDeploymentSet = (id, setId) => axios.get(`${base}/${id}/deployme
 export const assessDeployment = (id) => axios.post(`${base}/${id}/deployment/assess`).then((r) => r.data);
 export const approveDeployment = (id, body = {}) => axios.post(`${base}/${id}/deployment/approve`, body).then((r) => r.data);
 export const discardDeploymentDraft = (id) => axios.delete(`${base}/${id}/deployment/draft`);
+export const reviseDeployment = (id) => axios.post(`${base}/${id}/deployment/revise`).then((r) => r.data);
+export const overrideDeploymentCheck = (id, checkId, body) =>
+  axios.put(`${base}/${id}/deployment/draft/checks/${encodeURIComponent(checkId)}`, body).then((r) => r.data);
+export const updateDeploymentChecklist = (id, setId, index, body) =>
+  axios.put(`${base}/${id}/deployment/sets/${setId}/checklist/${index}`, body).then((r) => r.data);
 
 // ─── Maintenance phase ─────────────────────────────────────────────────
 export const getMaintenance = (id) => axios.get(`${base}/${id}/maintenance`).then((r) => r.data);

@@ -161,3 +161,54 @@ test("readiness: no blockers but low score → GO WITH RISKS", () => {
   assert.equal(r.decision, "go-with-risks");
   assert.ok(r.risks.some((x) => /high-severity finding/.test(x.title)));
 });
+
+// ─── manual decisions ──────────────────────────────────────────────────
+const ov = require("../src/services/deployment/overrides");
+
+test("overrides: resolved checks count as a pass, not-applicable ones are left out", () => {
+  const checks = [
+    { id: "a", status: "fail", blocking: true, category: "configuration", title: "No start command" },
+    { id: "b", status: "warn", category: "configuration", title: "No .env.example" },
+    { id: "c", status: "pass", category: "security", title: "No secrets" },
+  ];
+  const eff = ov.effectiveChecks(checks, { a: { status: "resolved", reason: "Started by the host's Procfile" }, b: { status: "not-applicable", reason: "No env vars on this host" } });
+  assert.equal(eff.length, 2);
+  assert.equal(eff[0].status, "pass");
+  assert.equal(eff[0].blocking, false);
+  assert.equal(eff[0].originalStatus, "fail");
+  assert.ok(!eff.some((c) => c.id === "b"));
+});
+
+test("overrides: only failed/warning checks, with a real reason", () => {
+  const checks = [
+    { id: "a", status: "fail" },
+    { id: "c", status: "pass" },
+  ];
+  assert.throws(() => ov.applyOverride(checks, {}, "a", { status: "resolved", reason: "ok" }), /at least 10/);
+  assert.throws(() => ov.applyOverride(checks, {}, "c", { status: "resolved", reason: "long enough reason" }), /Only failed checks/);
+  assert.throws(() => ov.applyOverride(checks, {}, "zz", { status: "resolved", reason: "long enough reason" }), /not found/);
+  assert.throws(() => ov.applyOverride(checks, {}, "a", { status: "maybe", reason: "long enough reason" }), /must be one of/);
+  const set = ov.applyOverride(checks, {}, "a", { status: "resolved", reason: "Fixed in the deploy config" });
+  assert.equal(set.a.originalStatus, "fail");
+  assert.deepEqual(ov.applyOverride(checks, set, "a", { status: null }), {});
+});
+
+test("overrides lift a configuration blocker and change the decision through the same rules", () => {
+  const { assessReadiness } = require("../src/services/deployment/readiness");
+  const checks = [{ id: "start-script", status: "fail", blocking: true, category: "configuration", title: "No start command", detail: "" }];
+  const base = { audit: { counts: {}, vulnerabilities: [] }, development: { findings: [], requirementMap: [] }, testing: { summary: { passRate: 100 }, coverage: { total: 1, tested: 1, rows: [] }, analyses: [] }, requirements: {} };
+  const before = assessReadiness({ ...base, checks });
+  assert.equal(before.decision, "no-go");
+  const after = assessReadiness({ ...base, checks: ov.effectiveChecks(checks, { "start-script": { status: "resolved", reason: "Procfile starts the app" } }) });
+  assert.equal(after.blockers.length, 0);
+  assert.notEqual(after.decision, "no-go");
+});
+
+test("checklist progress: tick, note and clear", () => {
+  const list = [{ stage: "before", item: "Back up the database" }];
+  const p1 = ov.applyChecklist(list, {}, 0, { done: true, note: "Snapshot taken" });
+  assert.equal(p1[0].done, true);
+  assert.equal(p1[0].note, "Snapshot taken");
+  assert.deepEqual(ov.applyChecklist(list, p1, 0, { done: false }), {});
+  assert.throws(() => ov.applyChecklist(list, {}, 3, { done: true }), /not found/);
+});

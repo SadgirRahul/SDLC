@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { ResponsiveContainer, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar, Tooltip } from "recharts";
 import Gauge from "../visual/Gauge";
-import { AlertOctagon, AlertTriangle, Bot, Check, CheckCircle2, ChevronDown, ChevronRight, Copy, Download, ExternalLink, FileCode2, Info, ShieldAlert, XCircle } from "lucide-react";
+import { AlertOctagon, AlertTriangle, Bot, Check, CheckCircle2, ChevronDown, ChevronRight, Copy, Download, ExternalLink, FileCode2, Info, Loader2, ShieldAlert, XCircle } from "lucide-react";
 
 const Card = ({ title, right, children }) => (
   <section className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
@@ -58,6 +58,11 @@ export const ReadinessTab = ({ ctx }) => {
             Readiness score <strong className="tabular-nums">{r.score}/100</strong> (GO needs ≥ {r.threshold}, no blockers and no open high-severity issues).
             Decided by fixed rules, not by the AI.
           </span>
+          {r.overridden ? (
+            <button type="button" onClick={() => ctx.setTab?.("checks")} className="mt-1 self-start text-xs font-semibold text-sky-700 hover:underline">
+              Includes {r.overridden} manual decision{r.overridden === 1 ? "" : "s"} on configuration checks →
+            </button>
+          ) : null}
         </div>
       </section>
 
@@ -176,7 +181,7 @@ export const ReportTab = ({ ctx }) => {
           ))}
         </ol>
       </Card>
-      <ChecklistCard items={rep.checklist} />
+      <ChecklistCard items={rep.checklist} progress={ctx.set.checklistProgress} onChange={ctx.onChecklist} />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Rollback plan">
           <p className="text-sm leading-6 text-slate-700">{rep.rollbackPlan || "—"}</p>
@@ -193,12 +198,38 @@ export const ReportTab = ({ ctx }) => {
   );
 };
 
-const ChecklistCard = ({ items }) => {
-  const [done, setDone] = useState({});
+const ChecklistCard = ({ items, progress = {}, onChange }) => {
+  const [noteFor, setNoteFor] = useState(null);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(null);
+  const [error, setError] = useState("");
   const total = items.length;
-  const completed = Object.values(done).filter(Boolean).length;
+  const completed = items.filter((_, i) => progress[i]?.done).length;
+  const save = async (i, body) => {
+    setBusy(i);
+    setError("");
+    try {
+      await onChange(i, body);
+      setNoteFor(null);
+    } catch (e) {
+      setError(e?.response?.data?.error || e?.message || "Could not save");
+    } finally {
+      setBusy(null);
+    }
+  };
   return (
-    <Card title="Deployment checklist" right={<span className="text-xs text-slate-500">{completed}/{total} ticked (not saved)</span>}>
+    <Card
+      title="Deployment checklist"
+      right={
+        <span className="flex items-center gap-2 text-xs text-slate-500">
+          <span className="h-1.5 w-24 overflow-hidden rounded-full bg-slate-200">
+            <span className="block h-full rounded-full bg-emerald-500" style={{ width: `${total ? (completed / total) * 100 : 0}%` }} />
+          </span>
+          {completed}/{total} done{onChange ? "" : " (read-only)"}
+        </span>
+      }
+    >
+      {error ? <p className="text-xs text-red-600" role="alert">{error}</p> : null}
       <div className="grid gap-4 lg:grid-cols-2">
         {STAGES.map(([stage, label]) => {
           const list = items.map((x, i) => ({ ...x, i })).filter((x) => x.stage === stage);
@@ -206,15 +237,61 @@ const ChecklistCard = ({ items }) => {
           return (
             <div key={stage} className="flex flex-col gap-1.5">
               <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</h4>
-              {list.map((x) => (
-                <label key={x.i} className="flex cursor-pointer items-start gap-2 rounded-md px-2 py-1 text-sm hover:bg-slate-50">
-                  <input type="checkbox" checked={!!done[x.i]} onChange={() => setDone((d) => ({ ...d, [x.i]: !d[x.i] }))} className="mt-1 h-4 w-4 rounded border-slate-300" />
-                  <span className={done[x.i] ? "text-slate-400 line-through" : "text-slate-800"}>
-                    {x.item}
-                    {x.detail ? <span className="block text-xs text-slate-500">{x.detail}</span> : null}
-                  </span>
-                </label>
-              ))}
+              {list.map((x) => {
+                const pr = progress[x.i] || {};
+                return (
+                  <div key={x.i} className={`rounded-md px-2 py-1.5 ${pr.done ? "bg-emerald-50/60" : "hover:bg-slate-50"}`}>
+                    <label className={`flex items-start gap-2 text-sm ${onChange ? "cursor-pointer" : ""}`}>
+                      <input
+                        type="checkbox"
+                        checked={!!pr.done}
+                        disabled={!onChange || busy === x.i}
+                        onChange={() => save(x.i, { done: !pr.done, note: pr.note || "" })}
+                        className="mt-1 h-4 w-4 rounded border-slate-300 accent-emerald-600"
+                      />
+                      <span className={`min-w-0 flex-1 ${pr.done ? "text-slate-500 line-through" : "text-slate-800"}`}>
+                        {x.item}
+                        {x.detail ? <span className="block text-xs text-slate-500 no-underline">{x.detail}</span> : null}
+                      </span>
+                      {busy === x.i ? <Loader2 size={13} className="mt-1 animate-spin text-slate-400" /> : null}
+                    </label>
+                    {pr.note ? <p className="ml-6 mt-0.5 text-xs italic text-slate-600">Note: {pr.note}</p> : null}
+                    {pr.done && pr.at ? <p className="ml-6 text-[10px] text-slate-400">Done {new Date(pr.at).toLocaleString()}</p> : null}
+                    {onChange ? (
+                      noteFor === x.i ? (
+                        <div className="ml-6 mt-1 flex gap-1.5">
+                          <input
+                            autoFocus
+                            value={note}
+                            onChange={(e) => setNote(e.target.value)}
+                            onKeyDown={(e) => e.key === "Enter" && save(x.i, { done: !!pr.done, note })}
+                            maxLength={500}
+                            placeholder="e.g. verified on staging by …"
+                            className="min-w-0 flex-1 rounded border border-slate-300 px-2 py-1 text-xs focus:border-[#185fa5] focus:outline-none"
+                          />
+                          <button type="button" onClick={() => save(x.i, { done: !!pr.done, note })} className="rounded bg-[#185fa5] px-2 py-1 text-xs font-semibold text-white">
+                            Save
+                          </button>
+                          <button type="button" onClick={() => setNoteFor(null)} className="rounded px-2 py-1 text-xs text-slate-500 hover:bg-slate-100">
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setNoteFor(x.i);
+                            setNote(pr.note || "");
+                          }}
+                          className="ml-6 text-[11px] font-medium text-[#185fa5] hover:underline"
+                        >
+                          {pr.note ? "Edit note" : "Add note"}
+                        </button>
+                      )
+                    ) : null}
+                  </div>
+                );
+              })}
             </div>
           );
         })}
@@ -231,37 +308,156 @@ const CHECK_STATUS = {
   info: { label: "Info", style: "bg-slate-50 text-slate-600 border-slate-200", Icon: Info },
 };
 
-export const ChecksTab = ({ ctx }) => {
-  const order = { fail: 0, warn: 1, info: 2, pass: 3 };
-  const checks = [...(ctx.set.checks || [])].sort((a, b) => order[a.status] - order[b.status]);
+const OVERRIDE_LABEL = { resolved: "Resolved by hand", "not-applicable": "Not applicable" };
+
+const CheckCard = ({ c, override, canEdit, onOverride }) => {
+  const st = CHECK_STATUS[c.status];
+  const [mode, setMode] = useState(null); // "resolved" | "not-applicable"
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const actionable = c.status === "fail" || c.status === "warn";
+  const save = async (body) => {
+    setBusy(true);
+    setError("");
+    try {
+      await onOverride(c.id, body);
+      setMode(null);
+      setReason("");
+    } catch (e) {
+      setError(e?.response?.data?.error || e?.message || "Could not save");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const edge = override ? "border-l-sky-500" : { fail: "border-l-red-500", warn: "border-l-amber-400", pass: "border-l-emerald-500", info: "border-l-slate-300" }[c.status];
   return (
-    <Card title={`Configuration and security checks (${checks.length})`}>
-      <p className="-mt-1 text-xs text-slate-500">Read from the tested commit's files and the earlier phases. Nothing is executed.</p>
-      <Table head={["Status", "Check", "Details", "How to fix"]}>
-        {checks.map((c) => {
-          const st = CHECK_STATUS[c.status];
-          return (
-            <tr key={c.id}>
-              <td className="px-3 py-2">
-                <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium ${st.style}`}>
-                  <st.Icon size={12} /> {st.label}
-                </span>
-                {c.blocking && c.status === "fail" ? <span className="mt-1 block text-[10px] font-bold uppercase text-red-600">Blocks release</span> : null}
-              </td>
-              <td className="px-3 py-2">
-                <span className="font-medium text-slate-900">{c.title}</span>
-                <span className="block text-xs capitalize text-slate-400">{c.category}</span>
-              </td>
-              <td className="px-3 py-2 text-slate-600">
-                {c.detail}
-                {c.files?.length ? <span className="mt-1 block font-mono text-[11px] text-slate-400">{c.files.join(", ")}</span> : null}
-              </td>
-              <td className="px-3 py-2 text-xs text-slate-600">{c.status === "pass" || c.status === "info" ? "—" : c.fix}</td>
-            </tr>
-          );
-        })}
-      </Table>
-    </Card>
+    <article className={`flex flex-col gap-2 rounded-xl border border-l-4 border-slate-200 bg-white p-3.5 shadow-sm ${edge}`}>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${st.style} ${override ? "line-through opacity-60" : ""}`}>
+          <st.Icon size={11} /> {st.label}
+        </span>
+        {override ? (
+          <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-700">
+            <CheckCircle2 size={11} /> {OVERRIDE_LABEL[override.status]}
+          </span>
+        ) : null}
+        {c.blocking && c.status === "fail" && !override ? <span className="rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">Blocks release</span> : null}
+        <span className="ml-auto text-[11px] capitalize text-slate-400">{c.category}</span>
+      </div>
+      <p className="text-sm font-semibold text-slate-900">{c.title}</p>
+      {c.detail ? <p className="text-xs leading-5 text-slate-600">{c.detail}</p> : null}
+      {c.files?.length ? <p className="font-mono text-[11px] text-slate-400">{c.files.join(", ")}</p> : null}
+      {actionable && c.fix && !override ? (
+        <p className="rounded-md bg-slate-50 px-2.5 py-1.5 text-xs text-slate-700">
+          <span className="font-semibold">How to fix: </span>
+          {c.fix}
+        </p>
+      ) : null}
+      {override ? (
+        <div className="rounded-md bg-sky-50 px-2.5 py-1.5 text-xs text-sky-900">
+          <span className="font-semibold">Reason: </span>
+          {override.reason}
+          <span className="block text-[10px] text-sky-700/70">{new Date(override.at).toLocaleString()}</span>
+        </div>
+      ) : null}
+      {canEdit && actionable ? (
+        mode ? (
+          <div className="flex flex-col gap-1.5 rounded-md border border-slate-200 p-2">
+            <label className="text-[11px] font-medium text-slate-600">
+              {mode === "resolved" ? "How was it fixed or verified?" : "Why does it not apply to this release?"}
+              <textarea
+                autoFocus
+                rows={2}
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                maxLength={1000}
+                placeholder={mode === "resolved" ? "e.g. CI runs in the company GitLab pipeline (link …)" : "e.g. demo release, not deployed to production"}
+                className="mt-1 w-full rounded border border-slate-300 px-2 py-1 text-xs font-normal focus:border-[#185fa5] focus:outline-none"
+              />
+            </label>
+            {error ? <p className="text-[11px] text-red-600" role="alert">{error}</p> : null}
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={busy || reason.trim().length < 10}
+                onClick={() => save({ status: mode, reason })}
+                className="inline-flex items-center gap-1 rounded bg-[#185fa5] px-2.5 py-1 text-xs font-semibold text-white disabled:opacity-50"
+              >
+                {busy ? <Loader2 size={11} className="animate-spin" /> : null} Save decision
+              </button>
+              <button type="button" onClick={() => setMode(null)} className="rounded px-2 py-1 text-xs text-slate-500 hover:bg-slate-100">
+                Cancel
+              </button>
+              <span className="ml-auto text-[10px] text-slate-400">{reason.trim().length < 10 ? `${10 - reason.trim().length} more characters` : "Readiness is recalculated"}</span>
+            </div>
+          </div>
+        ) : override ? (
+          <button type="button" disabled={busy} onClick={() => save({ status: null })} className="self-start text-[11px] font-medium text-slate-500 hover:text-red-600 hover:underline">
+            {busy ? "Undoing…" : "Undo decision"}
+          </button>
+        ) : (
+          <div className="flex flex-wrap gap-1.5">
+            <button type="button" onClick={() => setMode("resolved")} className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100">
+              <CheckCircle2 size={12} /> Mark resolved
+            </button>
+            <button type="button" onClick={() => setMode("not-applicable")} className="rounded-md border border-slate-200 px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50">
+              Not applicable
+            </button>
+          </div>
+        )
+      ) : null}
+    </article>
+  );
+};
+
+export const ChecksTab = ({ ctx }) => {
+  const checks = ctx.set.checks || [];
+  const overrides = ctx.set.overrides || {};
+  const nOver = Object.keys(overrides).length;
+  const groups = [
+    ["fail", "Failed", "bg-red-500"],
+    ["warn", "Warnings", "bg-amber-400"],
+    ["info", "Information", "bg-slate-400"],
+    ["pass", "Passed", "bg-emerald-500"],
+  ];
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
+        <span className="text-sm font-semibold text-slate-900">Configuration and security checks ({checks.length})</span>
+        <span className="text-xs text-slate-500">Read from the tested commit's files and the earlier phases. Nothing is executed.</span>
+        {nOver ? (
+          <span className="ml-auto rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700">
+            {nOver} manual decision{nOver === 1 ? "" : "s"} · readiness recalculated
+          </span>
+        ) : null}
+      </div>
+      {ctx.canEdit ? (
+        <p className="-mt-2 text-xs text-slate-500">
+          If a failed check or warning is handled outside what the scan can see, mark it <span className="font-semibold">resolved</span> or{" "}
+          <span className="font-semibold">not applicable</span> with a reason. The score and GO / NO-GO are recalculated with the same rules.
+          Blockers from other phases (critical findings, failing tests) must be fixed in those phases.
+          {!ctx.editable ? " This opens a revision draft of the approved assessment." : ""}
+        </p>
+      ) : null}
+      {groups.map(([status, label, dot]) => {
+        const list = checks.filter((c) => c.status === status);
+        if (!list.length) return null;
+        return (
+          <section key={status} className="flex flex-col gap-2">
+            <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-800">
+              <span className={`h-2.5 w-2.5 rounded-full ${dot}`} /> {label}
+              <span className="rounded-full bg-slate-100 px-2 text-xs font-semibold text-slate-600">{list.length}</span>
+            </h3>
+            <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(300px,1fr))]">
+              {list.map((c) => (
+                <CheckCard key={c.id} c={c} override={overrides[c.id]} canEdit={ctx.canEdit} onOverride={ctx.onOverride} />
+              ))}
+            </div>
+          </section>
+        );
+      })}
+    </div>
   );
 };
 

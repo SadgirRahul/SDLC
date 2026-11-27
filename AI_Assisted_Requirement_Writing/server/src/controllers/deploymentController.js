@@ -7,6 +7,8 @@ const DevelopmentSet = require("../models/DevelopmentSet");
 const TestingSet = require("../models/TestingSet");
 const DeploymentSet = require("../models/DeploymentSet");
 const { initialSteps, runAssessment } = require("../services/deployment/deploymentPipeline");
+const { assessReadiness } = require("../services/deployment/readiness");
+const { effectiveChecks, applyOverride, applyChecklist } = require("../services/deployment/overrides");
 
 const runningJobs = new Set();
 const httpError = (status, message) => Object.assign(new Error(message), { status });
@@ -44,7 +46,7 @@ const inputs = async (projectId) => {
 const fingerprint = (set) =>
   crypto
     .createHash("sha1")
-    .update(JSON.stringify({ sha: set.commit?.sha, test: set.testingVersion, score: set.readiness?.score, decision: set.readiness?.decision, checks: (set.checks || []).map((c) => [c.id, c.status]) }))
+    .update(JSON.stringify({ sha: set.commit?.sha, test: set.testingVersion, score: set.readiness?.score, decision: set.readiness?.decision, checks: (set.checks || []).map((c) => [c.id, c.status]), overrides: Object.keys(set.overrides || {}).sort() }))
     .digest("hex");
 
 const reconcile = async (set) => {
@@ -94,6 +96,8 @@ const detail = (set, ctx) =>
     environment: set.environment,
     warnings: set.warnings,
     approval: set.approval,
+    overrides: set.overrides || {},
+    checklistProgress: set.checklistProgress || {},
     stale: (ctx.test && ctx.test.version > set.testingVersion) || (ctx.dev && ctx.dev.version > set.developmentVersion),
     unchanged: set.status === "draft" && !!set.baseFingerprint && set.generation?.status !== "running" && fingerprint(set) === set.baseFingerprint,
   };
@@ -201,6 +205,69 @@ const approve = handle(async (req, res) => {
   res.json(detail(draft, ctx));
 });
 
+// ─── manual decisions ──────────────────────────────────────────────────
+/** Recompute readiness for a set from its own inputs (the versions it was assessed against). */
+const recompute = async (set) => {
+  const [development, testing, reqSet] = await Promise.all([
+    DevelopmentSet.findOne({ project: set.project, version: set.developmentVersion, status: "approved" }),
+    TestingSet.findById(set.testingSet),
+    RequirementSet.findOne({ project: set.project, version: set.requirementsVersion, status: "approved" }),
+  ]);
+  const readiness = assessReadiness({
+    checks: effectiveChecks(set.checks, set.overrides),
+    audit: set.audit || { counts: {}, vulnerabilities: [], runs: [] },
+    development,
+    testing,
+    requirements: reqSet?.requirements,
+  });
+  readiness.overridden = Object.keys(set.overrides || {}).length;
+  set.readiness = readiness;
+  set.markModified("readiness");
+};
+
+/** PUT /deployment/draft/checks/:checkId { status: "resolved" | "not-applicable" | null, reason } */
+const overrideCheck = handle(async (req, res) => {
+  const project = await loadProject(req.params.projectId);
+  const draft = await reconcile(await getDraft(project._id));
+  if (!draft) {
+    const approved = await latest(DeploymentSet, project._id);
+    throw httpError(409, approved ? `Assessment v${approved.version} is approved and read-only. Start a revision to change it.` : "Run an assessment first.");
+  }
+  if (draft.generation.status === "running") throw httpError(409, "Wait for the assessment to finish.");
+  if (!draft.readiness) throw httpError(400, "The assessment did not complete. Run it again.");
+  draft.overrides = applyOverride(draft.checks, draft.overrides, req.params.checkId, req.body);
+  draft.markModified("overrides");
+  await recompute(draft);
+  await draft.save();
+  res.json(detail(draft, await inputs(project._id)));
+});
+
+/** PUT /deployment/sets/:setId/checklist/:index { done, note } — progress can be tracked after approval too. */
+const updateChecklist = handle(async (req, res) => {
+  const project = await loadProject(req.params.projectId);
+  if (!mongoose.isValidObjectId(req.params.setId)) throw httpError(404, "Assessment not found.");
+  const set = await DeploymentSet.findOne({ _id: req.params.setId, project: project._id, status: { $ne: "discarded" } });
+  if (!set) throw httpError(404, "Assessment not found.");
+  set.checklistProgress = applyChecklist(set.report?.checklist, set.checklistProgress, req.params.index, req.body);
+  set.markModified("checklistProgress");
+  await set.save();
+  res.json(detail(set, await inputs(project._id)));
+});
+
+/** POST /deployment/revise — new draft copied from the approved assessment, to change manual decisions. */
+const revise = handle(async (req, res) => {
+  const project = await loadProject(req.params.projectId);
+  const ctx = await inputs(project._id);
+  const existing = await getDraft(project._id);
+  if (existing) return res.json(detail(existing, ctx));
+  const approved = await latest(DeploymentSet, project._id);
+  if (!approved) throw httpError(409, "Nothing to revise yet. Run and approve an assessment first.");
+  const copy = approved.toObject();
+  ["_id", "__v", "createdAt", "updatedAt", "approvedAt", "version", "approval"].forEach((k) => delete copy[k]);
+  const draft = await DeploymentSet.create({ ...copy, status: "draft", basedOnVersion: approved.version, baseFingerprint: fingerprint(approved) });
+  res.status(201).json(detail(draft, ctx));
+});
+
 const discard = handle(async (req, res) => {
   const project = await loadProject(req.params.projectId);
   const draft = await getDraft(project._id);
@@ -210,4 +277,4 @@ const discard = handle(async (req, res) => {
   res.status(204).end();
 });
 
-module.exports = { getDeployment, getDeploymentSet, assess, approve, discard };
+module.exports = { getDeployment, getDeploymentSet, assess, approve, discard, overrideCheck, updateChecklist, revise };

@@ -446,10 +446,32 @@ export const testBody = (data, o = 0) => {
           ...(dep.approval?.reason ? [p([b("Sign-off note: "), run(dep.approval.reason)])] : []),
           h(2, "7.1 Blockers", o),
           ...(dep.readiness.blockers?.length ? dep.readiness.blockers.map((x) => bullet([b(`${x.source}: `), run(`${x.title}. ${x.detail || ""}`)])) : [p("No blockers.")]),
+          ...(Object.keys(dep.overrides || {}).length
+            ? [
+                h(2, "7.1a Manual decisions on configuration checks", o),
+                table(
+                  ["Check", "Original result", "Decision", "Reason"],
+                  Object.entries(dep.overrides).map(([id, ov]) => [
+                    (dep.checks || []).find((c) => c.id === id)?.title || id,
+                    ov.originalStatus || "",
+                    ov.status === "resolved" ? "Resolved by hand" : "Not applicable",
+                    ov.reason || "",
+                  ]),
+                  [30, 14, 18, 38]
+                ),
+              ]
+            : []),
           h(2, "7.2 Remediation plan", o),
           table(["Action", "Why", "Effort", "Blocking"], (dep.report?.remediation || []).map((r) => [r.title, r.why, r.effort, yesNo(r.blocking)]), [32, 46, 10, 12]),
           h(2, "7.3 Deployment checklist", o),
-          table(["Stage", "Item", "Detail"], (dep.report?.checklist || []).map((c) => [c.stage, c.item, c.detail || ""]), [12, 38, 50]),
+          table(
+            ["Stage", "Item", "Detail", "Done"],
+            (dep.report?.checklist || []).map((c, i) => {
+              const pr = dep.checklistProgress?.[i];
+              return [c.stage, c.item, c.detail || "", pr?.done ? `Yes${pr.note ? ` (${pr.note})` : ""}` : pr?.note ? `No (${pr.note})` : "No"];
+            }),
+            [11, 30, 41, 18]
+          ),
           h(2, "7.4 Rollback plan", o),
           p(dep.report?.rollbackPlan || "—"),
           ...(dep.report?.monitoring?.length ? [h(2, "7.5 Monitoring after release", o), ...bullets(dep.report.monitoring)] : []),

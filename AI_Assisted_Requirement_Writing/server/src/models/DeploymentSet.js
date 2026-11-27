@@ -48,6 +48,10 @@ const deploymentSetSchema = new mongoose.Schema(
     suggestedFiles: { type: mongoose.Schema.Types.Mixed, default: [] },
     environment: { type: mongoose.Schema.Types.Mixed, default: null }, // { language, envVars, exampleFile }
     warnings: { type: [String], default: [] },
+    // Manual decisions on failed / warning checks: { [checkId]: { status, reason, at, originalStatus } }.
+    overrides: { type: mongoose.Schema.Types.Mixed, default: {} },
+    // Deployment checklist progress: { [index]: { done, note, at } }.
+    checklistProgress: { type: mongoose.Schema.Types.Mixed, default: {} },
 
     approval: {
       acceptedRisks: { type: Boolean, default: false },
