@@ -4,6 +4,7 @@ import { AlertTriangle, Loader2 } from "lucide-react";
 import LifecyclePipeline from "../components/visual/LifecyclePipeline";
 import OverviewPhase from "./phases/OverviewPhase";
 import AppHeader from "../components/AppHeader";
+import ExportMenu from "../components/ExportMenu";
 import { PHASES, isPhaseOpen } from "./phases/phaseMeta";
 import RequirementsPhase from "./phases/RequirementsPhase";
 import PhasePlaceholder from "./phases/PhasePlaceholder";
@@ -69,7 +70,7 @@ const ProjectWorkspace = () => {
 
   return (
     <div className="flex min-h-screen flex-col bg-[#f3f4f6]">
-      <AppHeader crumbs={[{ label: "Projects", to: "/" }, { label: project.name }]} />
+      <AppHeader crumbs={[{ label: "Projects", to: "/" }, { label: project.name }]} right={<ExportMenu projectId={project.id} />} />
       <div className="flex flex-1 flex-col">
         <div className="min-w-0 flex-1">
           <LifecyclePipeline project={project} active={phase} />

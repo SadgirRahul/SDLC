@@ -29,7 +29,7 @@ const loadMermaid = () => {
 let renderCounter = 0;
 
 /** Render Mermaid code to an SVG string, or throw with a readable message. */
-const renderSvg = async (code) => {
+export const renderSvg = async (code) => {
   const mermaid = await loadMermaid();
   await mermaid.parse(code); // throws on syntax errors without touching the DOM
   const id = `mmd-${Date.now()}-${renderCounter++}`;
@@ -54,6 +54,35 @@ const download = (blob, filename) => {
 };
 
 const fileBase = (title) => String(title || "diagram").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+/** Rasterise a Mermaid SVG to PNG bytes (for documents). Returns { data, width, height } at 1x size. */
+export const svgToPng = (svg, scale = 2) =>
+  new Promise((resolve, reject) => {
+    const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
+    const el = doc.documentElement;
+    const vb = (el.getAttribute("viewBox") || "").split(/\s+/).map(Number);
+    const width = vb[2] || parseFloat(el.getAttribute("width")) || 1200;
+    const height = vb[3] || parseFloat(el.getAttribute("height")) || 800;
+    el.setAttribute("width", width);
+    el.setAttribute("height", height);
+    el.removeAttribute("style");
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(width * scale);
+      canvas.height = Math.round(height * scale);
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob(async (blob) => {
+        if (!blob) return reject(new Error("Could not rasterise diagram"));
+        resolve({ data: new Uint8Array(await blob.arrayBuffer()), width, height });
+      }, "image/png");
+    };
+    img.onerror = () => reject(new Error("Could not rasterise diagram"));
+    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(el))}`;
+  });
 
 const exportPng = (svg, title) =>
   new Promise((resolve, reject) => {
