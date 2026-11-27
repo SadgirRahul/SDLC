@@ -1,6 +1,9 @@
 import React, { useEffect, useId, useState } from "react";
 import { AlertTriangle, Check, Lightbulb, X } from "lucide-react";
 
+/** Other requirement IDs merged into this one (duplicate merge). */
+const mergedIds = (r) => (r.mergedFrom || []).filter((id) => id && id !== r.id);
+
 const PRIORITY = {
   High: { edge: "border-l-red-500", badge: "bg-red-50 text-red-700 ring-red-200" },
   Medium: { edge: "border-l-amber-400", badge: "bg-amber-50 text-amber-700 ring-amber-200" },
@@ -54,6 +57,11 @@ const Card = ({ req, needsReview, onOpen }) => {
         ) : null}
       </span>
       <span className="line-clamp-3 text-sm leading-5 text-slate-700">{req.description}</span>
+      {mergedIds(req).length ? (
+        <span className="self-start rounded bg-violet-50 px-1.5 py-0.5 text-[11px] font-medium text-violet-700" title="Duplicate requirements merged into this one; their IDs are kept retired so earlier links stay valid">
+          Includes merged {mergedIds(req).join(", ")}
+        </span>
+      ) : null}
       <span className="mt-auto flex items-center gap-2 pt-1">
         <span className="truncate rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600">{req.category || "General"}</span>
         <span className="ml-auto">
@@ -175,6 +183,15 @@ const RequirementCards = ({ functional, nonFunctional, reviewReasons }) => {
         </span>
       </div>
 
+      {items.some((r) => mergedIds(r).length) ? (
+        <p className="text-xs text-slate-500">
+          {items
+            .filter((r) => mergedIds(r).length)
+            .map((r) => `${mergedIds(r).join(", ")} merged into ${r.id}`)
+            .join(" · ")}
+          . Merged IDs are not reused, so design, code and test links stay correct.
+        </p>
+      ) : null}
       {items.length ? (
         <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(270px,1fr))]" role="tabpanel">
           {items.map((r) => (

@@ -133,7 +133,11 @@ export const srsBody = (data, o = 0) => {
   const reqTable = (items) =>
     table(
       ["ID", "Requirement", "Priority", "Verified by"],
-      items.map((r) => [r.id, r.description, r.priority || "", verifiedBy(r.id)]),
+      items.map((r) => {
+        const merged = (r.mergedFrom || []).filter((id) => id && id !== r.id);
+        return [r.id, merged.length ? `${r.description}
+(Includes merged requirement ${merged.join(", ")})` : r.description, r.priority || "", verifiedBy(r.id)];
+      }),
       [10, 60, 12, 18]
     );
 
