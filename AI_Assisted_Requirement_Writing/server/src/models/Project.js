@@ -17,6 +17,9 @@ const projectSchema = new mongoose.Schema(
       branch: { type: String, default: "" },
       url: { type: String, default: "" },
       private: { type: Boolean, default: false },
+      // false for other people's public repos: analysis works, pushing tests needs a fork
+      canPush: { type: Boolean, default: true },
+      parent: { type: String, default: null }, // upstream "owner/name" when the repo is a fork
       connectedAt: { type: Date, default: null },
     },
   },

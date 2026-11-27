@@ -114,6 +114,8 @@ const repoView = (project) =>
         branch: project.repository.branch,
         url: project.repository.url,
         private: project.repository.private,
+        canPush: project.repository.canPush,
+        parent: project.repository.parent,
         connectedAt: project.repository.connectedAt,
       }
     : null;
@@ -134,6 +136,26 @@ const githubRepos = handle(async (req, res) => res.json(await github.listRepos()
 
 const githubBranches = handle(async (req, res) => res.json(await github.listBranches(req.params.owner, req.params.repo)));
 
+/** GET /api/github/lookup?ref=<owner/name or URL> — any public repository (or one the token can see). */
+const githubLookup = handle(async (req, res) => {
+  const ref = github.parseRepoRef(req.query.ref);
+  let repo;
+  try {
+    repo = await github.getRepo(ref.owner, ref.name);
+  } catch (e) {
+    if (e.status === 404) throw httpError(404, `${ref.owner}/${ref.name} was not found. Check the spelling; private repositories of other accounts cannot be read.`);
+    throw e;
+  }
+  const branches = await github.listBranches(repo.owner, repo.name);
+  res.json({ repo, branches, requestedBranch: ref.branch && branches.some((b) => b.name === ref.branch) ? ref.branch : null });
+});
+
+/** POST /api/github/fork { owner, name } — fork into the token's account (needed to run tests on someone else's repo). */
+const githubFork = handle(async (req, res) => {
+  const { owner, name } = req.body || {};
+  res.json(await github.forkRepo(owner, name));
+});
+
 // ─── project endpoints ─────────────────────────────────────────────────
 /** PUT /api/projects/:projectId/repository  { owner, name, branch } */
 const connectRepository = handle(async (req, res) => {
@@ -144,7 +166,16 @@ const connectRepository = handle(async (req, res) => {
   const branch = String(req.body?.branch || repo.defaultBranch);
   if (!branches.some((b) => b.name === branch)) throw httpError(400, `Branch "${branch}" does not exist in ${repo.owner}/${repo.name}.`);
 
-  project.repository = { owner: repo.owner, name: repo.name, branch, url: repo.url, private: repo.private, connectedAt: new Date() };
+  project.repository = {
+    owner: repo.owner,
+    name: repo.name,
+    branch,
+    url: repo.url,
+    private: repo.private,
+    canPush: repo.canPush,
+    parent: repo.parent,
+    connectedAt: new Date(),
+  };
   project.updatedAt = new Date();
   await project.save();
   res.json(repoView(project));
@@ -291,6 +322,8 @@ module.exports = {
   githubStatus,
   githubRepos,
   githubBranches,
+  githubLookup,
+  githubFork,
   connectRepository,
   getDevelopment,
   getDevelopmentSet,

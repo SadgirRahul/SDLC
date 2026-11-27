@@ -93,7 +93,55 @@ const getRepo = async (owner, repo) => {
   assertName(owner, "owner");
   assertName(repo, "repository name");
   const { data } = await gh(`/repos/${owner}/${repo}`);
-  return { owner: data.owner.login, name: data.name, private: data.private, defaultBranch: data.default_branch, url: data.html_url };
+  return {
+    owner: data.owner.login,
+    name: data.name,
+    fullName: data.full_name,
+    private: data.private,
+    defaultBranch: data.default_branch,
+    url: data.html_url,
+    description: data.description || "",
+    language: data.language || "",
+    stars: data.stargazers_count || 0,
+    sizeKb: data.size || 0,
+    archived: !!data.archived,
+    fork: !!data.fork,
+    parent: data.parent ? data.parent.full_name : null,
+    // Write access decides whether tests can be pushed and run on GitHub Actions.
+    canPush: !!(data.permissions && (data.permissions.push || data.permissions.admin)),
+  };
+};
+
+/**
+ * Parse "owner/name", "github.com/owner/name", "https://github.com/owner/name(.git)" or a
+ * URL with /tree/<branch>. Returns { owner, name, branch? }.
+ */
+const parseRepoRef = (input) => {
+  const raw = String(input || "").trim().replace(/^git@github\.com:/i, "https://github.com/");
+  const m = raw.match(/^(?:https?:\/\/)?(?:www\.)?(?:github\.com\/)?([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?(?:\/tree\/([^?#]+))?\/?(?:[?#].*)?$/i);
+  if (!m) throw httpError(400, "Enter a GitHub repository as owner/name or its github.com URL.");
+  return { owner: m[1], name: m[2], branch: m[3] ? decodeURIComponent(m[3]).replace(/\/$/, "") : undefined };
+};
+
+/** Fork a repository into the token's account and wait until it is ready. */
+const forkRepo = async (owner, repo) => {
+  assertName(owner, "owner");
+  assertName(repo, "repository name");
+  const fork = await ghSend("POST", `/repos/${owner}/${repo}/forks`, { default_branch_only: false });
+  const target = { owner: fork.owner.login, name: fork.name };
+  // GitHub creates forks asynchronously: wait until the fork answers with its branches.
+  for (let i = 0; i < 20; i++) {
+    try {
+      const branches = await listBranches(target.owner, target.name);
+      if (branches.length) break;
+    } catch {
+      /* not ready yet */
+    }
+    await new Promise((r) => setTimeout(r, 1500));
+  }
+  // Workflows are disabled on new forks; enable Actions so test runs can start (best effort).
+  await ghSend("PUT", `/repos/${target.owner}/${target.name}/actions/permissions`, { enabled: true, allowed_actions: "all" }).catch(() => {});
+  return getRepo(target.owner, target.name);
 };
 
 const listBranches = async (owner, repo) => {
@@ -279,6 +327,8 @@ const blobUrl = (repository, sha, file, line) =>
   `https://github.com/${repository.owner}/${repository.name}/blob/${sha}/${file}${line ? `#L${line}` : ""}`;
 
 module.exports = {
+  parseRepoRef,
+  forkRepo,
   WORK_ROOT,
   status,
   listRepos,

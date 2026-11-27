@@ -223,3 +223,13 @@ test("technology check compares design libraries with declared dependencies", ()
     fsx.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("parseRepoRef accepts owner/name, github URLs, .git, SSH and /tree/<branch>", () => {
+  const { parseRepoRef } = require("../src/services/github");
+  assert.deepEqual(parseRepoRef("facebook/react"), { owner: "facebook", name: "react", branch: undefined });
+  assert.deepEqual(parseRepoRef("https://github.com/expressjs/express.git"), { owner: "expressjs", name: "express", branch: undefined });
+  assert.deepEqual(parseRepoRef("git@github.com:pallets/flask.git"), { owner: "pallets", name: "flask", branch: undefined });
+  assert.equal(parseRepoRef("https://github.com/vercel/next.js/tree/canary").branch, "canary");
+  assert.throws(() => parseRepoRef("not a repo"), /owner\/name/);
+  assert.throws(() => parseRepoRef("https://gitlab.com/a/b"), /owner\/name/);
+});

@@ -49,6 +49,8 @@ export const getIntegrationStatus = () => axios.get(`${apiRoot}/github/status`).
 export const listGithubRepos = () => axios.get(`${apiRoot}/github/repos`).then((r) => r.data);
 export const listGithubBranches = (owner, repo) =>
   axios.get(`${apiRoot}/github/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/branches`).then((r) => r.data);
+export const lookupGithubRepo = (ref) => axios.get(`${API_BASE_URL}/api/github/lookup`, { params: { ref } }).then((r) => r.data);
+export const forkGithubRepo = (owner, name) => axios.post(`${API_BASE_URL}/api/github/fork`, { owner, name }).then((r) => r.data);
 export const connectRepository = (id, repo) => axios.put(`${base}/${id}/repository`, repo).then((r) => r.data);
 export const getDevelopment = (id) => axios.get(`${base}/${id}/development`).then((r) => r.data);
 export const getDevelopmentSet = (id, setId) => axios.get(`${base}/${id}/development/sets/${setId}`).then((r) => r.data);

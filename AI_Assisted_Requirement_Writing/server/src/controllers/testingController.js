@@ -7,6 +7,7 @@ const DevelopmentSet = require("../models/DevelopmentSet");
 const TestingSet = require("../models/TestingSet");
 const { GENERATE_STEPS, RUN_STEPS, steps, runGeneration, runOnGithub } = require("../services/testing/testingPipeline");
 const wf = require("../services/testing/workflow");
+const github = require("../services/github");
 const editing = require("../services/testing/editing");
 const { summarize } = require("../services/testing/testingPipeline");
 
@@ -214,6 +215,14 @@ const runTests = handle(async (req, res) => {
   if (draft.generation.status === "running" || draft.run.status === "running") throw httpError(409, "A testing job is already running.");
   if (!(draft.testFiles || []).some((f) => f.valid)) throw httpError(409, "There are no valid test files to run. Generate tests again.");
   if (!ctx.dev) throw httpError(409, "The code review is no longer approved.");
+  const repo = await github.getRepo(draft.repository.owner, draft.repository.name);
+  if (!repo.canPush) {
+    throw httpError(
+      409,
+      `Running tests pushes them to a branch of ${repo.fullName}, and your GitHub account cannot write to it. ` +
+        "In Development, choose Change repository → Any public repository → Fork to my account, then re-analyse and generate the tests on your fork."
+    );
+  }
 
   draft.run = {
     ...draft.run.toObject?.(),
