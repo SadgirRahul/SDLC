@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from "react";
 import { NavLink } from "react-router-dom";
-import { Lock, Network } from "lucide-react";
+import { Lock, Network, Pencil, RefreshCw } from "lucide-react";
 import { PHASES, isPhaseOpen, phaseStatusLabel } from "../../pages/phases/phaseMeta";
 
 const NODE = {
@@ -17,9 +17,9 @@ const done = (p) => p?.status === "approved" || p?.status === "active";
 /** Small marker on a phase circle: open draft, running job, out of date, or open issues. */
 const marker = (phase) => {
   if (!phase) return null;
-  if (phase.generating || phase.status === "generating") return { cls: "bg-sky-500 animate-pulse", label: "Generating" };
-  if (phase.stale) return { cls: "bg-red-500", label: "Out of date" };
-  if (phase.status === "approved" && phase.hasDraft) return { cls: "bg-amber-400", label: "Draft open" };
+  if (phase.generating || phase.status === "generating") return { spin: true, label: "Running now" };
+  if (phase.stale) return { Icon: RefreshCw, cls: "bg-red-500", label: "Out of date: an earlier phase changed. Re-run and approve this phase." };
+  if (phase.status === "approved" && phase.hasDraft) return { Icon: Pencil, cls: "bg-amber-400", label: "Draft open: approve or discard it" };
   if (phase.status === "active" && phase.openIssues) return { count: phase.openIssues, label: `${phase.openIssues} open issues` };
   return null;
 };
@@ -77,7 +77,8 @@ const LifecyclePipeline = ({ project, active }) => {
           const mark = marker(phase);
           const status = phaseStatusLabel(phase);
           const prev = PHASES[i - 1];
-          const tip = open ? `${i + 1}. ${meta.label}: ${status}` : `${meta.label}: locked. Approve ${prev?.label || "the previous phase"} to unlock.`;
+          const tip = open ? `${i + 1}. ${meta.label}: ${status}${mark?.label ? `
+${mark.label}` : ""}` : `${meta.label}: locked. Approve ${prev?.label || "the previous phase"} to unlock.`;
           const node = (
             <span
               className={`relative flex items-center gap-2 rounded-xl px-2.5 py-1.5 transition ${
@@ -90,13 +91,18 @@ const LifecyclePipeline = ({ project, active }) => {
                 }`}
               >
                 {open ? <Icon size={16} /> : <Lock size={14} />}
-                {mark ? (
+                {mark?.spin ? (
+                  <span className="pointer-events-none absolute -inset-1 animate-spin rounded-full border-2 border-sky-500 border-r-transparent border-t-transparent" aria-label={mark.label} />
+                ) : null}
+                {mark && !mark.spin ? (
                   mark.count ? (
                     <span className="absolute -right-2 -top-1.5 min-w-[18px] rounded-full bg-red-500 px-1 text-center text-[10px] font-bold leading-[18px] text-white ring-2 ring-white" aria-label={mark.label}>
                       {mark.count > 99 ? "99+" : mark.count}
                     </span>
                   ) : (
-                    <span className={`absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full ring-2 ring-white ${mark.cls}`} aria-label={mark.label} />
+                    <span className={`absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full text-white ring-2 ring-white ${mark.cls}`} aria-label={mark.label}>
+                      <mark.Icon size={9} strokeWidth={3} />
+                    </span>
                   )
                 ) : null}
               </span>
