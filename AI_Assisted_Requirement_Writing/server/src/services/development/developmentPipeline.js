@@ -11,6 +11,7 @@ const { extractRoutes, compareEndpoints } = require("./routeExtractor");
 const { checkTechnologies } = require("./techCheck");
 const { evidenceHints, readConfigFiles, needsMeasurement } = require("./evidence");
 const { getConfig } = require("../aiService");
+const { codeHealth } = require("./health");
 
 /*
  * Phase 3 pipeline: repository + approved requirements + approved design → code review.
@@ -336,29 +337,6 @@ const routeAuthFindings = (design, routes, files) => {
       snippet: snippetFrom(byPath.get(r.file), r.line),
       requirementIds: e.covers || [],
     }));
-};
-
-// ─── code health ───────────────────────────────────────────────────────
-/*
- * Code health 0-100 from the open findings, scaled by the size of the code:
- *   weighted = sum of severity weights (critical 10, high 5, medium 2, low 0.5)
- *   density  = weighted findings per 1,000 lines of non-test code (at least 1,000 lines assumed)
- *   health   = 100 x e^(-density / 33)   -> about 86 at density 5, 60 at 17, 40 at 30, 22 at 50
- * Any open critical finding caps health at 40, so it can never look healthy.
- * (The old "100 minus a fixed penalty per finding" hit 0 for almost every real project.)
- */
-const HEALTH_WEIGHT = { critical: 10, high: 5, medium: 2, low: 0.5, info: 0 };
-const HEALTH_SCALE = 33;
-const CRITICAL_CAP = 40;
-const round1 = (n) => Math.round(n * 10) / 10;
-
-const codeHealth = (open, codeLines) => {
-  const weighted = open.reduce((s, f) => s + (HEALTH_WEIGHT[f.severity] || 0), 0);
-  const density = weighted / Math.max(1, (codeLines || 0) / 1000);
-  let score = Math.round(100 * Math.exp(-density / HEALTH_SCALE));
-  const cappedByCritical = open.some((f) => f.severity === "critical") && score > CRITICAL_CAP;
-  if (cappedByCritical) score = CRITICAL_CAP;
-  return { score, weighted: round1(weighted), codeLines: codeLines || 0, density: round1(density), cappedByCritical };
 };
 
 /** @param {{ codeLines?: number }} [opts] non-test lines of code, for the health density */

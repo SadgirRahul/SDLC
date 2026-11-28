@@ -168,7 +168,14 @@ const assess = handle(async (req, res) => {
     projectName: project.name,
     requirements: ctx.reqs.requirements,
     design: ctx.design.design,
-    development: { findings: ctx.dev.findings, requirementMap: ctx.dev.requirementMap, routes: ctx.dev.routes },
+    development: {
+      findings: ctx.dev.findings,
+      requirementMap: ctx.dev.requirementMap,
+      routes: ctx.dev.routes,
+      // code size, for the code-health score
+      summary: ctx.dev.summary,
+      inventory: ctx.dev.inventory ? { totalLines: ctx.dev.inventory.totalLines } : null,
+    },
     testing: { summary: ctx.test.summary, coverage: ctx.test.coverage, analyses: ctx.test.analyses },
   })
     .catch((e) => console.error(`[deployment] job ${id} crashed:`, e.message))

@@ -212,3 +212,20 @@ test("checklist progress: tick, note and clear", () => {
   assert.deepEqual(ov.applyChecklist(list, p1, 0, { done: false }), {});
   assert.throws(() => ov.applyChecklist(list, {}, 3, { done: true }), /not found/);
 });
+
+test("readiness code-review score is the size-scaled code health, same as Development", () => {
+  const { assessReadiness } = require("../src/services/deployment/readiness");
+  const findings = [
+    ...Array.from({ length: 6 }, () => ({ severity: "high", state: "open" })),
+    ...Array.from({ length: 33 }, () => ({ severity: "medium", state: "open" })),
+    ...Array.from({ length: 78 }, () => ({ severity: "low", state: "open" })),
+  ];
+  const r = assessReadiness({
+    checks: [],
+    audit: { counts: {}, vulnerabilities: [] },
+    development: { findings, requirementMap: [], summary: { health: { codeLines: 5484 } } },
+    testing: null,
+    requirements: null,
+  });
+  assert.equal(r.categories.codeReview, 47);
+});

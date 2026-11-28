@@ -201,7 +201,7 @@ const MaintenancePhase = ({ project, onProjectChange }) => {
             type="button"
             className={btn}
             disabled={!!busy}
-            onClick={() => act("phases", () => importIssues(projectId, "phases"), (r) => setNotice(`Found ${r.found} open problem(s) in the code review and tests; ${r.imported} new issue(s) added.`))}
+            onClick={() => act("phases", () => importIssues(projectId, "phases"), (r) => setNotice(`Found ${r.found} open problem(s) in the latest code review and tests; ${r.imported} new issue(s) added${r.resolved ? `, ${r.resolved} fixed issue(s) marked resolved` : ""}.`))}
             title="Open critical/high code review findings and failing tests confirmed as code bugs"
           >
             {busy === "phases" ? <Loader2 size={14} className="animate-spin" /> : <Layers size={14} />} Import from earlier phases

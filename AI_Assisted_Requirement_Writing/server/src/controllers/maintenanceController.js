@@ -112,6 +112,28 @@ const insertNew = async (projectId, items) => {
   return fresh.length;
 };
 
+/**
+ * Issues imported from earlier phases that the latest approved code review / tests no longer
+ * report were fixed in the code: mark them resolved (with the reason) instead of leaving them open.
+ */
+const resolveFixed = async (projectId, ctx, items) => {
+  const current = new Set(items.map((i) => i.sourceRef));
+  let total = 0;
+  const sources = [
+    ["finding", ctx.dev, (d) => `No longer reported by code review v${d.version} (commit ${String(d.commit?.sha || "").slice(0, 7)}).`],
+    ["test", ctx.test, (t) => `No longer failing in tests v${t.version} (commit ${String(t.commit?.sha || "").slice(0, 7)}).`],
+  ];
+  for (const [source, phase, why] of sources) {
+    if (!phase) continue;
+    const r = await Issue.updateMany(
+      { project: projectId, source, state: { $in: ["open", "in_progress"] }, sourceRef: { $nin: [...current] } },
+      { $set: { state: "resolved", resolution: why(phase) } }
+    );
+    total += r.modifiedCount || 0;
+  }
+  return total;
+};
+
 /** POST /maintenance/issues { title, body } — report an issue in the app. */
 const createIssue = handle(async (req, res) => {
   const project = await loadProject(req.params.projectId);
@@ -135,6 +157,7 @@ const importIssues = handle(async (req, res) => {
   const source = req.body?.source;
   let imported = 0;
   let found = 0;
+  let resolved = 0;
   if (source === "github") {
     if (!project.repository?.name) throw httpError(409, "Connect a GitHub repository in the Development phase first.");
     const issues = (await github.listOpenIssues(project.repository.owner, project.repository.name)).map(fromGithubIssue);
@@ -144,10 +167,11 @@ const importIssues = handle(async (req, res) => {
     const items = [...fromFindings(ctx.dev), ...fromTestFailures(ctx.test)];
     found = items.length;
     imported = await insertNew(project._id, items);
+    resolved = await resolveFixed(project._id, ctx, items);
   } else {
     throw httpError(400, 'source must be "github" or "phases"');
   }
-  res.json({ found, imported, ...(await view(project, ctx)) });
+  res.json({ found, imported, resolved, ...(await view(project, ctx)) });
 });
 
 /** PATCH /maintenance/issues/:issueId { state } */

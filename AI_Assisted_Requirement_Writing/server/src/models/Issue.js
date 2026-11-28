@@ -23,6 +23,8 @@ const issueSchema = new mongoose.Schema(
     hints: { type: mongoose.Schema.Types.Mixed, default: null },
 
     state: { type: String, enum: ["open", "in_progress", "resolved", "closed"], default: "open" },
+    // Why the app changed the state itself (e.g. no longer reported after a new code review).
+    resolution: { type: String, default: "" },
 
     triage: {
       status: { type: String, enum: ["pending", "done", "failed"], default: "pending" },

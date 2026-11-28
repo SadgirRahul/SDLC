@@ -7,6 +7,7 @@ const DevelopmentSet = require("../models/DevelopmentSet");
 const github = require("../services/github");
 const analysisClient = require("../services/analysisClient");
 const { initialSteps, runDevelopmentAnalysis, summarize } = require("../services/development/developmentPipeline");
+const { codeLinesOf } = require("../services/development/health");
 
 const runningJobs = new Set();
 const FINDING_STATES = ["open", "fixed", "dismissed"];
@@ -278,7 +279,7 @@ const updateFinding = handle(async (req, res) => {
   findings[index] = { ...findings[index], ...(state ? { state } : {}), note };
   draft.findings = findings;
   // Same code size as the analysis used (older analyses: the inventory's total lines).
-  const codeLines = draft.summary?.health?.codeLines || draft.inventory?.totalLines || 0;
+  const codeLines = codeLinesOf(draft);
   draft.summary = {
     ...summarize(findings, draft.requirementMap || [], draft.designChecks || [], draft.summary, { codeLines }),
     text: draft.summary?.text,

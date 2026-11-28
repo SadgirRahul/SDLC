@@ -128,6 +128,7 @@ const IssueCard = ({ issue, ctx }) => {
       {t.requirementIds?.length ? <ReqChips ids={t.requirementIds} lookup={ctx.lookup} /> : null}
       {open ? (
         <div className="flex flex-col gap-2 border-t border-slate-100 pt-2 text-xs text-slate-600">
+          {issue.resolution ? <p className="rounded-md bg-emerald-50 px-2 py-1.5 font-medium text-emerald-800">✓ {issue.resolution}</p> : null}
           {t.summary ? <p className="text-slate-800">{t.summary}</p> : null}
           {issue.body ? <p className="max-h-32 overflow-auto whitespace-pre-wrap">{issue.body}</p> : null}
           {t.suggestedFix ? (

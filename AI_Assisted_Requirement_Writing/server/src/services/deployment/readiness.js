@@ -2,7 +2,8 @@
  * Release readiness: score and go / no-go decision from fixed, explainable rules (no AI).
  *
  *   Category          Weight   Based on
- *   Code review        30 %    open findings from the approved code review, weighted by severity
+ *   Code review        30 %    code health of the approved code review (open findings weighted by
+ *                              severity, per 1,000 lines of code; same number as in Development)
  *   Testing            25 %    pass rate (60 %) and share of requirements with automated tests (40 %)
  *   Security           30 %    dependency vulnerabilities + failed security checks
  *   Configuration      15 %    configuration / container / reliability / CI / documentation checks
@@ -12,7 +13,8 @@
  */
 
 const WEIGHTS = { codeReview: 0.3, testing: 0.25, security: 0.3, configuration: 0.15 };
-const FINDING_PENALTY = { critical: 15, high: 8, medium: 3, low: 1, info: 0 };
+const { codeHealth, codeLinesOf } = require("../development/health");
+
 const VULN_PENALTY = { critical: 20, high: 10, moderate: 3, low: 1 };
 const GO_THRESHOLD = 80;
 const clamp = (n) => Math.max(0, Math.min(100, Math.round(n)));
@@ -30,7 +32,7 @@ const assessReadiness = ({ checks, audit, development, testing, requirements }) 
   );
 
   // ── category scores ───────────────────────────────────────
-  const codeReview = clamp(100 - open.reduce((s, f) => s + (FINDING_PENALTY[f.severity] || 0), 0));
+  const codeReview = clamp(codeHealth(open, codeLinesOf(development)).score);
   const ts = testing?.summary || {};
   const cov = testing?.coverage || {};
   const testCoverage = cov.total ? (cov.tested / cov.total) * 100 : 0;
