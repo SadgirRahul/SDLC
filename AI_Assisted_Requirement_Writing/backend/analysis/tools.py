@@ -239,7 +239,9 @@ def run_eslint(root: Path) -> tuple[list, str, str]:
     if not ESLINT_BIN.exists():
         raise FileNotFoundError(f"eslint (run npm install in {ESLINT_DIR})")
     version = _run([node, str(ESLINT_BIN), "--version"], root).stdout.strip()
+    # Plugins (eslint-plugin-react) come from this service's install, not from the analysed repo.
     cmd = [node, str(ESLINT_BIN), "--no-eslintrc", "-c", str(ESLINT_CONFIG), "--format", "json",
+           "--resolve-plugins-relative-to", str(ESLINT_DIR),
            "--ext", ".js,.jsx,.mjs,.cjs", "--no-error-on-unmatched-pattern"]
     for d in sorted(SKIP_DIRS):
         cmd += ["--ignore-pattern", f"**/{d}/**"]
