@@ -2,6 +2,8 @@
  * Prompts for the Development phase (code review against approved requirements and design).
  */
 
+const { formatHints } = require("./evidence");
+
 const REVIEWER =
   "You are a senior software engineer doing a code review for a university final-year project. " +
   "Be precise and evidence-based: only report what you can see in the code shown. Reply with ONE JSON object only.";
@@ -53,7 +55,7 @@ const formatRoutes = (routes) =>
         .join("\n")
     : "  (no Express routes detected)";
 
-const codeMapPrompt = ({ projectName, requirements, design, files, fileList, routes }) => ({
+const codeMapPrompt = ({ projectName, requirements, design, files, fileList, routes, hints }) => ({
   system: REVIEWER,
   user: `Project: ${projectName}
 
@@ -67,19 +69,33 @@ REPOSITORY FILES (${fileList.length}): ${fileList.join(", ")}
 
 HTTP ROUTES FOUND IN THE CODE (read from the source; this list is authoritative)
 ${formatRoutes(routes)}
-
-SOURCE
+${
+  hints
+    ? `
+EVIDENCE LEADS (a keyword search of the code for each requirement; real lines from the repository, but leads only: confirm them in SOURCE)
+${formatHints(hints)}
+`
+    : ""
+}
+SOURCE (application code, plus deployment/configuration files such as Dockerfiles and nginx configs)
 ${formatFiles(files)}
 
 Task: map the approved requirements and design to this code.
-1. "requirements": one entry for EVERY requirement ID above. "status": implemented (fully present), partial (present but incomplete or violating part of the requirement, explain in "gaps"), or missing (no code). If a requirement states a specific constraint (a minimum length, a limit, a time, a format), check the code enforces it; if not, the status is partial and "gaps" says what is not enforced. "files": repository paths that implement it. "evidence": one sentence naming the function/route. For NFRs, judge from the code (e.g. TLS is usually infrastructure: say so, use partial or missing with the reason).
+1. "requirements": one entry for EVERY requirement ID above. Apply these status rules the same way every time:
+   - implemented: you can see code that performs the behaviour AND enforces every specific constraint the requirement states (formats, size or count limits, thresholds, exact messages, times).
+   - partial: code for the behaviour exists, but at least one stated constraint is not enforced in the code you can see, or the feature is only partly built. "gaps" names exactly what is missing.
+   - missing: you cannot see code that performs the behaviour. A file name, comment, TODO or unused constant alone is not evidence. If the evidence leads say nothing was found and SOURCE shows nothing either, the status is missing.
+   - A constraint that can only be proven by measurement or an external process (e.g. "95% of requests in 10 seconds", "false positive rate below 5% on 10,000 images", "annual penetration testing") is implemented only when the code has the mechanism (timing/limits, configuration, an evaluation that computes the metric) AND the repository records a result that meets the target (e.g. a metrics file). Mechanism without a recorded result is partial ("gaps" says what must be measured or done); no mechanism is missing.
+   - Deployment/configuration files count as evidence for infrastructure requirements (e.g. TLS settings in an nginx config).
+   "files": repository paths whose code you saw implementing it (never a path you did not see). "evidence": one sentence naming the function/route/setting.
+   "resultRecorded": true only when a file in the repository (e.g. a metrics/results JSON or a report) records a measured value or completed check for the requirement's stated target (a rate, percentile, benchmark result, audit) and it meets the target. Code that would compute or enforce the value is not a recorded result. False when the requirement has no such target.
 2. "designChecks": compare the code with the design. Use the route list above for endpoints; never claim an endpoint exists if it is not in that list. One designed element per entry ("element" is a single name such as "Wishlist" or "Redis cache", never a list). Include every important deviation (status "deviates": present but different, e.g. logic in a different layer/class, different endpoint path, different library) and every designed element with no code (status "missing"). Also list 3-6 key elements that match (status "matches"). "kind" is architecture, component, endpoint, entity, class or technology.
 3. "relevance": 0-100, how well this repository corresponds to these requirements at all (low if it is a different application).
 4. "summary": 2-3 sentences on how complete and faithful the implementation is.
 Use exact repository paths from the list. Do not invent files.
 
 Return exactly:
-{"relevance":80,"summary":"","requirements":[{"id":"FR-1","status":"implemented","files":["src/x.js"],"evidence":"","gaps":""}],"designChecks":[{"element":"POST /api/orders","kind":"endpoint","status":"deviates","detail":"","files":[]}]}`,
+{"relevance":80,"summary":"","requirements":[{"id":"FR-1","status":"implemented","files":["src/x.js"],"evidence":"","gaps":"","resultRecorded":false}],"designChecks":[{"element":"POST /api/orders","kind":"endpoint","status":"deviates","detail":"","files":[]}]}`,
 });
 
 const reviewPrompt = ({ projectName, requirements, design, files, toolFindings, routes }) => ({

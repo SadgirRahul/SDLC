@@ -47,6 +47,9 @@ const getConfig = () => {
     .map((m) => m.trim())
     .filter(Boolean);
   const geminiTimeoutMs = parseInt(String(pick("GEMINI_TIMEOUT_MS", "90000")));
+  // One fixed model for the Development code review, so scores are comparable between runs.
+  // Flash-Lite: the free model with enough daily quota for the ~13 calls one analysis makes.
+  const geminiAnalysisModel = String(pick("GEMINI_ANALYSIS_MODEL", "gemini-3.5-flash-lite")).trim();
 
   const requestTimeoutMs = parseInt(String(pick("AI_REQUEST_TIMEOUT_MS", "60000")));
   const maxTextLength = parseInt(String(pick("AI_MAX_TEXT_LENGTH", "12000")));
@@ -64,6 +67,7 @@ const getConfig = () => {
     geminiModel,
     geminiFallbackModels,
     geminiTimeoutMs,
+    geminiAnalysisModel,
     requestTimeoutMs,
     maxTextLength,
     temperature,

@@ -9,6 +9,8 @@ const schemas = require("./schemas");
 const prompts = require("./prompts");
 const { extractRoutes, compareEndpoints } = require("./routeExtractor");
 const { checkTechnologies } = require("./techCheck");
+const { evidenceHints, readConfigFiles, needsMeasurement } = require("./evidence");
+const { getConfig } = require("../aiService");
 
 /*
  * Phase 3 pipeline: repository + approved requirements + approved design → code review.
@@ -33,11 +35,14 @@ const initialSteps = () => STEPS.map((s) => ({ key: s.key, label: s.label, statu
 
 const SEVERITY_RANK = { critical: 0, high: 1, medium: 2, low: 3, info: 4 };
 const SEVERITY_WEIGHT = { critical: 15, high: 8, medium: 3, low: 1, info: 0 };
-const CODEMAP_BUDGET = 70000; // characters of source sent to the code-map step
+const CODEMAP_BUDGET = 150000; // characters of source sent to the code-map step (~40k tokens)
 // Small batches: with the whole repository in one call the model only skims and repeats tool findings.
 const BATCH_BUDGET = 9000; // characters of source per review call
 const MAX_BATCHES = 12;
 const REVIEW_CONCURRENCY = 4;
+// Bump when the code-map / review prompts change, so stored results are not reused across versions.
+const CODEMAP_VERSION = 2;
+const REVIEW_VERSION = 2;
 
 // ─── source digest ─────────────────────────────────────────────────────
 const KEY_LINE = /(require\(|^\s*import\s|export\s|module\.exports|router\.|app\.(get|post|put|patch|delete|use)|function\s|class\s|^\s*def\s|=>\s*\{|async\s)/;
@@ -63,26 +68,32 @@ const outline = (file) => {
   return { ...file, rows, truncated: true };
 };
 
-/** Fit the whole repository into the code-map budget: full files first, outlines for the rest. */
-const codeMapDigest = (files) => {
-  const ordered = [...files].sort((a, b) => Number(a.test) - Number(b.test) || a.size - b.size);
-  const out = [];
-  let used = 0;
-  for (const f of ordered) {
-    const full = rowsSize(f.rows);
-    if (used + full <= CODEMAP_BUDGET) {
-      out.push({ ...f, truncated: false });
-      used += full;
-      continue;
-    }
+/**
+ * Fit the whole repository into the code-map budget: full files first, outlines for the rest.
+ * `priority` (path -> weight) puts the files that match the requirements first, so the files that
+ * decide a requirement are seen in full rather than as outlines.
+ */
+const codeMapDigest = (files, priority = null, budget = CODEMAP_BUDGET) => {
+  const weight = (f) => (priority ? priority.get(f.path) || 0 : 0);
+  const ordered = [...files].sort((a, b) => Number(a.test) - Number(b.test) || weight(b) - weight(a) || a.size - b.size);
+  // 1. Every file as an outline (dropping the least relevant if even outlines do not fit),
+  // 2. then upgrade files to full text, most relevant (then smallest) first, while the budget allows.
+  const items = ordered.map((f) => {
     const o = outline(f);
-    const size = rowsSize(o.rows);
-    if (used + size <= CODEMAP_BUDGET) {
-      out.push(o);
-      used += size;
+    return { f, o, outlineSize: rowsSize(o.rows), fullSize: rowsSize(f.rows), full: false };
+  });
+  let used = items.reduce((s, it) => s + it.outlineSize, 0);
+  while (used > budget && items.length) used -= items.pop().outlineSize;
+  for (const it of items) {
+    const extra = it.fullSize - it.outlineSize;
+    if (used + extra <= budget) {
+      it.full = true;
+      used += extra;
     }
   }
-  return out.sort((a, b) => a.path.localeCompare(b.path));
+  return items
+    .map((it) => (it.full ? { ...it.f, truncated: false } : it.o))
+    .sort((a, b) => a.path.localeCompare(b.path));
 };
 
 /** Group non-test files into review batches, most suspicious files first. */
@@ -279,15 +290,23 @@ const normalizeRequirementMap = (aiMap, requirements, files) => {
   });
   return all.map((req) => {
     const r = byId.get(req.id);
+    let status = r ? r.status : "unknown";
+    let gaps = r ? r.gaps : "";
+    // A measurable target (rate, percentile, benchmark) is only met when a result is recorded.
+    if (r && needsMeasurement(req.description) && !r.resultRecorded && status === "implemented") {
+      status = "partial";
+      const note = "The code has the mechanism, but no recorded measurement in the repository shows the target is met.";
+      gaps = gaps ? `${gaps} ${note}` : note;
+    }
     return {
       id: req.id,
       type: req.type,
       priority: req.priority,
       description: req.description,
-      status: r ? r.status : "unknown",
+      status,
       files: r ? [...new Set(r.files.map((p) => resolvePath(p, byPath)).filter(Boolean))] : [],
       evidence: r ? r.evidence : "Not assessed by the review.",
-      gaps: r ? r.gaps : "",
+      gaps,
     };
   });
 };
@@ -353,6 +372,26 @@ const summarize = (findings, requirementMap, designChecks, codeMap) => {
   };
 };
 
+// ─── reuse for unchanged input ─────────────────────────────────────────
+/**
+ * Earlier analyses of the same commit against the same requirements and design versions.
+ * Their AI outputs are reused, so analysing unchanged code twice gives the same result.
+ */
+const priorAnalyses = (doc) =>
+  DevelopmentSet.find({
+    project: doc.project,
+    _id: { $ne: doc._id },
+    "commit.sha": doc.commit.sha,
+    requirementsVersion: doc.requirementsVersion,
+    designVersion: doc.designVersion,
+  })
+    .sort({ createdAt: -1 })
+    .limit(10)
+    .select({ codeMap: 1, aiReview: 1, createdAt: 1 })
+    .lean();
+
+const when = (d) => new Date(d).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
 // ─── runner ────────────────────────────────────────────────────────────
 /**
  * @param {string} id DevelopmentSet id (draft, generation.status = running)
@@ -405,6 +444,10 @@ const runDevelopmentAnalysis = async (id, input) => {
   let codeMap = null;
   let aiFindings = [];
   let routes = [];
+  let mapFiles = []; // source + deployment config files, for the requirement map
+  const cfg = getConfig();
+  const analysisModel = cfg.geminiApiKey ? cfg.geminiAnalysisModel : undefined;
+  const priors = await priorAnalyses(doc).catch(() => []);
 
   try {
     const fetched = await run("fetch", async () => {
@@ -433,36 +476,68 @@ const runDevelopmentAnalysis = async (id, input) => {
 
       if (analysed && files.length) {
         await run("codeMap", async () => {
-          const digest = codeMapDigest(files);
-          if (digest.some((f) => f.truncated) || digest.length < files.length) {
+          mapFiles = [...files, ...(dir ? readConfigFiles(dir) : [])];
+          const reusable = priors.find(
+            (p) => p.codeMap?.version === CODEMAP_VERSION && p.codeMap.complete && p.codeMap.pinned === (analysisModel || null) && p.codeMap.result
+          );
+          if (reusable) {
+            codeMap = reusable.codeMap.result;
+            await persist({ codeMap: { ...reusable.codeMap, reusedFrom: String(reusable._id) } });
+            return `Same commit, requirements and design as the analysis of ${when(reusable.createdAt)}: its requirement map was reused (relevance ${Math.round(codeMap.relevance)}%)`;
+          }
+          const { hints, priority } = evidenceHints(mapFiles, input.requirements);
+          const digest = codeMapDigest(mapFiles, priority);
+          if (digest.some((f) => f.truncated) || digest.length < mapFiles.length) {
             state.warnings.push(
-              `Repository is large: the requirement map saw ${digest.filter((f) => !f.truncated).length} full files and outlines of the rest.`
+              `Repository is large: the requirement map saw ${digest.filter((f) => !f.truncated).length} full files (those matching the requirements first) and outlines of the rest.`
             );
           }
+          const meta = {};
           codeMap = await callJson({
             ...prompts.codeMapPrompt({
               projectName: input.projectName,
               requirements: input.requirements,
               design: input.design,
               files: digest,
-              fileList: files.map((f) => f.path),
+              fileList: mapFiles.map((f) => f.path),
               routes,
+              hints,
             }),
             schema: schemas.codeMapStep,
             label: "codeMap",
             maxTokens: 6000,
             temperature: 0,
+            model: analysisModel,
+            meta,
           });
-          return `relevance ${Math.round(codeMap.relevance)}%`;
+          if (analysisModel && meta.model && !String(meta.model).includes(analysisModel)) {
+            state.warnings.push(
+              `The requirement map was produced by ${meta.model} because ${analysisModel} was unavailable, so its scores may differ from other runs.`
+            );
+          }
+          await persist({
+            codeMap: { version: CODEMAP_VERSION, pinned: analysisModel || null, model: meta.model || "", complete: true, result: codeMap, reusedFrom: null },
+          });
+          return `relevance ${Math.round(codeMap.relevance)}% (${meta.model || "AI"})`;
         });
 
         await run("review", async () => {
-          const reqMapForRanking = codeMap ? normalizeRequirementMap(codeMap.requirements, input.requirements, files) : [];
+          const reusable = priors.find(
+            (p) => p.aiReview?.version === REVIEW_VERSION && p.aiReview.complete && p.aiReview.pinned === (analysisModel || null)
+          );
+          if (reusable) {
+            aiFindings = reusable.aiReview.findings || [];
+            await persist({ aiReview: { ...reusable.aiReview, reusedFrom: String(reusable._id) } });
+            return `Same commit, requirements and design as the analysis of ${when(reusable.createdAt)}: its ${aiFindings.length} AI findings were reused`;
+          }
+          const reqMapForRanking = codeMap ? normalizeRequirementMap(codeMap.requirements, input.requirements, mapFiles) : [];
+          const models = new Set();
           const { batches, skipped } = reviewBatches(files, analysis.findings, reqMapForRanking);
           if (skipped.length) state.warnings.push(`AI review skipped ${skipped.length} file(s) to stay within limits.`);
           let failedBatches = 0;
           const results = await pool(batches, REVIEW_CONCURRENCY, async (batch, i) => {
             const paths = new Set(batch.map((f) => f.path));
+            const meta = {};
             try {
               const out = await callJson({
                 ...prompts.reviewPrompt({
@@ -477,7 +552,10 @@ const runDevelopmentAnalysis = async (id, input) => {
                 label: `review-${i + 1}`,
                 maxTokens: 6000,
                 temperature: 0,
+                model: analysisModel,
+                meta,
               });
+              if (meta.model) models.add(meta.model);
               return out.findings;
             } catch (e) {
               failedBatches += 1;
@@ -487,6 +565,16 @@ const runDevelopmentAnalysis = async (id, input) => {
           });
           aiFindings = results.flat();
           if (failedBatches === batches.length && batches.length) throw new Error("Every review batch failed.");
+          await persist({
+            aiReview: {
+              version: REVIEW_VERSION,
+              pinned: analysisModel || null,
+              models: [...models],
+              complete: failedBatches === 0, // skipped files are the same for the same commit
+              findings: aiFindings,
+              reusedFrom: null,
+            },
+          });
           return `${batches.length} batch(es), ${aiFindings.length} AI findings`;
         });
       } else if (!analysed) {
@@ -503,8 +591,9 @@ const runDevelopmentAnalysis = async (id, input) => {
     await run("summary", async () => {
       const toolFindings = [...(analysis?.findings || []), ...routeAuthFindings(input.design, routes, files)];
       const findings = mergeFindings(toolFindings, aiFindings, files, validIds, state.warnings);
-      const requirementMap = codeMap ? normalizeRequirementMap(codeMap.requirements, input.requirements, files) : [];
-      const byPath = new Map(files.map((f) => [f.path, f]));
+      const known = mapFiles.length ? mapFiles : files;
+      const requirementMap = codeMap ? normalizeRequirementMap(codeMap.requirements, input.requirements, known) : [];
+      const byPath = new Map(known.map((f) => [f.path, f]));
       let designChecks = (codeMap?.designChecks || []).map((d) => ({
         ...d,
         files: [...new Set(d.files.map((p) => resolvePath(p, byPath)).filter(Boolean))],

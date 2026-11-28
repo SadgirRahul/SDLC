@@ -120,9 +120,89 @@ test("review batches skip tests and put files with tool findings first", () => {
 test("code-map digest falls back to outlines when over budget", () => {
   const big = file("src/big.js", 4000);
   big.rows[100] = [101, "module.exports = { a };"];
-  const digest = codeMapDigest([big]);
+  const digest = codeMapDigest([big], null, 20000);
   assert.equal(digest[0].truncated, true);
   assert.ok(digest[0].rows.some(([n]) => n === 101), "key lines kept with original line numbers");
+});
+
+test("code-map digest outlines every file before showing the most relevant ones in full", () => {
+  const files = ["src/a.js", "src/b.js", "src/c.js", "src/d.js"].map((p) => file(p, 300));
+  const priority = new Map([["src/c.js", 5]]);
+  const digest = codeMapDigest(files, priority, 12000);
+  assert.equal(digest.length, 4, "no file dropped");
+  assert.equal(digest.find((f) => f.path === "src/c.js").truncated, false, "relevant file in full");
+  assert.ok(digest.filter((f) => f.truncated).length >= 1);
+});
+
+test("evidence hints point each requirement at the files that mention its key terms", () => {
+  const { evidenceHints, requirementTerms } = require("../src/services/development/evidence");
+  const src = (p, lines) => ({ path: p, test: false, rows: lines.map((t, i) => [i + 1, t]) });
+  const files = [
+    src("client/useCamera.js", ["export function useCamera() {", "  return navigator.mediaDevices.getUserMedia({ video: true }); // capture"]),
+    src("client/history.js", ["const MAX = 50; // the last 50 results, shown in the history panel", "export const saveHistory = (entries) => localStorage.setItem('history', entries);"]),
+    src("server/app.js", ["app.post('/analyze', upload, analyze);"]),
+  ];
+  const reqs = {
+    functional_requirements: [
+      { id: "FR-2", description: "The system shall provide a camera capture option that accesses the device camera with user permission." },
+      { id: "FR-7", description: "The system shall keep a local-only history of the last 50 analysed images in a history panel." },
+      { id: "FR-9", description: "The system shall show 'Unsupported file format' for invalid uploads." },
+    ],
+  };
+  assert.ok(requirementTerms(reqs.functional_requirements[2]).phrases.includes("unsupported file format"));
+  const { hints, priority } = evidenceHints(files, reqs);
+  assert.equal(hints["FR-2"][0].path, "client/useCamera.js");
+  assert.equal(hints["FR-7"][0].path, "client/history.js");
+  assert.deepEqual(hints["FR-9"], [], "no code mentions the message");
+  assert.ok(priority.get("client/useCamera.js") > 0);
+});
+
+test("config files are found breadth-first, skipping data folders", () => {
+  const fs = require("fs");
+  const os = require("os");
+  const path = require("path");
+  const { readConfigFiles } = require("../src/services/development/evidence");
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cfg-"));
+  try {
+    fs.mkdirSync(path.join(root, "Dataset", "train"), { recursive: true });
+    fs.writeFileSync(path.join(root, "Dataset", "train", "fake.conf"), "x");
+    fs.mkdirSync(path.join(root, "deploy"));
+    fs.writeFileSync(path.join(root, "deploy", "nginx.conf"), "ssl_protocols TLSv1.3;");
+    fs.writeFileSync(path.join(root, "docker-compose.yml"), "services: {}");
+    fs.writeFileSync(path.join(root, "index.js"), "console.log(1)");
+    const found = readConfigFiles(root).map((f) => f.path);
+    assert.deepEqual(found, ["deploy/nginx.conf", "docker-compose.yml"]);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("LLM chain: a pinned model goes first and a model out of daily quota goes last", () => {
+  const { buildChain, quotaInfo, _exhausted } = require("../src/services/llm");
+  const cfg = {
+    geminiApiKey: "k",
+    geminiModel: "flash",
+    geminiFallbackModels: ["lite"],
+    openrouterApiKey: "o",
+    openrouterModel: "router",
+    openrouterFallbackModels: [],
+  };
+  assert.deepEqual(buildChain(cfg, "lite").map((e) => e.model), ["lite", "flash", "router"]);
+  _exhausted.set("gemini:flash", Date.now() + 60000);
+  try {
+    assert.deepEqual(buildChain(cfg).map((e) => e.model), ["lite", "router", "flash"]);
+  } finally {
+    _exhausted.clear();
+  }
+  const q = quotaInfo({
+    error: {
+      details: [
+        { violations: [{ quotaId: "GenerateRequestsPerDayPerProjectPerModel-FreeTier" }] },
+        { retryDelay: "74177s" },
+      ],
+    },
+  });
+  assert.deepEqual(q, { perDay: true, retryDelayMs: 74177000 });
 });
 
 test("summary counts open findings and scores health", () => {
@@ -232,4 +312,42 @@ test("parseRepoRef accepts owner/name, github URLs, .git, SSH and /tree/<branch>
   assert.equal(parseRepoRef("https://github.com/vercel/next.js/tree/canary").branch, "canary");
   assert.throws(() => parseRepoRef("not a repo"), /owner\/name/);
   assert.throws(() => parseRepoRef("https://gitlab.com/a/b"), /owner\/name/);
+});
+
+test("measurable targets need a recorded result before they count as implemented", () => {
+  const { needsMeasurement } = require("../src/services/development/evidence");
+  assert.equal(needsMeasurement("Results within 10 seconds for 95% of images"), true);
+  assert.equal(needsMeasurement("A false positive rate below 5% on a benchmark of 10,000 images"), true);
+  assert.equal(needsMeasurement("TLS 1.3, verified by annual third-party penetration testing"), true);
+  assert.equal(needsMeasurement("Text resizing up to 200% without loss of functionality"), false);
+  assert.equal(needsMeasurement("Reject corrupted files within 2 seconds"), false);
+
+  const reqs = {
+    functional_requirements: [],
+    non_functional_requirements: [
+      { id: "NFR-1", priority: "High", description: "Analysis within 10 seconds for 95% of images." },
+      { id: "NFR-2", priority: "High", description: "Keyboard navigation for all controls." },
+    ],
+  };
+  const ai = [
+    { id: "NFR-1", status: "implemented", files: [], evidence: "timeout", gaps: "", resultRecorded: false },
+    { id: "NFR-2", status: "implemented", files: [], evidence: "tabIndex", gaps: "", resultRecorded: false },
+  ];
+  const map = normalizeRequirementMap(ai, reqs, []);
+  assert.equal(map[0].status, "partial");
+  assert.match(map[0].gaps, /no recorded measurement/);
+  assert.equal(map[1].status, "implemented", "no measurable target, so nothing to record");
+  const recorded = normalizeRequirementMap([{ ...ai[0], resultRecorded: true }], reqs, []);
+  assert.equal(recorded[0].status, "implemented");
+});
+
+test("authorisation middleware such as requireAdmin counts as authentication", () => {
+  const { extractRoutes } = require("../src/services/development/routeExtractor");
+  const f = (p, t) => ({ path: p, language: "javascript", rows: t.split("\n").map((x, i) => [i + 1, x]) });
+  const { routes } = extractRoutes([
+    f("app.js", "import r from './routes.js';\napp.use('/api', r);"),
+    f("routes.js", "const router = express.Router();\nrouter.get('/logs', requireAdmin, h);\nrouter.post('/body', requireBody, h);\nexport default router;"),
+  ]);
+  assert.equal(routes.find((r) => r.path === "/api/logs").auth, true);
+  assert.equal(routes.find((r) => r.path === "/api/body").auth, false, "validation middleware is not auth");
 });

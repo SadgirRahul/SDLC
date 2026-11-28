@@ -19,7 +19,9 @@ const IMPORT_VAR = /\bimport\s+([A-Za-z_$][\w$]*)\s+from\s+(["'`])([^"'`]+)\2/g;
 // Names commonly used for authentication middleware.
 const AUTH_NAMES =
   "requireAuth\\w*|require[A-Z]\\w*Auth\\w*|authenticate\\w*|isAuthenticated|ensureAuth\\w*|ensureLoggedIn|" +
-  "verifyToken|verifyJwt|checkAuth|authMiddleware|protect|isLoggedIn|passport\\.authenticate|jwtAuth|auth";
+  "verifyToken|verifyJwt|checkAuth|authMiddleware|protect|isLoggedIn|passport\\.authenticate|jwtAuth|auth|" +
+  // Authorisation middleware also implies an authenticated caller.
+  "require(?:Admin|Role|Roles|User|Login|Session|Permission|Permissions|Scope)\\w*|isAdmin|authorize\\w*|ensureAdmin|checkRoles?|hasRole|adminOnly|verifyAdmin";
 const AUTH_RE = new RegExp(`\\b(${AUTH_NAMES})\\b`);
 const USE_AUTH_ALL = new RegExp(`\\b[A-Za-z_$][\\w$]*\\.use\\(\\s*(${AUTH_NAMES})\\b`, "g");
 

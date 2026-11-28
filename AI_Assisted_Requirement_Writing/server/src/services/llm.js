@@ -35,23 +35,39 @@ const RETRY_DELAYS_MS = [5000, 15000, 30000];
 const RETRYABLE = [408, 429, 500, 502, 503, 504];
 const PROVIDER_NAME = { gemini: "Gemini", openrouter: "OpenRouter" };
 
+// Models whose daily free quota is used up, skipped until the quota resets: "provider:model" → epoch ms.
+const exhausted = new Map();
+const isExhausted = (e) => (exhausted.get(`${e.provider}:${e.model}`) || 0) > Date.now();
+
 /**
- * Ordered list of { provider, model } to try: Gemini models first (fast, free tier with a
- * per-minute limit), then the OpenRouter models as an automatic backup.
+ * Ordered list of { provider, model } to try: Gemini models first (fast, free tier with
+ * per-minute and per-day limits), then the OpenRouter models as an automatic backup.
+ * `prefer` (a Gemini model name) is moved to the front, so a step can always be judged by the
+ * same model. Models whose daily quota is used up go last.
  */
-const buildChain = (cfg) => {
+const buildChain = (cfg, prefer) => {
   const chain = [];
+  const add = (provider, model) => {
+    if (model && !chain.some((e) => e.provider === provider && e.model === model)) chain.push({ provider, model });
+  };
   if (cfg.geminiApiKey) {
-    for (const model of [cfg.geminiModel, ...(cfg.geminiFallbackModels || [])].filter(Boolean)) {
-      if (!chain.some((e) => e.provider === "gemini" && e.model === model)) chain.push({ provider: "gemini", model });
-    }
+    add("gemini", prefer);
+    [cfg.geminiModel, ...(cfg.geminiFallbackModels || [])].forEach((m) => add("gemini", m));
   }
   if (cfg.openrouterApiKey) {
-    for (const model of [cfg.openrouterModel, ...(cfg.openrouterFallbackModels || [])].filter(Boolean)) {
-      if (!chain.some((e) => e.provider === "openrouter" && e.model === model)) chain.push({ provider: "openrouter", model });
-    }
+    [cfg.openrouterModel, ...(cfg.openrouterFallbackModels || [])].forEach((m) => add("openrouter", m));
   }
-  return chain;
+  return [...chain.filter((e) => !isExhausted(e)), ...chain.filter(isExhausted)];
+};
+
+/** Gemini 429 details: per-day quota (switch model until reset) vs per-minute (wait briefly). */
+const quotaInfo = (data) => {
+  const details = data?.error?.details || [];
+  const violations = details.flatMap((d) => d.violations || []);
+  const perDay = violations.some((v) => /PerDay/i.test(v.quotaId || ""));
+  const delay = details.map((d) => d.retryDelay).find(Boolean);
+  const retryDelayMs = delay ? Math.round(parseFloat(delay) * 1000) : null;
+  return { perDay, retryDelayMs };
 };
 
 const buildRequest = (cfg, entry, messages, { temperature, maxTokens, jsonMode }) => {
@@ -113,7 +129,8 @@ const postOnce = async (cfg, entry, messages, { temperature, maxTokens, timeoutM
     if (err.response) {
       const data = Array.isArray(err.response.data) ? err.response.data[0] : err.response.data;
       const detail = String(data?.error?.message || err.response.statusText || "").slice(0, 300);
-      throw Object.assign(new Error(`${name} API error (${err.response.status}): ${detail}`), { status: err.response.status });
+      const quota = err.response.status === 429 ? quotaInfo(data) : null;
+      throw Object.assign(new Error(`${name} API error (${err.response.status}): ${detail}`), { status: err.response.status, quota });
     }
     if (err.code === "ECONNABORTED" || /timeout/i.test(err.message || "")) {
       throw Object.assign(new Error(`${name} request timed out after ${Math.round(timeoutMs / 1000)}s`), { status: 504 });
@@ -125,21 +142,34 @@ const postOnce = async (cfg, entry, messages, { temperature, maxTokens, timeoutM
 
 /**
  * HTTP call across the provider chain.
- * - Gemini: any failure (rate limit, overload, timeout, bad model) moves straight to the next
- *   entry; its free tier limits are per minute, so waiting would be slower than switching.
+ * - Gemini: a failure (rate limit, overload, timeout, bad model) moves to the next entry. A model
+ *   whose daily quota is used up is remembered and skipped until the quota resets.
+ * - opts.model pins a Gemini model (consistent judgements across runs): it gets a longer timeout
+ *   and, on a per-minute rate limit, a short wait and retry instead of switching models.
  * - OpenRouter: retries busy/unavailable models with growing delays, as before.
  * - A 400 about response_format turns JSON mode off once (the prompt already demands JSON).
  */
+const PINNED_TIMEOUT_MS = 240000;
+const PINNED_RATE_RETRIES = 2;
+
 const postChat = async (cfg, messages, opts = {}) => {
-  const chain = buildChain(cfg);
+  const chain = buildChain(cfg, opts.model);
   if (!chain.length) throw new Error("No AI provider configured: set GEMINI_API_KEY or OPENROUTER_API_KEY in server/.env");
   let jsonMode = true;
   let index = 0;
   let routerRetries = 0;
+  let pinnedRetries = 0;
   let lastErr;
   while (index < chain.length) {
     const entry = chain[index];
-    const timeoutMs = entry.provider === "gemini" ? Math.min(opts.timeoutMs || cfg.geminiTimeoutMs, cfg.geminiTimeoutMs || 90000) : opts.timeoutMs;
+    const pinned = !!opts.model && entry.provider === "gemini" && entry.model === opts.model;
+    const geminiTimeout = cfg.geminiTimeoutMs || 90000;
+    const timeoutMs =
+      entry.provider !== "gemini"
+        ? opts.timeoutMs
+        : pinned
+          ? Math.max(opts.timeoutMs || 0, PINNED_TIMEOUT_MS)
+          : Math.min(opts.timeoutMs || geminiTimeout, geminiTimeout);
     try {
       return await postOnce(cfg, entry, messages, { ...opts, timeoutMs, jsonMode });
     } catch (err) {
@@ -150,6 +180,18 @@ const postChat = async (cfg, messages, opts = {}) => {
       }
       const next = chain[index + 1];
       if (entry.provider === "gemini") {
+        if (err.quota?.perDay) {
+          const until = Date.now() + (err.quota.retryDelayMs || 60 * 60 * 1000);
+          exhausted.set(`gemini:${entry.model}`, until);
+          console.warn(`[llm] ${entry.model}: daily free quota used up; skipping it until ${new Date(until).toLocaleTimeString()}`);
+        } else if (pinned && pinnedRetries < PINNED_RATE_RETRIES && [429, 500, 502, 503].includes(err.status)) {
+          // Stay on the pinned model: a per-minute limit clears quickly.
+          const wait = Math.min(err.quota?.retryDelayMs || 15000 * (pinnedRetries + 1), 45000);
+          pinnedRetries += 1;
+          console.warn(`[llm] ${err.message}. Retrying ${entry.model} in ${Math.round(wait / 1000)}s`);
+          await sleep(wait);
+          continue;
+        }
         if (!next) throw err;
         console.warn(`[llm] ${err.message}. Switching to ${PROVIDER_NAME[next.provider]} ${next.model}`);
         index += 1;
@@ -184,8 +226,10 @@ const formatZodError = (error) =>
  * @param {number} [opts.temperature]
  * @param {number} [opts.maxTokens]
  * @param {number} [opts.timeoutMs]
+ * @param {string} [opts.model]  pin a Gemini model (falls back to the normal chain only if it fails)
+ * @param {object} [opts.meta]   receives { model } = the model that actually answered
  */
-const callJson = async ({ system, user, schema, label = "llm", temperature = 0.2, maxTokens = 4000, timeoutMs }) => {
+const callJson = async ({ system, user, schema, label = "llm", temperature = 0.2, maxTokens = 4000, timeoutMs, model: pinModel, meta }) => {
   const cfg = getConfig();
   // Large free models can take 1-2 minutes on long prompts.
   const timeout = timeoutMs || Math.max(cfg.requestTimeoutMs, 180000);
@@ -198,7 +242,7 @@ const callJson = async ({ system, user, schema, label = "llm", temperature = 0.2
   let lastProblem = "";
   for (let attempt = 1; attempt <= 2; attempt++) {
     const started = Date.now();
-    const { content, model } = await postChat(cfg, messages, { temperature, maxTokens, timeoutMs: timeout });
+    const { content, model } = await postChat(cfg, messages, { temperature, maxTokens, timeoutMs: timeout, model: pinModel });
     let parsed;
     try {
       parsed = parseJsonObject(content);
@@ -209,6 +253,7 @@ const callJson = async ({ system, user, schema, label = "llm", temperature = 0.2
       const result = schema.safeParse(parsed);
       if (result.success) {
         console.log(`[llm:${label}] ok in ${Date.now() - started}ms (attempt ${attempt}, ${model})`);
+        if (meta) meta.model = model;
         return result.data;
       }
       lastProblem = formatZodError(result.error);
@@ -225,4 +270,4 @@ const callJson = async ({ system, user, schema, label = "llm", temperature = 0.2
   throw new Error(`AI returned an invalid ${label} response: ${lastProblem}`);
 };
 
-module.exports = { callJson, parseJsonObject, postChat, buildChain };
+module.exports = { callJson, parseJsonObject, postChat, buildChain, quotaInfo, _exhausted: exhausted };

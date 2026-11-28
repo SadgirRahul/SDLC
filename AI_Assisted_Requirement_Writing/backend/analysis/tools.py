@@ -278,11 +278,13 @@ PYLINT_TYPES = {
 
 
 def run_pylint(root: Path) -> tuple[list, str, str]:
+    # E0401 (import-error) is disabled: the analysed project's dependencies are not installed here,
+    # so every third-party import would otherwise be reported as an error.
     py = sys.executable
     version = _run([py, "-m", "pylint", "--version"], root).stdout.strip().splitlines()[0]
     ignore = ",".join(sorted(SKIP_DIRS))
     proc = _run([py, "-m", "pylint", "--output-format=json", "--recursive=y", f"--ignore={ignore}",
-                 "--disable=C0114,C0115,C0116,C0301,R0903", "--score=n", "."], root)
+                 "--disable=C0114,C0115,C0116,C0301,R0903,E0401", "--score=n", "."], root)
     data = _parse_json(proc.stdout)
     if data is None:
         if not proc.stdout.strip():

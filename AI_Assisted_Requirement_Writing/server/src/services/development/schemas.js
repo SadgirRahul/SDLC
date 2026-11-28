@@ -13,6 +13,11 @@ const oneOf = (values, fallback) =>
     })
     .catch(fallback);
 
+// true/false that also accepts "true"/"false" strings (z.coerce.boolean would turn "false" into true)
+const flag = z
+  .union([z.boolean(), z.string().transform((s) => s.trim().toLowerCase() === "true")])
+  .catch(false);
+
 // Step: requirement → code map + design conformance
 const codeMapStep = z.object({
   relevance: z.coerce.number().min(0).max(100).catch(50),
@@ -25,6 +30,8 @@ const codeMapStep = z.object({
         files: list(z.string().trim()),
         evidence: text(),
         gaps: text(),
+        // A recorded measurement meets the stated target (only matters for measurable targets).
+        resultRecorded: flag,
       })
     )
     .min(1),

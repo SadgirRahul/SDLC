@@ -54,8 +54,10 @@ const developmentSetSchema = new mongoose.Schema(
     designChecks: { type: mongoose.Schema.Types.Mixed, default: [] },
     // HTTP routes read from the source code (Express), with auth-middleware detection.
     routes: { type: mongoose.Schema.Types.Mixed, default: [] },
-    // HTTP routes read from the source code (Express), with auth-middleware detection.
-    routes: { type: mongoose.Schema.Types.Mixed, default: [] },
+    // Raw AI outputs kept so a re-analysis of the same commit, requirements and design reuses them
+    // (same input → same result). { version, model, complete, reusedFrom, result | findings }
+    codeMap: { type: mongoose.Schema.Types.Mixed, default: null },
+    aiReview: { type: mongoose.Schema.Types.Mixed, default: null },
     summary: { type: mongoose.Schema.Types.Mixed, default: null },
     warnings: { type: [String], default: [] },
 
