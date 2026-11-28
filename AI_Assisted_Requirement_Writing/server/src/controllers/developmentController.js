@@ -277,7 +277,13 @@ const updateFinding = handle(async (req, res) => {
 
   findings[index] = { ...findings[index], ...(state ? { state } : {}), note };
   draft.findings = findings;
-  draft.summary = { ...summarize(findings, draft.requirementMap || [], draft.designChecks || [], draft.summary), text: draft.summary?.text, relevance: draft.summary?.relevance };
+  // Same code size as the analysis used (older analyses: the inventory's total lines).
+  const codeLines = draft.summary?.health?.codeLines || draft.inventory?.totalLines || 0;
+  draft.summary = {
+    ...summarize(findings, draft.requirementMap || [], draft.designChecks || [], draft.summary, { codeLines }),
+    text: draft.summary?.text,
+    relevance: draft.summary?.relevance,
+  };
   draft.markModified("findings");
   draft.markModified("summary");
   await draft.save();

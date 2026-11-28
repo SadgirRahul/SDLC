@@ -34,7 +34,6 @@ const STEPS = [
 const initialSteps = () => STEPS.map((s) => ({ key: s.key, label: s.label, status: "pending", error: "", detail: "", durationMs: 0 }));
 
 const SEVERITY_RANK = { critical: 0, high: 1, medium: 2, low: 3, info: 4 };
-const SEVERITY_WEIGHT = { critical: 15, high: 8, medium: 3, low: 1, info: 0 };
 const CODEMAP_BUDGET = 150000; // characters of source sent to the code-map step (~40k tokens)
 // Small batches: with the whole repository in one call the model only skims and repeats tool findings.
 const BATCH_BUDGET = 9000; // characters of source per review call
@@ -339,7 +338,31 @@ const routeAuthFindings = (design, routes, files) => {
     }));
 };
 
-const summarize = (findings, requirementMap, designChecks, codeMap) => {
+// ─── code health ───────────────────────────────────────────────────────
+/*
+ * Code health 0-100 from the open findings, scaled by the size of the code:
+ *   weighted = sum of severity weights (critical 10, high 5, medium 2, low 0.5)
+ *   density  = weighted findings per 1,000 lines of non-test code (at least 1,000 lines assumed)
+ *   health   = 100 x e^(-density / 33)   -> about 86 at density 5, 60 at 17, 40 at 30, 22 at 50
+ * Any open critical finding caps health at 40, so it can never look healthy.
+ * (The old "100 minus a fixed penalty per finding" hit 0 for almost every real project.)
+ */
+const HEALTH_WEIGHT = { critical: 10, high: 5, medium: 2, low: 0.5, info: 0 };
+const HEALTH_SCALE = 33;
+const CRITICAL_CAP = 40;
+const round1 = (n) => Math.round(n * 10) / 10;
+
+const codeHealth = (open, codeLines) => {
+  const weighted = open.reduce((s, f) => s + (HEALTH_WEIGHT[f.severity] || 0), 0);
+  const density = weighted / Math.max(1, (codeLines || 0) / 1000);
+  let score = Math.round(100 * Math.exp(-density / HEALTH_SCALE));
+  const cappedByCritical = open.some((f) => f.severity === "critical") && score > CRITICAL_CAP;
+  if (cappedByCritical) score = CRITICAL_CAP;
+  return { score, weighted: round1(weighted), codeLines: codeLines || 0, density: round1(density), cappedByCritical };
+};
+
+/** @param {{ codeLines?: number }} [opts] non-test lines of code, for the health density */
+const summarize = (findings, requirementMap, designChecks, codeMap, opts = {}) => {
   const open = findings.filter((f) => f.state === "open");
   const bySeverity = Object.fromEntries(Object.keys(SEVERITY_RANK).map((s) => [s, open.filter((f) => f.severity === s).length]));
   const byCategory = {};
@@ -356,7 +379,7 @@ const summarize = (findings, requirementMap, designChecks, codeMap) => {
     unknown: requirementMap.filter((r) => r.status === "unknown").length,
     total: requirementMap.length,
   };
-  const penalty = open.reduce((s, f) => s + (SEVERITY_WEIGHT[f.severity] || 0), 0);
+  const health = codeHealth(open, opts.codeLines);
   return {
     text: codeMap?.summary || "",
     relevance: codeMap?.relevance ?? null,
@@ -368,7 +391,8 @@ const summarize = (findings, requirementMap, designChecks, codeMap) => {
     requirements: req,
     implementationPercent: req.total ? Math.round(((req.implemented + req.partial * 0.5) / req.total) * 100) : 0,
     designDeviations: designChecks.filter((d) => d.status !== "matches").length,
-    healthScore: Math.max(0, 100 - penalty),
+    healthScore: health.score,
+    health,
   };
 };
 
@@ -614,7 +638,8 @@ const runDevelopmentAnalysis = async (id, input) => {
           `This repository does not seem to implement the approved requirements (relevance ${Math.round(codeMap.relevance)}%). Check that the right repository is connected.`
         );
       }
-      const summary = summarize(findings, requirementMap, designChecks, codeMap);
+      const codeLines = files.filter((f) => !f.test).reduce((s, f) => s + (f.lines || 0), 0);
+      const summary = summarize(findings, requirementMap, designChecks, codeMap, { codeLines });
       await persist({ findings, requirementMap, designChecks, summary });
       return `${findings.length} findings, health ${summary.healthScore}`;
     });
@@ -647,6 +672,7 @@ module.exports = {
   runDevelopmentAnalysis,
   summarize,
   // exported for tests
+  codeHealth,
   mergeFindings,
   normalizeRequirementMap,
   codeMapDigest,

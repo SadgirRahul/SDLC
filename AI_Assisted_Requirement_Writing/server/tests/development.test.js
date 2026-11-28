@@ -212,9 +212,27 @@ test("summary counts open findings and scores health", () => {
   ];
   const s = summarize(findings, [{ status: "implemented" }, { status: "missing" }], [{ status: "deviates" }], { summary: "ok", relevance: 90 });
   assert.equal(s.openFindings, 1);
-  assert.equal(s.healthScore, 85);
+  assert.equal(s.healthScore, 40, "an open critical finding caps health at 40");
+  assert.equal(s.health.cappedByCritical, true);
   assert.equal(s.implementationPercent, 50);
   assert.equal(s.designDeviations, 1);
+});
+
+test("code health scales with code size and never collapses to 0 for a normal project", () => {
+  const { codeHealth } = require("../src/services/development/developmentPipeline");
+  const many = (severity, n) => Array.from({ length: n }, () => ({ severity }));
+  // 6 high, 33 medium, 78 low: weighted 135
+  const findings = [...many("high", 6), ...many("medium", 33), ...many("low", 78)];
+  const small = codeHealth(findings, 2000);
+  const large = codeHealth(findings, 8000);
+  assert.equal(small.weighted, 135);
+  assert.ok(large.score > small.score, "the same findings weigh less in a bigger codebase");
+  assert.equal(large.density, 16.9);
+  assert.equal(large.score, 60);
+  assert.equal(codeHealth([], 5000).score, 100);
+  assert.equal(codeHealth(many("low", 10), 5000).score, 97, "style issues barely move it");
+  assert.equal(codeHealth(many("high", 2), 300).density, 10, "tiny repos are treated as 1,000 lines");
+  assert.ok(codeHealth(many("medium", 400), 5000).score > 0);
 });
 
 test("schemas coerce sloppy review output", () => {

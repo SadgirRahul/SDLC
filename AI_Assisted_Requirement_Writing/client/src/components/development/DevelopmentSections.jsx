@@ -67,7 +67,18 @@ export const SummaryTab = ({ ctx }) => {
   return (
     <div className="flex flex-col gap-4">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Code health" value={s.healthScore} tone={healthTone} hint="100 minus weighted open findings" />
+        <Stat
+          label="Code health"
+          value={s.healthScore}
+          tone={healthTone}
+          hint={
+            s.health
+              ? s.health.cappedByCritical
+                ? "Capped at 40: critical findings are open"
+                : `${s.health.density} weighted findings per 1,000 lines`
+              : "Weighted open findings"
+          }
+        />
         <Stat label="Open findings" value={s.openFindings} hint={`${s.totalFindings} found in total`} />
         <Stat
           label="Requirements implemented"
@@ -80,7 +91,14 @@ export const SummaryTab = ({ ctx }) => {
 
       <div className="grid gap-4 lg:grid-cols-[240px_1fr]">
         <section className="flex items-center justify-center rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <Gauge value={s.healthScore} label="Code health" sublabel={`${s.openFindings} open findings`} size={220} />
+          <div className="flex flex-col items-center gap-2">
+            <Gauge value={s.healthScore} label="Code health" sublabel={`${s.openFindings} open findings`} size={220} />
+            {s.health ? (
+              <p className="max-w-[220px] text-center text-[11px] leading-4 text-slate-500" title="Severity weights: critical 10, high 5, medium 2, low 0.5. Health = 100 × e^(−density ÷ 33); any open critical finding caps it at 40.">
+                Open findings weighted by severity, per 1,000 lines of code ({s.health.codeLines.toLocaleString()} lines)
+              </p>
+            ) : null}
+          </div>
         </section>
         <Card title="Open findings by severity">
           <div className="flex h-8 w-full overflow-hidden rounded-lg bg-slate-100" role="img" aria-label="Open findings by severity">
