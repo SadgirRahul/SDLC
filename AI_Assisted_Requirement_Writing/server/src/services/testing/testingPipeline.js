@@ -481,6 +481,29 @@ const summarize = (doc, results, analyses, requirements) => {
   };
 };
 
+// Signs that a test could not run its code at all (missing package, failed import, no
+// interpreter), which is a CI-runner problem, not a bug in the application.
+const ENV_IN_OUTPUT = /ModuleNotFoundError|No module named|ImportError|Cannot find module|command not found|spawn\s+\S+\s+ENOENT|python3?: not found/i;
+const ENV_IN_EXPLANATION = /\b(PYTHONPATH|import errors?|failed to import|could not import|ModuleNotFound|not installed|missing (module|modules|dependenc\w*|packages?|librar\w*))\b/i;
+
+/**
+ * The AI sometimes labels a failure "code-bug" while its own explanation says the test could not
+ * import or start the code. Such failures are environment problems: they must not count as bugs
+ * (or block a release). Fixed rule, applied after the AI.
+ */
+const correctVerdict = (analysis, failure) => {
+  if (analysis.verdict !== "code-bug") return analysis;
+  const output = `${failure?.failureMessage || ""}`;
+  if (ENV_IN_OUTPUT.test(output) || ENV_IN_EXPLANATION.test(analysis.explanation || "")) {
+    return {
+      ...analysis,
+      verdict: "environment",
+      explanation: `${analysis.explanation} (Classified as an environment problem: the test could not load or start the code on the CI runner.)`,
+    };
+  }
+  return analysis;
+};
+
 const runOnGithub = async (id, input) => {
   const doc = await TestingSet.findById(id);
   if (!doc) return;
@@ -589,10 +612,11 @@ const runOnGithub = async (id, input) => {
                 ...(input.requirements.functional_requirements || []).map((r) => r.id),
                 ...(input.requirements.non_functional_requirements || []).map((r) => r.id),
               ]);
+              const failureById = new Map(failures.map((f) => [f.id, f]));
               analyses = out.analyses
                 .filter((a) => failureIds.has(a.testId))
                 .map((a) => ({
-                  ...a,
+                  ...correctVerdict(a, failureById.get(a.testId)),
                   relatedFindingId: a.relatedFindingId && findingIds.has(a.relatedFindingId) ? a.relatedFindingId : null,
                   requirementIds: cleanIds(a.requirementIds, validIds),
                 }));
@@ -626,6 +650,7 @@ const runOnGithub = async (id, input) => {
 };
 
 module.exports = {
+  correctVerdict,
   GENERATE_STEPS,
   RUN_STEPS,
   steps,

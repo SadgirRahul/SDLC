@@ -204,3 +204,12 @@ test("the AI fix prompt carries failures, triage and the instruction", () => {
   assert.match(p.user, /Use the real login route/);
   assert.match(p.system, /never weaken an assertion/);
 });
+
+test("a 'code-bug' whose output or explanation shows an import/environment failure becomes 'environment'", () => {
+  const { correctVerdict } = require("../src/services/testing/testingPipeline");
+  const a = (explanation) => ({ testId: "t", verdict: "code-bug", explanation });
+  assert.equal(correctVerdict(a("stdout was empty, likely PYTHONPATH not set so Python failed to import src.predict"), { failureMessage: 'Received string: ""' }).verdict, "environment");
+  assert.equal(correctVerdict(a("crashed"), { failureMessage: "ModuleNotFoundError: No module named 'torch'" }).verdict, "environment");
+  assert.equal(correctVerdict(a("The function returns 'REAL' instead of 'Likely Real'"), { failureMessage: "Expected: Likely Real" }).verdict, "code-bug");
+  assert.equal(correctVerdict({ ...a("x"), verdict: "test-bug" }, {}).verdict, "test-bug");
+});
