@@ -5,6 +5,8 @@ const isUpstreamLlmError = (message = "") => {
   return (
     m.includes("anthropic") ||
     m.includes("openrouter") ||
+    m.includes("gemini") ||
+    m.includes("ai provider") ||
     m.includes("api key") ||
     m.includes("timed out") ||
     m.includes("rate limit") ||

@@ -1,4 +1,3 @@
-const axios = require("axios");
 const fs = require("fs");
 const path = require("path");
 const dotenv = require("dotenv");
@@ -37,6 +36,18 @@ const getConfig = () => {
     pick("OPENROUTER_SITE_NAME", "AI Requirements Generator")
   ).trim();
 
+  // Gemini (Google AI Studio, free tier) is tried first when a key is set; OpenRouter is the backup.
+  const geminiApiKey = sanitizeToken(stripWrappingQuotes(String(pick("GEMINI_API_KEY", "")).trim()));
+  const geminiApiUrl = String(
+    pick("GEMINI_API_URL", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions")
+  ).trim();
+  const geminiModel = String(pick("GEMINI_MODEL", "gemini-3.5-flash")).trim();
+  const geminiFallbackModels = String(pick("GEMINI_FALLBACK_MODELS", "gemini-3.5-flash-lite"))
+    .split(",")
+    .map((m) => m.trim())
+    .filter(Boolean);
+  const geminiTimeoutMs = parseInt(String(pick("GEMINI_TIMEOUT_MS", "90000")));
+
   const requestTimeoutMs = parseInt(String(pick("AI_REQUEST_TIMEOUT_MS", "60000")));
   const maxTextLength = parseInt(String(pick("AI_MAX_TEXT_LENGTH", "12000")));
   const temperature = parseFloat(String(pick("AI_TEMPERATURE", "0.2")));
@@ -48,6 +59,11 @@ const getConfig = () => {
     openrouterFallbackModels,
     openrouterSiteUrl,
     openrouterSiteName,
+    geminiApiKey,
+    geminiApiUrl,
+    geminiModel,
+    geminiFallbackModels,
+    geminiTimeoutMs,
     requestTimeoutMs,
     maxTextLength,
     temperature,
@@ -58,8 +74,9 @@ const getConfig = () => {
  * Validates that all required environment variables are set.
  */
 const validateConfig = (cfg) => {
+  if (cfg.geminiApiKey && cfg.geminiModel) return;
   if (!cfg.openrouterApiKey) {
-    throw new Error("OPENROUTER_API_KEY is not set in environment variables");
+    throw new Error("No AI provider configured: set GEMINI_API_KEY or OPENROUTER_API_KEY in server/.env");
   }
   if (!cfg.openrouterModel) {
     throw new Error("OPENROUTER_MODEL is not set in environment variables");
@@ -337,7 +354,7 @@ const parseAIResponse = (content) => {
 };
 
 /**
- * Sends extracted document text to OpenRouter LLM and returns structured requirements.
+ * Sends extracted document text to the LLM (Gemini, then OpenRouter) and returns structured requirements.
  * @param {string} text - Extracted plain text from the uploaded document
  * @param {{ domain?: string }} [options]
  * @returns {Promise<{functional_requirements: Array, non_functional_requirements: Array}>}
@@ -348,53 +365,20 @@ const generateRequirements = async (text, options = {}) => {
 
   const { system, user } = buildPrompt(text, options);
 
-  console.log(`[aiService] Sending request to OpenRouter — model: ${cfg.openrouterModel}`);
   console.log(`[aiService] Text length: ${text.length} chars (max: ${cfg.maxTextLength})`);
 
-  let response;
-  try {
-    response = await axios.post(
-      cfg.openrouterApiUrl,
-      {
-        model: cfg.openrouterModel,
-        messages: [
-          { role: "system", content: system },
-          { role: "user", content: user },
-        ],
-        temperature: cfg.temperature,
-        response_format: { type: "json_object" },
-      },
-      {
-        timeout: cfg.requestTimeoutMs,
-        headers: {
-          Authorization: `Bearer ${cfg.openrouterApiKey}`,
-          "Content-Type": "application/json",
-          ...(cfg.openrouterSiteUrl && { "HTTP-Referer": cfg.openrouterSiteUrl }),
-          ...(cfg.openrouterSiteName && { "X-Title": cfg.openrouterSiteName }),
-        },
-      }
-    );
-  } catch (err) {
-    if (err.response) {
-      const status = err.response.status;
-      const detail = err.response.data?.error?.message || err.response.statusText;
-      throw new Error(`OpenRouter API error (${status}): ${detail}`);
-    }
-    if (err.code === "ECONNABORTED") {
-      throw new Error(`OpenRouter request timed out after ${cfg.requestTimeoutMs / 1000}s`);
-    }
-    throw new Error(`Failed to connect to OpenRouter: ${err.message}`);
-  }
-
-  const choice = response.data?.choices?.[0];
-  if (!choice) {
-    throw new Error("OpenRouter returned an empty response");
-  }
-
-  const content = choice.message?.content;
-  if (!content) {
-    throw new Error("OpenRouter response has no content");
-  }
+  // Lazy require: llm.js itself requires this module for getConfig.
+  const { postChat } = require("./llm");
+  const started = Date.now();
+  const { content, model } = await postChat(
+    cfg,
+    [
+      { role: "system", content: system },
+      { role: "user", content: user },
+    ],
+    { temperature: cfg.temperature, maxTokens: 8000, timeoutMs: Math.max(cfg.requestTimeoutMs, 180000) }
+  );
+  console.log(`[aiService] Requirements generated in ${Date.now() - started}ms (${model})`);
 
   const requirements = parseAIResponse(content);
 
@@ -425,39 +409,18 @@ it belongs to. Reply with ONLY a JSON object, no explanation:
 
 Text: ${sample}`;
 
-  let response;
+  const { postChat } = require("./llm");
+  let content = "";
   try {
-    response = await axios.post(
-      cfg.openrouterApiUrl,
-      {
-        model: cfg.openrouterModel,
-        messages: [{ role: "user", content: prompt }],
-        temperature: 0,
-        response_format: { type: "json_object" },
-      },
-      {
-        timeout: Math.min(cfg.requestTimeoutMs, 30000),
-        headers: {
-          Authorization: `Bearer ${cfg.openrouterApiKey}`,
-          "Content-Type": "application/json",
-          ...(cfg.openrouterSiteUrl && { "HTTP-Referer": cfg.openrouterSiteUrl }),
-          ...(cfg.openrouterSiteName && { "X-Title": cfg.openrouterSiteName }),
-        },
-      }
-    );
+    ({ content } = await postChat(cfg, [{ role: "user", content: prompt }], {
+      temperature: 0,
+      maxTokens: 400,
+      timeoutMs: 30000,
+      quick: true,
+    }));
   } catch (err) {
-    if (err.response) {
-      const status = err.response.status;
-      const detail = err.response.data?.error?.message || err.response.statusText;
-      throw new Error(`OpenRouter domain-check error (${status}): ${detail}`);
-    }
-    if (err.code === "ECONNABORTED") {
-      throw new Error("OpenRouter domain-check timed out");
-    }
-    throw new Error(`OpenRouter domain-check failed: ${err.message}`);
+    throw new Error(`AI domain-check failed: ${err.message}`);
   }
-
-  const content = response.data?.choices?.[0]?.message?.content || "";
   let parsed;
   try {
     parsed = JSON.parse(String(content).replace(/```json\n?/g, "").replace(/```\n?/g, "").trim());

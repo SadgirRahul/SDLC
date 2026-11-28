@@ -6,8 +6,8 @@ const { getConfig } = require("./aiService");
  *
  * callJson() sends a system + user prompt, expects a JSON object back, validates it
  * against a zod schema and, if parsing or validation fails, retries once with the
- * error fed back to the model. Throws an Error whose message starts with "OpenRouter"
- * for upstream failures, so callers can map those to HTTP 503.
+ * error fed back to the model. Providers: Gemini first (when GEMINI_API_KEY is set), then
+ * OpenRouter. Upstream errors start with the provider name, so callers can map them to 503.
  */
 
 const stripFences = (text = "") =>
@@ -32,81 +32,141 @@ const parseJsonObject = (text) => {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // Free models are often "busy" (429) or briefly unavailable (5xx): wait and try again.
 const RETRY_DELAYS_MS = [5000, 15000, 30000];
+const RETRYABLE = [408, 429, 500, 502, 503, 504];
+const PROVIDER_NAME = { gemini: "Gemini", openrouter: "OpenRouter" };
 
-/** One HTTP call. Throws Error with .status (HTTP code) for upstream errors. */
-const postOnce = async (cfg, messages, { temperature, maxTokens, timeoutMs, jsonMode, model }) => {
-  const primary = model || cfg.openrouterModel;
-  const fallbacks = (cfg.openrouterFallbackModels || []).filter((m) => m && m !== primary);
-  try {
-    const response = await axios.post(
-      cfg.openrouterApiUrl,
-      {
-        model: primary,
-        // OpenRouter fallback routing: tried in order if the main model is unavailable.
-        ...(fallbacks.length && { models: [primary, ...fallbacks] }),
+/**
+ * Ordered list of { provider, model } to try: Gemini models first (fast, free tier with a
+ * per-minute limit), then the OpenRouter models as an automatic backup.
+ */
+const buildChain = (cfg) => {
+  const chain = [];
+  if (cfg.geminiApiKey) {
+    for (const model of [cfg.geminiModel, ...(cfg.geminiFallbackModels || [])].filter(Boolean)) {
+      if (!chain.some((e) => e.provider === "gemini" && e.model === model)) chain.push({ provider: "gemini", model });
+    }
+  }
+  if (cfg.openrouterApiKey) {
+    for (const model of [cfg.openrouterModel, ...(cfg.openrouterFallbackModels || [])].filter(Boolean)) {
+      if (!chain.some((e) => e.provider === "openrouter" && e.model === model)) chain.push({ provider: "openrouter", model });
+    }
+  }
+  return chain;
+};
+
+const buildRequest = (cfg, entry, messages, { temperature, maxTokens, jsonMode }) => {
+  if (entry.provider === "gemini") {
+    return {
+      url: cfg.geminiApiUrl,
+      headers: { Authorization: `Bearer ${cfg.geminiApiKey}`, "Content-Type": "application/json" },
+      body: {
+        model: entry.model,
         messages,
         temperature,
-        max_tokens: maxTokens,
-        // Reasoning models can spend the whole token budget "thinking" and return no answer.
-        reasoning: { effort: "low" },
+        // Gemini counts its "thinking" in the output budget; output is free on this tier.
+        max_tokens: Math.max(maxTokens, 8192),
+        // Without this Gemini 3.x thinks for 10-15s even on small prompts.
+        reasoning_effort: "low",
         ...(jsonMode && { response_format: { type: "json_object" } }),
       },
-      {
-        timeout: timeoutMs,
-        headers: {
-          Authorization: `Bearer ${cfg.openrouterApiKey}`,
-          "Content-Type": "application/json",
-          ...(cfg.openrouterSiteUrl && { "HTTP-Referer": cfg.openrouterSiteUrl }),
-          ...(cfg.openrouterSiteName && { "X-Title": cfg.openrouterSiteName }),
-        },
-      }
-    );
+    };
+  }
+  const fallbacks = (cfg.openrouterFallbackModels || []).filter((m) => m && m !== entry.model);
+  return {
+    url: cfg.openrouterApiUrl,
+    headers: {
+      Authorization: `Bearer ${cfg.openrouterApiKey}`,
+      "Content-Type": "application/json",
+      ...(cfg.openrouterSiteUrl && { "HTTP-Referer": cfg.openrouterSiteUrl }),
+      ...(cfg.openrouterSiteName && { "X-Title": cfg.openrouterSiteName }),
+    },
+    body: {
+      model: entry.model,
+      // OpenRouter fallback routing: tried in order if the main model is unavailable.
+      ...(fallbacks.length && { models: [entry.model, ...fallbacks] }),
+      messages,
+      temperature,
+      max_tokens: maxTokens,
+      // Reasoning models can spend the whole token budget "thinking" and return no answer.
+      reasoning: { effort: "low" },
+      ...(jsonMode && { response_format: { type: "json_object" } }),
+    },
+  };
+};
+
+/** One HTTP call. Throws Error with .status (HTTP code) for upstream errors. */
+const postOnce = async (cfg, entry, messages, { temperature, maxTokens, timeoutMs, jsonMode }) => {
+  const name = PROVIDER_NAME[entry.provider];
+  const req = buildRequest(cfg, entry, messages, { temperature, maxTokens, jsonMode });
+  try {
+    const response = await axios.post(req.url, req.body, { timeout: timeoutMs, headers: req.headers });
     const choice = response.data?.choices?.[0];
     const content = choice?.message?.content;
     if (!content) {
       const usage = response.data?.usage || {};
-      const why = `finish=${choice?.finish_reason || "?"}, model=${response.data?.model || primary}, tokens=${usage.completion_tokens ?? "?"}` +
+      const why = `finish=${choice?.finish_reason || "?"}, model=${response.data?.model || entry.model}, tokens=${usage.completion_tokens ?? "?"}` +
         (usage.completion_tokens_details?.reasoning_tokens ? ` (reasoning ${usage.completion_tokens_details.reasoning_tokens})` : "");
-      throw Object.assign(new Error(`OpenRouter returned an empty response (${why})`), { status: 502, empty: true });
+      throw Object.assign(new Error(`${name} returned an empty response (${why})`), { status: 502, empty: true });
     }
-    return { content, model: response.data?.model || primary };
+    return { content, model: response.data?.model || entry.model };
   } catch (err) {
     if (err.response) {
-      const detail = err.response.data?.error?.message || err.response.statusText;
-      throw Object.assign(new Error(`OpenRouter API error (${err.response.status}): ${detail}`), { status: err.response.status });
+      const data = Array.isArray(err.response.data) ? err.response.data[0] : err.response.data;
+      const detail = String(data?.error?.message || err.response.statusText || "").slice(0, 300);
+      throw Object.assign(new Error(`${name} API error (${err.response.status}): ${detail}`), { status: err.response.status });
     }
-    if (err.code === "ECONNABORTED") throw Object.assign(new Error(`OpenRouter request timed out after ${timeoutMs / 1000}s`), { status: 504 });
-    if (String(err.message).startsWith("OpenRouter")) throw err;
-    throw Object.assign(new Error(`Failed to connect to OpenRouter: ${err.message}`), { status: 503 });
+    if (err.code === "ECONNABORTED" || /timeout/i.test(err.message || "")) {
+      throw Object.assign(new Error(`${name} request timed out after ${Math.round(timeoutMs / 1000)}s`), { status: 504 });
+    }
+    if (err.status) throw err;
+    throw Object.assign(new Error(`Failed to connect to ${name}: ${err.message}`), { status: 503 });
   }
 };
 
-/** HTTP call with retries for busy/unavailable providers, and a fallback for providers without JSON mode. */
-const postChat = async (cfg, messages, opts) => {
+/**
+ * HTTP call across the provider chain.
+ * - Gemini: any failure (rate limit, overload, timeout, bad model) moves straight to the next
+ *   entry; its free tier limits are per minute, so waiting would be slower than switching.
+ * - OpenRouter: retries busy/unavailable models with growing delays, as before.
+ * - A 400 about response_format turns JSON mode off once (the prompt already demands JSON).
+ */
+const postChat = async (cfg, messages, opts = {}) => {
+  const chain = buildChain(cfg);
+  if (!chain.length) throw new Error("No AI provider configured: set GEMINI_API_KEY or OPENROUTER_API_KEY in server/.env");
   let jsonMode = true;
-  // After a failed attempt, the next one starts from the next model in the list, so a model
-  // that keeps returning empty answers doesn't use up all the retries.
-  const order = [cfg.openrouterModel, ...(cfg.openrouterFallbackModels || [])].filter(Boolean);
-  let modelIndex = 0;
-  for (let attempt = 0; ; attempt++) {
+  let index = 0;
+  let routerRetries = 0;
+  let lastErr;
+  while (index < chain.length) {
+    const entry = chain[index];
+    const timeoutMs = entry.provider === "gemini" ? Math.min(opts.timeoutMs || cfg.geminiTimeoutMs, cfg.geminiTimeoutMs || 90000) : opts.timeoutMs;
     try {
-      return await postOnce(cfg, messages, { ...opts, jsonMode, model: order[Math.min(modelIndex, order.length - 1)] });
+      return await postOnce(cfg, entry, messages, { ...opts, timeoutMs, jsonMode });
     } catch (err) {
-      // Some free providers reject response_format; the prompt already demands JSON.
+      lastErr = err;
       if (jsonMode && err.status === 400 && /response_format|json/i.test(err.message)) {
         jsonMode = false;
         continue;
       }
-      const retryable = [408, 429, 500, 502, 503, 504].includes(err.status);
-      // 402 = out of credit: retrying cannot help.
-      if (!retryable || attempt >= RETRY_DELAYS_MS.length) throw err;
-      if (attempt >= 1 || err.empty) modelIndex += 1;
-      console.warn(
-        `[llm] ${err.message}. Retrying in ${RETRY_DELAYS_MS[attempt] / 1000}s with ${order[Math.min(modelIndex, order.length - 1)]}`
-      );
-      await sleep(RETRY_DELAYS_MS[attempt]);
+      const next = chain[index + 1];
+      if (entry.provider === "gemini") {
+        if (!next) throw err;
+        console.warn(`[llm] ${err.message}. Switching to ${PROVIDER_NAME[next.provider]} ${next.model}`);
+        index += 1;
+        if (next.provider === "gemini" && err.status === 429) await sleep(1000);
+        continue;
+      }
+      // OpenRouter. 402 = out of credit, 401/403 = bad key: retrying cannot help.
+      if (!RETRYABLE.includes(err.status) || routerRetries >= RETRY_DELAYS_MS.length || opts.quick) throw err;
+      const delay = RETRY_DELAYS_MS[routerRetries];
+      // After a failed retry (or an empty answer) move on to the next OpenRouter model.
+      if ((routerRetries >= 1 || err.empty) && next) index += 1;
+      routerRetries += 1;
+      console.warn(`[llm] ${err.message}. Retrying in ${delay / 1000}s with ${chain[index].model}`);
+      await sleep(delay);
     }
   }
+  throw lastErr;
 };
 
 const formatZodError = (error) =>
@@ -127,8 +187,6 @@ const formatZodError = (error) =>
  */
 const callJson = async ({ system, user, schema, label = "llm", temperature = 0.2, maxTokens = 4000, timeoutMs }) => {
   const cfg = getConfig();
-  if (!cfg.openrouterApiKey) throw new Error("OPENROUTER_API_KEY is not set in environment variables");
-  if (!cfg.openrouterModel) throw new Error("OPENROUTER_MODEL is not set in environment variables");
   // Large free models can take 1-2 minutes on long prompts.
   const timeout = timeoutMs || Math.max(cfg.requestTimeoutMs, 180000);
 
@@ -167,4 +225,4 @@ const callJson = async ({ system, user, schema, label = "llm", temperature = 0.2
   throw new Error(`AI returned an invalid ${label} response: ${lastProblem}`);
 };
 
-module.exports = { callJson, parseJsonObject };
+module.exports = { callJson, parseJsonObject, postChat, buildChain };
