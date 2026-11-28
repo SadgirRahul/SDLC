@@ -34,7 +34,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+          if [ -f requirements.txt ]; then pip install -r requirements.txt || echo "::warning::Some requirements failed to install; running tests anyway"; fi
           pip install pytest==8.3.3 pytest-json-report==1.5.0
       - name: Run generated tests
         run: python -m pytest ${TEST_DIR.python} --json-report --json-report-file=${RESULTS_FILE} -q || true
@@ -67,7 +67,10 @@ jobs:
         with:
           node-version: 20
       - name: Install dependencies
-        run: npm ci || npm install
+        # Repositories without a root package.json (e.g. Python + a sub-folder app) still get the test tools.
+        run: |
+          if [ -f package.json ]; then npm ci || npm install || echo "::warning::Dependency install failed; running tests anyway"
+          else echo '{"private":true}' > package.json; fi
 ${extras.length ? `      - name: Install test tools\n        run: npm install --no-save ${extras.join(" ")}\n` : ""}      - name: Run generated tests
         run: ${jest} ${TEST_DIR.javascript} --json --outputFile=${RESULTS_FILE} --testLocationInResults --ci || true
       - uses: actions/upload-artifact@v4
