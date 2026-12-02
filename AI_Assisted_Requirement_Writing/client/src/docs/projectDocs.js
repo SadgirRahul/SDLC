@@ -430,7 +430,7 @@ export const testBody = (data, o = 0) => {
     h(1, "6 Static analysis summary", o),
     ...(dev
       ? [
-          p(`Code review ${statusOf(dev)} of commit ${dev.commit?.sha?.slice(0, 7) || ""}. Code health score: ${dev.summary?.healthScore ?? "—"}/100.`),
+          p(`Code review ${statusOf(dev)} of commit ${dev.commit?.sha?.slice(0, 7) || ""}. Open findings: ${dev.summary?.openFindings ?? "—"}.`),
           table(["Critical", "High", "Medium", "Low"], [[sev.critical || 0, sev.high || 0, sev.medium || 0, sev.low || 0].map(String)]),
           h(2, "6.1 Critical and high findings", o),
           table(

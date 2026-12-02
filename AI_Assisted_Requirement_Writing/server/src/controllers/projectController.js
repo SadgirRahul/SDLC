@@ -198,7 +198,12 @@ const withMetrics = (phases, s) => {
   const metric = {
     requirements: reqCount != null ? { value: reqCount, label: "requirements" } : null,
     design: s.designApproved?.coverage?.percent != null ? { value: `${s.designApproved.coverage.percent}%`, label: "coverage" } : null,
-    development: s.devApproved?.summary?.healthScore != null ? { value: s.devApproved.summary.healthScore, label: "code health", tone: s.devApproved.summary.healthScore >= 80 ? "good" : s.devApproved.summary.healthScore >= 50 ? "warn" : "bad" } : null,
+    development: s.devApproved?.summary?.openFindings != null
+      ? (() => {
+          const sev = s.devApproved.summary.bySeverity || {};
+          return { value: s.devApproved.summary.openFindings, label: "open findings", tone: sev.critical ? "bad" : sev.high ? "warn" : "good" };
+        })()
+      : null,
     testing: s.testApproved?.summary?.passRate != null ? { value: `${s.testApproved.summary.passRate}%`, label: "tests pass", tone: s.testApproved.summary.passRate >= 90 ? "good" : s.testApproved.summary.passRate >= 60 ? "warn" : "bad" } : null,
     deployment: s.deployApproved?.readiness?.decision
       ? {
@@ -222,7 +227,7 @@ const loadPhaseState = async (projectId) => {
     DevelopmentSet.findOne({ project: projectId, status: "draft" }).select("generation.status"),
     DevelopmentSet.findOne({ project: projectId, status: "approved" })
       .sort({ version: -1 })
-      .select("version requirementsVersion designVersion summary.healthScore summary.openFindings"),
+      .select("version requirementsVersion designVersion summary.bySeverity summary.openFindings"),
     TestingSet.findOne({ project: projectId, status: "draft" }).select("generation.status run.status"),
     TestingSet.findOne({ project: projectId, status: "approved" }).sort({ version: -1 }).select("version developmentVersion summary.passRate summary.executed"),
     DeploymentSet.findOne({ project: projectId, status: "draft" }).select("generation.status"),
@@ -277,7 +282,7 @@ const listProjects = handle(async (req, res) => {
     .lean();
 
   const devs = await DevelopmentSet.find({ project: { $in: ids }, status: { $in: ["draft", "approved"] } })
-    .select("project status version requirementsVersion designVersion generation.status summary.healthScore summary.openFindings")
+    .select("project status version requirementsVersion designVersion generation.status summary.bySeverity summary.openFindings")
     .lean();
 
   const testSets = await TestingSet.find({ project: { $in: ids }, status: { $in: ["draft", "approved"] } })

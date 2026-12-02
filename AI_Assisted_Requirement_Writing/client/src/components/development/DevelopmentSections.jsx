@@ -3,7 +3,6 @@ import { AlertTriangle, BadgeCheck, Bot, CheckCircle2, CircleDashed, Columns3, E
 import FindingCard, { SEVERITY_STYLE, SourceBadge } from "./FindingCard";
 import ReqChips from "../design/ReqChips";
 
-import Gauge from "../visual/Gauge";
 
 import CodeHeatmap from "../visual/CodeHeatmap";
 
@@ -62,24 +61,16 @@ const Stat = ({ label, value, tone = "text-slate-900", hint }) => (
 export const SummaryTab = ({ ctx }) => {
   const s = ctx.set.summary;
   if (!s) return <Card><p className="text-sm text-slate-500">No results yet.</p></Card>;
-  const healthTone = s.healthScore >= 80 ? "text-emerald-600" : s.healthScore >= 50 ? "text-amber-600" : "text-red-600";
   const req = s.requirements;
   return (
     <div className="flex flex-col gap-4">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat
-          label="Code health"
-          value={s.healthScore}
-          tone={healthTone}
-          hint={
-            s.health
-              ? s.health.cappedByCritical
-                ? "Capped at 40: critical findings are open"
-                : `${s.health.density} weighted findings per 1,000 lines`
-              : "Weighted open findings"
-          }
+          label="Open findings"
+          value={s.openFindings}
+          tone={s.bySeverity.critical ? "text-red-600" : s.bySeverity.high ? "text-amber-600" : undefined}
+          hint={`${s.totalFindings} found in total`}
         />
-        <Stat label="Open findings" value={s.openFindings} hint={`${s.totalFindings} found in total`} />
         <Stat
           label="Requirements implemented"
           value={`${s.implementationPercent}%`}
@@ -89,17 +80,7 @@ export const SummaryTab = ({ ctx }) => {
         <Stat label="Design deviations" value={s.designDeviations} tone={s.designDeviations ? "text-amber-600" : "text-emerald-600"} hint="vs approved design" />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[240px_1fr]">
-        <section className="flex items-center justify-center rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="flex flex-col items-center gap-2">
-            <Gauge value={s.healthScore} label="Code health" sublabel={`${s.openFindings} open findings`} size={220} />
-            {s.health ? (
-              <p className="max-w-[220px] text-center text-[11px] leading-4 text-slate-500" title="Severity weights: critical 10, high 5, medium 2, low 0.5. Health = 100 × e^(−density ÷ 33); any open critical finding caps it at 40.">
-                Open findings weighted by severity, per 1,000 lines of code ({s.health.codeLines.toLocaleString()} lines)
-              </p>
-            ) : null}
-          </div>
-        </section>
+      <div className="grid gap-4">
         <Card title="Open findings by severity">
           <div className="flex h-8 w-full overflow-hidden rounded-lg bg-slate-100" role="img" aria-label="Open findings by severity">
             {["critical", "high", "medium", "low"].map((sev) =>
