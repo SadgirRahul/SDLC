@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ErrorBanner, FailedSteps } from "../../components/ErrorNotice";
 import { AlertTriangle, Bot, Bug, CheckCircle2, Download, FolderGit2, Layers, Loader2, Plus, Sparkles, Wrench, X, XCircle } from "lucide-react";
 import { BoardTab, InsightsTab, RecommendationsTab } from "../../components/maintenance/MaintenanceSections";
 import {
@@ -174,16 +175,7 @@ const MaintenancePhase = ({ project, onProjectChange }) => {
         </div>
       </div>
 
-      {(error || loadError) && (
-        <div className="flex items-center justify-between gap-3 border-b border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 sm:px-8" role="alert">
-          <span className="inline-flex items-center gap-2">
-            <AlertTriangle size={16} className="shrink-0" /> {error || loadError}
-          </span>
-          <button type="button" onClick={() => setError("")} aria-label="Dismiss error">
-            <X size={14} />
-          </button>
-        </div>
-      )}
+      {(error || loadError) && <ErrorBanner message={error || loadError} onDismiss={() => setError("")} />}
       {notice ? (
         <div className="flex items-center justify-between gap-3 border-b border-emerald-200 bg-emerald-50 px-4 py-2 text-sm text-emerald-800 sm:px-8" role="status">
           <span className="inline-flex items-center gap-2">

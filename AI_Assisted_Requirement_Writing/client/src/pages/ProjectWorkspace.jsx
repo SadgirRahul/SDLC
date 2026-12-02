@@ -5,6 +5,7 @@ import LifecyclePipeline from "../components/visual/LifecyclePipeline";
 import OverviewPhase from "./phases/OverviewPhase";
 import AppHeader from "../components/AppHeader";
 import ExportMenu from "../components/ExportMenu";
+import NextStep from "../components/NextStep";
 import { PHASES, isPhaseOpen } from "./phases/phaseMeta";
 import RequirementsPhase from "./phases/RequirementsPhase";
 import PhasePlaceholder from "./phases/PhasePlaceholder";
@@ -74,6 +75,7 @@ const ProjectWorkspace = () => {
       <div className="flex flex-1 flex-col">
         <div className="min-w-0 flex-1">
           <LifecyclePipeline project={project} active={phase} />
+          <NextStep project={project} phase={phase} />
           {phase === "overview" ? (
             <OverviewPhase project={project} />
           ) : phase === "requirements" ? (

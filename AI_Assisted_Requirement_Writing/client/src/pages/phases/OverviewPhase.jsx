@@ -118,50 +118,101 @@ const COLUMNS = [
   { key: "issues", label: "Issues", Icon: Wrench, hint: "open maintenance issues" },
 ];
 
-const Chain = ({ row, projectId }) => (
-  <section className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-    <div className="flex flex-wrap items-center gap-2">
-      <ReqChips ids={[row.id]} />
-      <span className="text-sm font-semibold text-slate-900">{row.description}</span>
-    </div>
-    <ol className="grid gap-2 md:grid-cols-5">
-      {[
-        { phase: "requirements", label: "Requirement", Icon: ClipboardList, tone: "good", lines: [`${row.priority} priority`, row.type] },
-        { phase: "design", label: "Design", Icon: PenTool, tone: cells(row)[0].tone, lines: row.design?.elements?.length ? row.design.elements.slice(0, 5) : ["No concrete design element"] },
-        {
-          phase: "development",
-          label: "Code",
-          Icon: Code2,
-          tone: cells(row)[1].tone === "good" && cells(row)[2].tone !== "good" ? cells(row)[2].tone : cells(row)[1].tone,
-          lines: [...(row.code?.files?.length ? row.code.files.slice(0, 3) : [row.code?.status === "missing" ? "Not implemented" : "No files linked"]), ...(row.findings?.titles || []).slice(0, 2).map((t) => `⚠ ${t}`)],
-        },
-        {
-          phase: "testing",
-          label: "Tests",
-          Icon: FlaskConical,
-          tone: cells(row)[3].tone,
-          lines: row.tests ? [`${row.tests.passed} passed · ${row.tests.failed} failed`, row.tests.cases?.length ? `Cases: ${row.tests.cases.join(", ")}` : "No acceptance case"] : ["Not tested yet"],
-        },
-        { phase: "maintenance", label: "Release & issues", Icon: Rocket, tone: row.blocker ? "bad" : row.issues.open ? "warn" : "good", lines: [row.blocker ? "Blocks the release" : "Not blocking", `${row.issues.open} open issue(s)`, ...(row.issues.titles || []).slice(0, 2)] },
-      ].map((step, i, list) => (
-        <li key={step.label} className="relative flex flex-col gap-1.5 rounded-lg border border-slate-200 p-3">
-          <Link to={`/projects/${projectId}/${step.phase}`} className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500 no-underline hover:text-[#185fa5]">
-            <span className={`flex h-6 w-6 items-center justify-center rounded-full ${CELL[step.tone]}`}>
-              <step.Icon size={13} />
-            </span>
-            {step.label}
-          </Link>
-          {step.lines.map((l, n) => (
-            <span key={n} className="break-words text-xs text-slate-700">
-              {l}
-            </span>
+const STATUS_WORD = { good: "OK", warn: "Needs attention", bad: "Problem", none: "No data" };
+
+/** One plain sentence: where this requirement stands across the lifecycle. */
+const storyOf = (r) => {
+  const parts = [];
+  if (r.design) parts.push(r.design.status === "covered" ? `designed (${r.design.count} element${r.design.count === 1 ? "" : "s"})` : "not covered by the design");
+  if (r.code) parts.push({ implemented: "implemented", partial: "only partly implemented", missing: "not implemented" }[r.code.status] || "not yet checked in code");
+  if (r.tests) parts.push({ passing: "tests pass", failing: "tests fail", manual: "needs a manual test", untested: "has no test" }[r.tests.status] || "not tested");
+  if (r.blocker) parts.push("blocks the release");
+  if (r.issues.open) parts.push(`${r.issues.open} open issue${r.issues.open === 1 ? "" : "s"}`);
+  const text = parts.length ? parts.join(" → ") : "not traced yet";
+  return text.charAt(0).toUpperCase() + text.slice(1) + ".";
+};
+
+const Chain = ({ row, rows, onSelect, projectId, versions }) => {
+  const idx = rows.findIndex((r) => r.id === row.id);
+  const c = cells(row);
+  const steps = [
+    { phase: "requirements", label: "Requirement", Icon: ClipboardList, tone: "good", version: versions.requirements, lines: [`${row.priority} priority · ${row.type}`, row.description] },
+    { phase: "design", label: "Design", Icon: PenTool, tone: c[0].tone, version: versions.design, lines: row.design?.elements?.length ? row.design.elements.slice(0, 6) : [row.design ? "No concrete design element covers it" : "Design not available"] },
+    {
+      phase: "development",
+      label: "Code",
+      Icon: Code2,
+      tone: c[1].tone === "good" && c[2].tone !== "good" ? c[2].tone : c[1].tone,
+      version: versions.development,
+      lines: [
+        ...(row.code?.files?.length ? row.code.files.slice(0, 4) : [row.code?.status === "missing" ? "Not implemented" : row.code ? "No files linked" : "Not reviewed yet"]),
+        ...(row.code?.gaps ? [`Gap: ${row.code.gaps}`] : []),
+        ...(row.findings?.titles || []).slice(0, 2).map((t) => `⚠ ${t}`),
+      ],
+    },
+    {
+      phase: "testing",
+      label: "Tests",
+      Icon: FlaskConical,
+      tone: c[3].tone,
+      version: versions.testing,
+      lines: row.tests ? [`${row.tests.passed} passed · ${row.tests.failed} failed`, row.tests.cases?.length ? `Cases: ${row.tests.cases.slice(0, 6).join(", ")}` : "No acceptance case"] : ["Not tested yet"],
+    },
+    { phase: "deployment", label: "Release", Icon: Rocket, tone: row.blocker == null ? "none" : row.blocker ? "bad" : "good", version: versions.deployment, lines: [row.blocker == null ? "Not assessed yet" : row.blocker ? "Named in a release blocker" : "Not blocking the release"] },
+    { phase: "maintenance", label: "Issues", Icon: Wrench, tone: row.issues.open ? "warn" : "good", lines: [`${row.issues.open} open · ${row.issues.total} total`, ...(row.issues.titles || []).slice(0, 3)] },
+  ];
+  return (
+    <section id="trace-chain" className="flex flex-col gap-3 rounded-xl border-2 border-[#185fa5]/30 bg-white p-4 shadow-sm">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="text-sm font-semibold text-slate-900">Follow one requirement</h2>
+        <select
+          aria-label="Choose a requirement"
+          value={row.id}
+          onChange={(e) => onSelect(e.target.value)}
+          className="max-w-full rounded-md border border-slate-300 bg-white px-2 py-1 text-sm text-slate-800"
+        >
+          {rows.map((r) => (
+            <option key={r.id} value={r.id}>
+              {r.health === "good" ? "● " : r.health === "warn" ? "▲ " : "✖ "}
+              {r.id} · {r.description.length > 70 ? `${r.description.slice(0, 67)}…` : r.description}
+            </option>
           ))}
-          {i < list.length - 1 ? <ArrowRight size={14} className="absolute -right-2.5 top-4 hidden text-slate-300 md:block" /> : null}
-        </li>
-      ))}
-    </ol>
-  </section>
-);
+        </select>
+        <span className="ml-auto flex items-center gap-1">
+          <button type="button" disabled={idx <= 0} onClick={() => onSelect(rows[idx - 1].id)} className="rounded-md border border-slate-200 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40">
+            ← Previous
+          </button>
+          <button type="button" disabled={idx >= rows.length - 1} onClick={() => onSelect(rows[idx + 1].id)} className="rounded-md border border-slate-200 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40">
+            Next →
+          </button>
+        </span>
+      </div>
+      <p className={`rounded-lg px-3 py-2 text-sm font-medium ${row.health === "good" ? "bg-emerald-50 text-emerald-900" : row.health === "warn" ? "bg-amber-50 text-amber-900" : "bg-red-50 text-red-900"}`}>
+        <ReqChips ids={[row.id]} /> {storyOf(row)}
+      </p>
+      <ol className="grid gap-2 md:grid-cols-3 xl:grid-cols-6">
+        {steps.map((step, i, list) => (
+          <li key={step.label} className="relative flex flex-col gap-1.5 rounded-lg border border-slate-200 p-3">
+            <Link to={`/projects/${projectId}/${step.phase}`} className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500 no-underline hover:text-[#185fa5]">
+              <span className={`flex h-6 w-6 items-center justify-center rounded-full ${CELL[step.tone]}`}>
+                <step.Icon size={13} />
+              </span>
+              {step.label}
+              {step.version ? <span className="font-normal normal-case text-slate-400">v{step.version}</span> : null}
+            </Link>
+            <span className={`self-start rounded px-1.5 py-0.5 text-[10px] font-semibold ${CELL[step.tone]}`}>{STATUS_WORD[step.tone]}</span>
+            {step.lines.map((l, n) => (
+              <span key={n} className="break-words text-xs text-slate-700">
+                {l}
+              </span>
+            ))}
+            {i < list.length - 1 ? <ArrowRight size={14} className="absolute -right-2.5 top-4 z-10 hidden text-slate-300 xl:block" /> : null}
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+};
 
 const OverviewPhase = ({ project }) => {
   const [data, setData] = useState(null);
@@ -211,6 +262,8 @@ const OverviewPhase = ({ project }) => {
           </p>
         </div>
       </div>
+
+      {row ? <Chain row={row} rows={data.rows} onSelect={setSelected} projectId={project.id} versions={data.versions} /> : null}
 
       <div className="grid gap-4 lg:grid-cols-[260px_1fr]">
         <section className="flex flex-col items-center gap-2 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -288,7 +341,7 @@ const OverviewPhase = ({ project }) => {
             </thead>
             <tbody>
               {data.rows.map((r) => (
-                <tr key={r.id} onClick={() => setSelected(r.id)} className={`cursor-pointer ${selected === r.id ? "outline outline-2 outline-[#185fa5]" : ""}`}>
+                <tr key={r.id} onClick={() => { setSelected(r.id); document.getElementById("trace-chain")?.scrollIntoView({ behavior: "smooth", block: "center" }); }} className={`cursor-pointer ${selected === r.id ? "outline outline-2 outline-[#185fa5]" : ""}`}>
                   <td className="rounded-l-md bg-slate-50 px-2 py-1.5">
                     <span className={`mr-1 inline-block h-2 w-2 rounded-full ${r.health === "good" ? "bg-emerald-500" : r.health === "warn" ? "bg-amber-400" : "bg-red-500"}`} />
                     <span className="font-mono font-semibold text-slate-700">{r.id}</span>
@@ -308,7 +361,6 @@ const OverviewPhase = ({ project }) => {
         </div>
       </section>
 
-      {row ? <Chain row={row} projectId={project.id} /> : null}
     </div>
   );
 };

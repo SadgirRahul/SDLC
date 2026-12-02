@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { ResponsiveContainer, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar, Tooltip } from "recharts";
+import { Link } from "react-router-dom";
 import Gauge from "../visual/Gauge";
 import { AlertOctagon, AlertTriangle, Bot, Check, CheckCircle2, ChevronDown, ChevronRight, Copy, Download, ExternalLink, FileCode2, Info, Loader2, ShieldAlert, XCircle } from "lucide-react";
 
@@ -42,17 +43,42 @@ const CATEGORY_LABEL = { codeReview: "Code review", testing: "Testing", security
 const scoreTone = (n) => (n >= 80 ? "bg-emerald-500" : n >= 50 ? "bg-amber-500" : "bg-red-500");
 
 // ─── Readiness ─────────────────────────────────────────────────────────
+/** A plain-language fix for each kind of blocker; configuration checks carry their own. */
+const fixFor = (b, checks) => {
+  if (b.source === "Configuration check") {
+    const c = (checks || []).find((x) => x.title === b.title);
+    return { text: c?.fix || "Fix the file named in the Checks tab, then re-assess.", tab: "checks", cta: "Open the check" };
+  }
+  if (b.source === "Dependency audit") return { text: "Upgrade the vulnerable packages to the fixed versions, commit, then re-assess.", tab: "dependencies", cta: "See the packages" };
+  if (b.source === "Testing") return { text: "Fix the code behind the failing tests (the Testing phase shows which cases fail), push, re-run the tests and approve them.", to: "testing", cta: "Open Testing" };
+  if (/not implemented/i.test(b.title)) return { text: "Implement the requirement in the repository, push, then re-analyse in the Development phase.", to: "development", cta: "Open Development" };
+  return { text: "Fix or dismiss the critical findings in the Development phase, push, re-analyse and approve the review.", to: "development", cta: "Open Development" };
+};
+
+const FixLink = ({ ctx, fix }) =>
+  fix.tab ? (
+    <button type="button" onClick={() => ctx.setTab?.(fix.tab)} className="text-xs font-semibold text-[#185fa5] hover:underline">
+      {fix.cta} →
+    </button>
+  ) : (
+    <Link to={`/projects/${ctx.projectId}/${fix.to}`} className="text-xs font-semibold text-[#185fa5] no-underline hover:underline">
+      {fix.cta} →
+    </Link>
+  );
+
 export const ReadinessTab = ({ ctx }) => {
   const r = ctx.set.readiness;
   if (!r) return <Card><p className="text-sm text-slate-500">The readiness assessment did not complete.</p></Card>;
   const d = DECISION[r.decision];
+  const checks = ctx.set.checks || [];
+  const count = (st) => checks.filter((c) => c.status === st && !(ctx.set.overrides || {})[c.id]).length;
   return (
     <div className="flex flex-col gap-4">
       <section className={`flex flex-wrap items-center gap-5 rounded-xl border-2 px-5 py-5 ${d.ring}`}>
         <span className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-lg font-bold ${d.style}`}>
           <d.Icon size={20} /> {d.label}
         </span>
-        <div className="flex flex-col">
+        <div className="flex min-w-0 flex-1 flex-col">
           <span className="text-base font-semibold text-slate-900">{d.text}</span>
           <span className="text-sm text-slate-600">
             Readiness score <strong className="tabular-nums">{r.score}/100</strong> (GO needs ≥ {r.threshold}, no blockers and no open high-severity issues).
@@ -64,61 +90,32 @@ export const ReadinessTab = ({ ctx }) => {
             </button>
           ) : null}
         </div>
+        <Gauge value={r.score} label="" sublabel="" bands={[50, r.threshold]} size={130} />
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-[280px_1fr]">
-        <section className="flex flex-col items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <Gauge value={r.score} label="Readiness" sublabel={`GO needs ≥ ${r.threshold}`} bands={[50, r.threshold]} size={250} />
-          <span className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-sm font-bold ${d.style}`}>
-            <d.Icon size={15} /> {d.label}
-          </span>
-        </section>
-        <Card title="Category scores">
-          <div className="grid items-center gap-4 md:grid-cols-[1fr_1fr]">
-            <div className="h-[220px]">
-              <ResponsiveContainer>
-                <RadarChart data={Object.entries(r.categories).map(([k, v]) => ({ axis: CATEGORY_LABEL[k], value: v }))} outerRadius="70%">
-                  <PolarGrid stroke="#e2e8f0" />
-                  <PolarAngleAxis dataKey="axis" tick={{ fontSize: 11, fill: "#475569" }} />
-                  <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />
-                  <Radar dataKey="value" stroke={r.decision === "no-go" ? "#dc2626" : r.decision === "go" ? "#059669" : "#d97706"} fill={r.decision === "no-go" ? "#dc2626" : r.decision === "go" ? "#059669" : "#d97706"} fillOpacity={0.3} />
-                  <Tooltip />
-                </RadarChart>
-              </ResponsiveContainer>
-            </div>
-            <div className="flex flex-col gap-3">
-              {Object.entries(r.categories).map(([k, v]) => (
-                <div key={k} className="flex flex-col gap-1">
-                  <div className="flex justify-between text-sm">
-                    <span className="text-slate-700">
-                      {CATEGORY_LABEL[k]} <span className="text-xs text-slate-400">· weight {Math.round(r.weights[k] * 100)}%</span>
-                    </span>
-                    <span className="font-semibold tabular-nums text-slate-900">{v}</span>
-                  </div>
-                  <div className="h-2 overflow-hidden rounded-full bg-slate-100">
-                    <div className={`h-full ${scoreTone(v)}`} style={{ width: `${v}%` }} />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </Card>
-      </div>
-
-      <Card title={`Blockers (${r.blockers.length})`}>
+      <Card title={r.blockers.length ? `Fix these first (${r.blockers.length} blocker${r.blockers.length === 1 ? "" : "s"})` : "Blockers"}>
         {r.blockers.length ? (
-          <ul className="flex flex-col gap-2">
-            {r.blockers.map((b, i) => (
-              <li key={i} className="flex gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm">
-                <XCircle size={15} className="mt-0.5 shrink-0 text-red-600" />
-                <span>
-                  <span className="text-xs font-semibold uppercase tracking-wide text-red-500">{b.source} · </span>
-                  <span className="font-medium text-red-900">{b.title}</span>
-                  {b.detail ? <span className="block text-xs text-red-800">{b.detail}</span> : null}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <ol className="flex flex-col gap-3">
+            {r.blockers.map((b, i) => {
+              const fix = fixFor(b, checks);
+              return (
+                <li key={i} className="flex gap-3 rounded-lg border border-red-200 bg-red-50 px-3.5 py-3 text-sm">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-red-600 text-xs font-bold text-white">{i + 1}</span>
+                  <span className="flex min-w-0 flex-1 flex-col gap-1">
+                    <span>
+                      <span className="text-xs font-semibold uppercase tracking-wide text-red-500">{b.source} · </span>
+                      <span className="font-semibold text-red-900">{b.title}</span>
+                    </span>
+                    {b.detail ? <span className="break-words text-xs text-red-800">{b.detail}</span> : null}
+                    <span className="mt-1 rounded-md bg-white/80 px-2.5 py-1.5 text-xs text-slate-700">
+                      <span className="font-semibold">How to fix: </span>
+                      {fix.text} <FixLink ctx={ctx} fix={fix} />
+                    </span>
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
         ) : (
           <p className="flex items-center gap-2 text-sm text-emerald-700">
             <CheckCircle2 size={15} /> Nothing blocks this release.
@@ -126,7 +123,38 @@ export const ReadinessTab = ({ ctx }) => {
         )}
       </Card>
 
-      <Card title={`Risks (${r.risks.length})`}>
+      <Card title="Category scores">
+        <div className="grid items-center gap-4 md:grid-cols-[1fr_1fr]">
+          <div className="h-[220px]">
+            <ResponsiveContainer>
+              <RadarChart data={Object.entries(r.categories).map(([k, v]) => ({ axis: CATEGORY_LABEL[k], value: v }))} outerRadius="70%">
+                <PolarGrid stroke="#e2e8f0" />
+                <PolarAngleAxis dataKey="axis" tick={{ fontSize: 11, fill: "#475569" }} />
+                <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />
+                <Radar dataKey="value" stroke={r.decision === "no-go" ? "#dc2626" : r.decision === "go" ? "#059669" : "#d97706"} fill={r.decision === "no-go" ? "#dc2626" : r.decision === "go" ? "#059669" : "#d97706"} fillOpacity={0.3} />
+                <Tooltip />
+              </RadarChart>
+            </ResponsiveContainer>
+          </div>
+          <div className="flex flex-col gap-3">
+            {Object.entries(r.categories).map(([k, v]) => (
+              <div key={k} className="flex flex-col gap-1">
+                <div className="flex justify-between text-sm">
+                  <span className="text-slate-700">
+                    {CATEGORY_LABEL[k]} <span className="text-xs text-slate-400">· weight {Math.round(r.weights[k] * 100)}%</span>
+                  </span>
+                  <span className="font-semibold tabular-nums text-slate-900">{v}</span>
+                </div>
+                <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+                  <div className={`h-full ${scoreTone(v)}`} style={{ width: `${v}%` }} />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </Card>
+
+      <Collapsible title={`Risks (${r.risks.length})`} defaultOpen={false}>
         {r.risks.length ? (
           <ul className="flex flex-col gap-1.5 text-sm">
             {r.risks.map((x, i) => (
@@ -142,8 +170,30 @@ export const ReadinessTab = ({ ctx }) => {
         ) : (
           <p className="text-sm text-slate-500">No known risks.</p>
         )}
-      </Card>
+      </Collapsible>
+
+      <Collapsible title={`Configuration and security checks (${checks.length})`} defaultOpen={false}
+        hint={`${count("fail")} failed · ${count("warn")} warnings · ${count("pass")} passed`}>
+        <p className="text-sm text-slate-600">The full list, with a fix for each failed check, is on the Checks tab.</p>
+        <button type="button" onClick={() => ctx.setTab?.("checks")} className="self-start rounded-md border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
+          Open the checks list →
+        </button>
+      </Collapsible>
     </div>
+  );
+};
+
+const Collapsible = ({ title, hint, defaultOpen, children }) => {
+  const [open, setOpen] = useState(!!defaultOpen);
+  return (
+    <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-center gap-2 px-4 py-3 text-left sm:px-5">
+        {open ? <ChevronDown size={15} className="text-slate-400" /> : <ChevronRight size={15} className="text-slate-400" />}
+        <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
+        {hint ? <span className="ml-auto text-xs text-slate-500">{hint}</span> : null}
+      </button>
+      {open ? <div className="flex flex-col gap-3 border-t border-slate-100 px-4 py-3 sm:px-5">{children}</div> : null}
+    </section>
   );
 };
 

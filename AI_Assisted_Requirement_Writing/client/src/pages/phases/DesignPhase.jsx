@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ErrorBanner, FailedSteps } from "../../components/ErrorNotice";
 import { Link } from "react-router-dom";
 import {
   AlertTriangle,
@@ -325,16 +326,7 @@ const DesignPhase = ({ project, onProjectChange }) => {
         ) : null}
       </div>
 
-      {(error || loadError) && (
-        <div className="error-banner flex items-center justify-between gap-3 border-b border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 sm:px-8" role="alert">
-          <span className="inline-flex items-center gap-2">
-            <AlertTriangle size={16} /> {error || loadError}
-          </span>
-          <button type="button" onClick={() => setError("")} aria-label="Dismiss error">
-            <X size={14} />
-          </button>
-        </div>
-      )}
+      {(error || loadError) && <ErrorBanner message={error || loadError} onDismiss={() => setError("")} />}
 
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-6 sm:px-8">
         {!current ? (
