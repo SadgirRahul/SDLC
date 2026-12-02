@@ -288,17 +288,6 @@ const RequirementsPhase = ({ project, onProjectChange }) => {
   const duplicateGroupCount = localReqs?.duplicates?.groups?.length || 0;
 
 
-  const handleExportJson = () => {
-    if (!localReqs) return;
-    const blob = new Blob([JSON.stringify(localReqs, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `requirements-${current?.version ? `v${current.version}` : "draft"}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
   const selectView = (key) => {
     setView(key);
   };
@@ -371,15 +360,6 @@ const RequirementsPhase = ({ project, onProjectChange }) => {
         </div>
         <div className="flex items-center justify-end gap-3">
           {isDraft ? <SaveIndicator state={saveState} /> : null}
-          {hasResults ? (
-            <button
-              type="button"
-              onClick={handleExportJson}
-              className="rounded-md border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-            >
-              Export JSON
-            </button>
-          ) : null}
         </div>
       </div>
 
@@ -631,7 +611,6 @@ const RequirementsPhase = ({ project, onProjectChange }) => {
                   requirements={generating ? null : localReqs}
                   isLoading={generating}
                   view="list"
-                  showExportButton={false}
                   onRequirementsChange={isDraft ? handleEdit : undefined}
                   insights={hasResults ? <RequirementsVisuals requirements={localReqs} /> : null}
                 />

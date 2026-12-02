@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, ChevronDown, ClipboardList, Download, Search, X } from "lucide-react";
+import { AlertTriangle, ChevronDown, ClipboardList, Search, X } from "lucide-react";
 import RequirementCards from "./RequirementCards";
 import "./RequirementsOutput.css";
 
@@ -255,7 +255,7 @@ const CompactFilters = ({
 
 // onRequirementsChange: when provided (editable draft), merges are reported upward to be saved.
 // When absent (approved / read-only version), merging is disabled.
-const RequirementsOutput = ({ requirements, isLoading, view = "list", showExportButton = true, onRequirementsChange, insights = null }) => {
+const RequirementsOutput = ({ requirements, isLoading, view = "list", onRequirementsChange, insights = null }) => {
   // Always define hooks in a stable order; handle "no data" states later.
   const [localRequirements, setLocalRequirements] = useState(requirements || null);
 
@@ -449,18 +449,6 @@ const RequirementsOutput = ({ requirements, isLoading, view = "list", showExport
     });
   };
 
-  const handleExport = () => {
-    const blob = new Blob([JSON.stringify(localRequirements, null, 2)], {
-      type: "application/json",
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "requirements.json";
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
   // Early-render branches AFTER hooks to keep hook order stable.
   if (isLoading) {
     return (
@@ -553,14 +541,6 @@ const RequirementsOutput = ({ requirements, isLoading, view = "list", showExport
           setAmbiguousOnly(false);
         }}
       />
-      {showExportButton ? (
-        <div className="export-row">
-          <button className="export-btn" onClick={handleExport}>
-            <Download size={14} />
-            Export JSON
-          </button>
-        </div>
-      ) : null}
       <RequirementCards functional={filteredFunctional} nonFunctional={filteredNonFunctional} reviewReasons={reviewReasons} />
     </div>
   );
