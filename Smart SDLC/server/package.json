@@ -1,5 +1,5 @@
 {
-  "name": "ai-requirements-server",
+  "name": "smart-sdlc-server",
   "version": "1.0.0",
   "description": "Backend server for AI Requirements Generator",
   "main": "src/app.js",

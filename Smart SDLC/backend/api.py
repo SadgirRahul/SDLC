@@ -125,7 +125,7 @@ Analyze this requirement and respond ONLY with raw JSON (no markdown code blocks
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="AI-Assisted Requirements API", version="1.0.0")
+    app = FastAPI(title="Smart SDLC API", version="1.0.0")
 
     app.add_middleware(
         CORSMiddleware,

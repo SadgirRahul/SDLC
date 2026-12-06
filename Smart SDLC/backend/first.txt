@@ -1,0 +1,2 @@
+cd F:\EDAI\Smart SDLC\backend
+F:\EDAI\.venv\Scripts\python.exe app.py --gui

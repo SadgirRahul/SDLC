@@ -3,7 +3,7 @@
  */
 const BASE = (process.env.ANALYSIS_SERVICE_URL || "http://127.0.0.1:8001").replace(/\/$/, "");
 const START_HINT =
-  "The Node server starts it automatically on launch (restart the server), or start it from AI_Assisted_Requirement_Writing/backend with: " +
+  "The Node server starts it automatically on launch (restart the server), or start it from Smart SDLC/backend with: " +
   "..\\..\\.venv\\Scripts\\python.exe -m uvicorn analysis_service:app --host 127.0.0.1 --port 8001";
 
 const call = async (urlPath, options = {}, timeoutMs = 15000) => {

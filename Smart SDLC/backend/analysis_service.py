@@ -5,7 +5,7 @@ The Node.js platform downloads a repository snapshot into WORK_ROOT and asks thi
 analyse it. The service runs the static analysis tools that fit the repository's languages
 (Semgrep, ESLint, Pylint, Bandit, Radon) and returns normalised findings.
 
-Run (from AI_Assisted_Requirement_Writing/backend):
+Run (from Smart SDLC/backend):
     ..\\..\\.venv\\Scripts\\python.exe -m uvicorn analysis_service:app --host 127.0.0.1 --port 8001
 """
 from __future__ import annotations

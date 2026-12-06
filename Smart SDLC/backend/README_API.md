@@ -12,7 +12,7 @@ Set `OPENROUTER_API_KEY` in `.env` (same as CLI).
 
 ## Run the server
 
-From **`AI_Assisted_Requirement_Writing/backend`**:
+From **`Smart SDLC/backend`**:
 
 ```bash
 uvicorn api:app --reload --host 127.0.0.1 --port 8000

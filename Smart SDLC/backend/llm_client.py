@@ -143,7 +143,7 @@ class LLMClient:
         referer = os.environ.get("OPENROUTER_HTTP_REFERER")
         if referer:
             h["HTTP-Referer"] = referer
-        title = os.environ.get("OPENROUTER_APP_TITLE", "AI-Assisted Requirement Writing")
+        title = os.environ.get("OPENROUTER_APP_TITLE", "Smart SDLC")
         h["X-Title"] = title
         return h
 

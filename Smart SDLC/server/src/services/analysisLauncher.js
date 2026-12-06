@@ -10,7 +10,7 @@ const { spawn } = require("child_process");
  * ANALYSIS_AUTOSTART=false. If the service is already running (started by hand), it is left alone.
  */
 
-const ROOT = path.resolve(__dirname, "..", "..", ".."); // AI_Assisted_Requirement_Writing
+const ROOT = path.resolve(__dirname, "..", "..", ".."); // Smart SDLC
 const BACKEND = path.join(ROOT, "backend");
 
 /** First Python that exists: ANALYSIS_PYTHON, then the repo virtualenv, then python on PATH. */
