@@ -154,7 +154,8 @@ PRIORITY RULES:
 QUANTITY:
 - Cover everything the description asks for or clearly implies; do not stop at a fixed count.
   Typical range: 15-40 functional and 8-20 non-functional requirements for a full document,
-  fewer only if the description is genuinely short. Long, detailed documents deserve more.
+  fewer only if the description is genuinely short. Never exceed 40 functional and 20
+  non-functional: merge closely related items instead.
 - One requirement per distinct capability or constraint: split "and" statements that bundle
   separate behaviours, so each can be tested on its own
 - Every non-functional category the description touches must appear (performance, security,

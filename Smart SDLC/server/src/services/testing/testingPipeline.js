@@ -6,6 +6,7 @@ const github = require("../github");
 const { callJson } = require("../llm");
 const schemas = require("./schemas");
 const prompts = require("./prompts");
+const reqCount = (r) => (r?.functional_requirements?.length || 0) + (r?.non_functional_requirements?.length || 0);
 const wf = require("./workflow");
 const { validateTestFile, relativeImport } = require("./validate");
 const { extractRoutes } = require("../development/routeExtractor");
@@ -273,7 +274,8 @@ const runGeneration = async (id, input) => {
           }),
           schema: schemas.acceptanceStep,
           label: "test-cases",
-          maxTokens: 7000,
+          // At least one case per requirement: grows with the requirement list.
+          maxTokens: Math.min(16000, 3000 + 200 * reqCount(input.requirements)),
           temperature: 0,
         });
         cases = out.cases.map((c, i) => ({ ...c, id: `TC-${i + 1}`, requirementIds: cleanIds(c.requirementIds, validIds) }));

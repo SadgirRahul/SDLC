@@ -277,6 +277,8 @@ const mergeFindings = (toolFindings, aiFindings, files, validIds, warnings) => {
 };
 
 /** Requirement map with every approved requirement present and only real files referenced. */
+const reqCount = (r) => (r?.functional_requirements?.length || 0) + (r?.non_functional_requirements?.length || 0);
+
 const normalizeRequirementMap = (aiMap, requirements, files) => {
   const byPath = new Map(files.map((f) => [f.path, f]));
   const all = [
@@ -507,7 +509,8 @@ const runDevelopmentAnalysis = async (id, input) => {
             }),
             schema: schemas.codeMapStep,
             label: "codeMap",
-            maxTokens: 6000,
+            // One entry per requirement: grows with the requirement list.
+            maxTokens: Math.min(16000, 3000 + 130 * reqCount(input.requirements)),
             temperature: 0,
             model: analysisModel,
             meta,
