@@ -21,3 +21,16 @@ test("detectDuplicateGroups groups near-duplicate requirements", () => {
   assert.equal(groups.length, 1);
   assert.equal(groups[0].length, 2);
 });
+
+test("word matching treats synonyms and word forms as the same meaning", () => {
+  const sim = cosineSimilarity("The system shall alert customers by email.", "Buyers must be notified with a message.");
+  assert.ok(sim > 0.5);
+  assert.equal(cosineSimilarity("Users can search products.", "Passwords are hashed with bcrypt."), 0);
+});
+
+test("detectDuplicateGroups accepts a custom similarity (used for meaning-based matching)", () => {
+  const reqs = [{ id: "A" }, { id: "B" }, { id: "C" }];
+  const groups = detectDuplicateGroups(reqs, 0.5, (i, j) => (i === 0 && j === 2 ? 0.9 : 0));
+  assert.equal(groups.length, 1);
+  assert.deepEqual(groups[0].map((r) => r.id), ["A", "C"]);
+});

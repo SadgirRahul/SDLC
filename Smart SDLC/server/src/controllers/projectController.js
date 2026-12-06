@@ -9,7 +9,7 @@ const DeploymentSet = require("../models/DeploymentSet");
 const Issue = require("../models/Issue");
 const MaintenanceState = require("../models/MaintenanceState");
 const { parseFile } = require("../services/fileParser");
-const { generateFromText, rescore } = require("../services/requirementsPipeline");
+const { generateFromText, rescoreSemantic } = require("../services/requirementsPipeline");
 const { refreshQuality } = require("../services/qualityService");
 const { isUpstreamLlmError } = require("../utils/llmErrors");
 
@@ -487,7 +487,7 @@ const saveDraft = handle(async (req, res) => {
     throw httpError(400, "functional_requirements and non_functional_requirements must be arrays");
   }
 
-  draft.requirements = rescore({
+  draft.requirements = await rescoreSemantic({
     functional_requirements: fr,
     non_functional_requirements: nfr,
     qualityReport: draft.requirements?.qualityReport,

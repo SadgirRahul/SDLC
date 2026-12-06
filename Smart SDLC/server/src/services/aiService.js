@@ -52,7 +52,7 @@ const getConfig = () => {
   const geminiAnalysisModel = String(pick("GEMINI_ANALYSIS_MODEL", "gemini-3.5-flash-lite")).trim();
 
   const requestTimeoutMs = parseInt(String(pick("AI_REQUEST_TIMEOUT_MS", "60000")));
-  const maxTextLength = parseInt(String(pick("AI_MAX_TEXT_LENGTH", "12000")));
+  const maxTextLength = parseInt(String(pick("AI_MAX_TEXT_LENGTH", "30000")));
   const temperature = parseFloat(String(pick("AI_TEMPERATURE", "0.2")));
 
   return {
@@ -152,9 +152,15 @@ PRIORITY RULES:
 - LOW = nice to have, does not affect core functionality
 
 QUANTITY:
-- Generate 8-12 functional requirements
-- Generate 4-8 non-functional requirements
-- Do not repeat the same idea twice with different wording
+- Cover everything the description asks for or clearly implies; do not stop at a fixed count.
+  Typical range: 15-40 functional and 8-20 non-functional requirements for a full document,
+  fewer only if the description is genuinely short. Long, detailed documents deserve more.
+- One requirement per distinct capability or constraint: split "and" statements that bundle
+  separate behaviours, so each can be tested on its own
+- Every non-functional category the description touches must appear (performance, security,
+  availability, usability, reliability, maintainability, compatibility, data protection...)
+- Do not pad: never invent features the description does not support, and do not repeat the
+  same idea twice with different wording
 
 Domain context provided: ${domainValue}
 
@@ -380,7 +386,7 @@ const generateRequirements = async (text, options = {}) => {
       { role: "system", content: system },
       { role: "user", content: user },
     ],
-    { temperature: cfg.temperature, maxTokens: 8000, timeoutMs: Math.max(cfg.requestTimeoutMs, 180000) }
+    { temperature: cfg.temperature, maxTokens: 16000, timeoutMs: Math.max(cfg.requestTimeoutMs, 180000) }
   );
   console.log(`[aiService] Requirements generated in ${Date.now() - started}ms (${model})`);
 

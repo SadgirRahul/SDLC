@@ -1,6 +1,12 @@
 const { generateRequirements, detectDomain } = require("./aiService");
 const { enrichRequirementsWithQuality } = require("./qualityService");
 const { detectDuplicateGroups } = require("./duplicateService");
+const { embedTexts, cosine } = require("./embeddings");
+const { judgePairs } = require("./duplicateJudge");
+
+// Cosine similarity of two requirement embeddings at which they are treated as the same requirement.
+const SEMANTIC_THRESHOLD = parseFloat(process.env.DUPLICATE_SEMANTIC_THRESHOLD || "0.88"); // used only when the AI judge is down
+const SHORTLIST_THRESHOLD = 0.72; // pairs this close are sent to the AI judge
 
 const DOMAIN_ID_MAP = {
   healthcare: "healthcare",
@@ -37,7 +43,7 @@ const confidenceToScore = (confidence = "low") => {
   return 62;
 };
 
-const buildDuplicateMetadata = (requirements) => {
+const buildDuplicateMetadata = (requirements, sim, method = "wording") => {
   const functional = Array.isArray(requirements.functional_requirements)
     ? requirements.functional_requirements
     : [];
@@ -46,7 +52,7 @@ const buildDuplicateMetadata = (requirements) => {
     : [];
 
   const combined = [...functional, ...nonFunctional];
-  const groups = detectDuplicateGroups(combined, 0.7).map((group, idx) => ({
+  const groups = (sim ? detectDuplicateGroups(combined, 0.01, sim) : detectDuplicateGroups(combined, 0.7)).map((group, idx) => ({
     groupId: `dup-${idx + 1}`,
     items: group.map((item) => ({
       id: item.id,
@@ -58,7 +64,7 @@ const buildDuplicateMetadata = (requirements) => {
   }));
 
   const duplicatesFound = groups.reduce((sum, g) => sum + g.items.length, 0);
-  return { duplicatesFound, groups };
+  return { duplicatesFound, groups, method };
 };
 
 const PRIORITIES = new Set(["High", "Medium", "Low"]);
@@ -108,6 +114,38 @@ const rescore = ({ functional_requirements = [], non_functional_requirements = [
 };
 
 /**
+ * Same as rescore, but duplicates are found by meaning. Embeddings shortlist the requirements
+ * that are about the same thing, then the AI decides which pairs really say the same.
+ * Falls back to embeddings alone (strict threshold), then to word matching, when a step is
+ * unavailable (no key, quota, network).
+ */
+const rescoreSemantic = async (input) => {
+  const result = rescore(input);
+  const combined = [...result.functional_requirements, ...result.non_functional_requirements];
+  const vectors = await embedTexts(combined.map((r) => r.description));
+  if (!vectors) return result;
+
+  const candidates = [];
+  for (let i = 0; i < combined.length; i++) {
+    for (let j = i + 1; j < combined.length; j++) {
+      const s = cosine(vectors[i], vectors[j]);
+      if (s >= SHORTLIST_THRESHOLD) candidates.push({ i, j, s });
+    }
+  }
+  candidates.sort((x, y) => y.s - x.s);
+  const shortlist = candidates.slice(0, 60);
+  const verdicts = shortlist.length ? await judgePairs(shortlist.map((c) => ({ a: combined[c.i].description, b: combined[c.j].description }))) : [];
+  const same = new Map(); // "i:j" → similarity
+  shortlist.forEach((c, n) => {
+    if (verdicts ? verdicts[n] : c.s >= SEMANTIC_THRESHOLD) same.set(`${c.i}:${c.j}`, c.s);
+  });
+  const method = verdicts ? "meaning" : "embeddings";
+  const sim = (i, j) => same.get(`${i}:${j}`) ?? 0;
+  result.duplicates = buildDuplicateMetadata(result, sim, method);
+  return result;
+};
+
+/**
  * Full generation: optional domain auto-detection → LLM → quality + duplicates.
  * @param {string} text  extracted document text
  * @param {string} domain  domain id chosen by the user ("" to auto-detect)
@@ -136,11 +174,12 @@ const generateFromText = async (text, domain = "") => {
   return {
     domain: effectiveDomain || null,
     autoDetection,
-    requirements: rescore(raw),
+    requirements: await rescoreSemantic(raw),
   };
 };
 
 module.exports = {
+  rescoreSemantic,
   DOMAIN_ID_MAP,
   mapDetectedDomainToId,
   confidenceToScore,

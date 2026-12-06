@@ -5,7 +5,7 @@
  * are never reused, so traceability across versions stays intact.
  */
 const RequirementSet = require("../../models/RequirementSet");
-const { rescore } = require("../requirementsPipeline");
+const { rescoreSemantic } = require("../requirementsPipeline");
 
 const nextId = (list, prefix) => {
   const max = (list || []).reduce((m, r) => {
@@ -57,7 +57,7 @@ const addToRequirementsDraft = async (projectId, proposal, baseFingerprint) => {
     draftCreated = true;
   }
   const { id, requirements } = appendRequirement(draft.requirements, proposal);
-  draft.requirements = rescore({
+  draft.requirements = await rescoreSemantic({
     functional_requirements: requirements.functional_requirements,
     non_functional_requirements: requirements.non_functional_requirements,
     qualityReport: draft.requirements?.qualityReport,
