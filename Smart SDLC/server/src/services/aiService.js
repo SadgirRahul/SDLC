@@ -381,21 +381,29 @@ const generateRequirements = async (text, options = {}) => {
   // Lazy require: llm.js itself requires this module for getConfig.
   const { postChat } = require("./llm");
   const started = Date.now();
-  const { content, model } = await postChat(
-    cfg,
-    [
-      { role: "system", content: system },
-      { role: "user", content: user },
-    ],
-    { temperature: cfg.temperature, maxTokens: 16000, timeoutMs: Math.max(cfg.requestTimeoutMs, 180000) }
-  );
+  const messages = [
+    { role: "system", content: system },
+    { role: "user", content: user },
+  ];
+  // Pinned to the main Gemini model: it gets the longer timeout a 40-requirement answer needs.
+  const opts = { temperature: cfg.temperature, maxTokens: 16000, timeoutMs: Math.max(cfg.requestTimeoutMs, 180000), model: cfg.geminiModel };
+  let { content, model } = await postChat(cfg, messages, opts);
   console.log(`[aiService] Requirements generated in ${Date.now() - started}ms (${model})`);
 
-  const requirements = parseAIResponse(content);
+  let requirements = parseAIResponse(content);
 
-  console.log(
-    `[aiService] Success — FR: ${requirements.functional_requirements.length}, NFR: ${requirements.non_functional_requirements.length}`
-  );
+  // Some models skip one of the two lists. A specification needs both, so ask once more.
+  if (!requirements.functional_requirements.length || !requirements.non_functional_requirements.length) {
+    const missing = requirements.functional_requirements.length ? "non_functional_requirements" : "functional_requirements";
+    console.warn(`[aiService] ${missing} came back empty; asking again`);
+    messages.push(
+      { role: "assistant", content: String(content).slice(0, 12000) },
+      { role: "user", content: `The "${missing}" list is empty. Add it now: every performance, security, availability, usability, reliability and compatibility need in the description or clearly implied by it. Return the complete JSON again, with both lists.` }
+    );
+    ({ content, model } = await postChat(cfg, messages, opts));
+    requirements = parseAIResponse(content);
+    console.log(`[aiService] Second answer from ${model}`);
+  }
 
   return requirements;
 };
