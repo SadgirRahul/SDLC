@@ -11,7 +11,7 @@ import { b, bullet, bullets, code, cover, figure, fmtDate, footer, h, kv, p, pag
  * Everything runs in the browser: diagrams are drawn with Mermaid and embedded as images.
  */
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const API_BASE_URL = import.meta.env.VITE_API_URL ?? "http://localhost:5000";
 const pick = (d) => d?.approved || d?.draft || null; // approved first; a draft is labelled as such
 const safe = (fn) => fn().catch(() => null);
 const statusOf = (set) => (!set ? "Not available" : set.status === "approved" ? `v${set.version} (approved ${fmtDate(set.approvedAt)})` : "Draft (not approved)");

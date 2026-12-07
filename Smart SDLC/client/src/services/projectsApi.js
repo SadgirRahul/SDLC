@@ -1,7 +1,7 @@
 import axios from "axios";
 
 // Same convention as the rest of the client: VITE_API_URL is the server origin.
-const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const API_BASE_URL = import.meta.env.VITE_API_URL ?? "http://localhost:5000";
 const base = `${API_BASE_URL}/api/projects`;
 
 export const apiErrorMessage = (err, fallback = "Something went wrong. Please try again.") =>

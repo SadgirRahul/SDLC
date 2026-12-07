@@ -35,5 +35,6 @@ yarn-error.log*
 **/.DS_Store
 **/Thumbs.db
 
-# Unused service for this compose setup
-backend/
+# Only the analysis service is built from backend/
+backend/*.pdf
+backend/first.txt

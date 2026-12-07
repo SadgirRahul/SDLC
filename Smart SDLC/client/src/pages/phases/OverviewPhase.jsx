@@ -6,7 +6,7 @@ import axios from "axios";
 import Gauge from "../../components/visual/Gauge";
 import ReqChips from "../../components/design/ReqChips";
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const API_BASE_URL = import.meta.env.VITE_API_URL ?? "http://localhost:5000";
 
 const COLORS = {
   High: "#dc2626",

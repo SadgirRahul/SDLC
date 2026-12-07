@@ -4,7 +4,7 @@ import axios from "axios";
 import { DOMAIN_OPTIONS } from "./DomainSelect";
 
 // Default `/api` uses Vite proxy in dev (same origin → no CORS). Override VITE_API_URL for production.
-const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const API_BASE_URL = import.meta.env.VITE_API_URL ?? "http://localhost:5000";
 const ACCEPTED_TYPES = (import.meta.env.VITE_ACCEPTED_FILE_TYPES || ".pdf,.doc,.docx").split(",");
 
 /**

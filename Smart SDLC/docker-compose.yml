@@ -1,27 +1,48 @@
+# Smart SDLC: docker compose up --build   then open http://localhost:3000
+# Secrets (GEMINI_API_KEY, OPENROUTER_API_KEY, GITHUB_TOKEN) are read from server/.env at run time;
+# they are never copied into an image.
 services:
+  mongo:
+    image: mongo:7
+    container_name: smart-sdlc-mongo
+    volumes:
+      - mongo-data:/data/db
+    restart: unless-stopped
+
+  analysis:
+    image: smart-sdlc-analysis:latest
+    build:
+      context: .
+      dockerfile: backend/Dockerfile.analysis
+    container_name: smart-sdlc-analysis
+    environment:
+      ANALYSIS_WORK_ROOT: /work
+    volumes:
+      # The API downloads repositories here and the analysis service reads them by path.
+      - repos:/work
+    restart: unless-stopped
+
   api:
     image: smart-sdlc-api:latest
     build:
       context: .
       dockerfile: server/Dockerfile
     container_name: smart-sdlc-api
+    env_file:
+      - server/.env
     environment:
       NODE_ENV: production
       PORT: 5000
       CLIENT_URL: ${CLIENT_URL:-http://localhost:3000}
-      MONGO_URI: ${MONGO_URI:-}
-
-      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY}
-      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-qwen/qwen-2.5-72b-instruct}
-      OPENROUTER_API_URL: ${OPENROUTER_API_URL:-https://openrouter.ai/api/v1/chat/completions}
-      OPENROUTER_SITE_URL: ${OPENROUTER_SITE_URL:-http://localhost:3000}
-      OPENROUTER_SITE_NAME: ${OPENROUTER_SITE_NAME:-AI Requirements Generator}
-
-      AI_REQUEST_TIMEOUT_MS: ${AI_REQUEST_TIMEOUT_MS:-60000}
-      AI_MAX_TEXT_LENGTH: ${AI_MAX_TEXT_LENGTH:-12000}
-      AI_TEMPERATURE: ${AI_TEMPERATURE:-0.2}
-      MAX_FILE_SIZE_MB: ${MAX_FILE_SIZE_MB:-10}
-      ALLOWED_FILE_TYPES: ${ALLOWED_FILE_TYPES:-pdf,docx,doc}
+      MONGO_URI: ${MONGO_URI:-mongodb://mongo:27017/requirements-db}
+      ANALYSIS_SERVICE_URL: http://analysis:8001
+      ANALYSIS_AUTOSTART: "false"
+      ANALYSIS_WORK_ROOT: /work
+    volumes:
+      - repos:/work
+    depends_on:
+      - mongo
+      - analysis
     ports:
       - "5000:5000"
     restart: unless-stopped
@@ -32,7 +53,8 @@ services:
       context: .
       dockerfile: client/Dockerfile
       args:
-        VITE_API_URL: ${VITE_API_URL:-/api}
+        # Empty = same origin: nginx forwards /api to the API container.
+        VITE_API_URL: ${VITE_API_URL:-}
         VITE_ANALYZE_DEVELOPER_URL: ${VITE_ANALYZE_DEVELOPER_URL:-/api/analyze-developer}
     container_name: smart-sdlc-frontend
     depends_on:
@@ -40,3 +62,7 @@ services:
     ports:
       - "3000:80"
     restart: unless-stopped
+
+volumes:
+  mongo-data:
+  repos:

@@ -3,7 +3,7 @@ import axios from "axios";
 import Tree from "react-d3-tree";
 import { ArrowDownFromLine, ArrowRightFromLine, ChevronsDownUp, ChevronsUpDown, Maximize, Minus, Plus, Search, X } from "lucide-react";
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const API_BASE_URL = import.meta.env.VITE_API_URL ?? "http://localhost:5000";
 
 const PRIORITY = { High: "#dc2626", Medium: "#f59e0b", Low: "#64748b" };
 const BRANCH = {
