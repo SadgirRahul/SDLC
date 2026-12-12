@@ -29,3 +29,6 @@ venv/
 
 # Uploads
 server/uploads/
+
+# Demo recordings (npm run record:demo)
+demo-media/

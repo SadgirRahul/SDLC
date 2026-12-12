@@ -38,3 +38,6 @@ yarn-error.log*
 # Only the analysis service is built from backend/
 backend/*.pdf
 backend/first.txt
+
+# Demo recordings
+demo-media
