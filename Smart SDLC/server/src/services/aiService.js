@@ -129,13 +129,15 @@ DESCRIPTION RULES — every requirement description must:
   "available 24/7" → "99.9% uptime per calendar month"
   "secure" → specific encryption standard (TLS 1.2, bcrypt 12 rounds)
   "easy to use" → "WCAG 2.1 AA compliant"
-- Start with the subject (The system / Students / Faculty / Admin)
+- Start with the subject: the system, or a user role from this project (e.g. The system / The customer / The admin)
 - Include a measurable success condition at the end
 
 CATEGORY RULES for Functional:
-- Authentication, Student Services, Faculty Services, User Management, 
-  Search, Notifications, UI, Reporting
-- Choose the most specific category that fits
+- Name each category after a feature area of THIS project, in 1-3 words from its own domain
+  (a shop: Catalog, Cart, Checkout; a clinic: Appointments, Patient Records)
+- Use common names such as Authentication, User Management, Search, Notifications or Reporting
+  only where they fit
+- Choose the most specific category that fits, and give related requirements the same category
 
 CATEGORY RULES for Non-Functional:
 - Performance, Security, Availability, Usability, Scalability, 

@@ -28,6 +28,10 @@ const loadMermaid = () => {
 
 let renderCounter = 0;
 
+// With htmlLabels off, Mermaid escapes flowchart and class labels twice, so "Cart & Order" would be
+// drawn as "Cart &amp; Order". Undo one level; what is left is still escaped, so text stays text.
+const fixDoubleEscapes = (svg) => svg.replace(/&amp;(amp|lt|gt|quot|#39);/g, "&$1;");
+
 /** Render Mermaid code to an SVG string, or throw with a readable message. */
 export const renderSvg = async (code) => {
   const mermaid = await loadMermaid();
@@ -35,7 +39,7 @@ export const renderSvg = async (code) => {
   const id = `mmd-${Date.now()}-${renderCounter++}`;
   try {
     const { svg } = await mermaid.render(id, code);
-    return svg;
+    return fixDoubleEscapes(svg);
   } finally {
     // Mermaid leaves a temporary node behind when rendering fails.
     document.getElementById(`d${id}`)?.remove();
