@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart SDLC review script</title>
+<meta name="claude:search" content="A timed ten-minute presentation script for reviewing the Smart SDLC project, with a live demo of all six phases. Each part has a start time, what to show, what to click and the exact words to say, with a rehearsal timer and a proportional run-sheet strip. Also lists preparation steps, the numbers shown on screen, sample demo input and likely examiner questions. Similar to a teleprompter script or a broadcast rundown.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a presenter's run sheet, dense and calm, read aloud under time pressure
+   IDEA a broadcast rundown: hanging start times, what to show, what to click, what to say
+   PICTURE the ten-minute strip, each part sized by its seconds, with a live playhead and rehearsal clock
+   COLOUR white ground, emerald band, pale pink for talk parts, black for live demo parts; night #04140d
+   TYPE Schibsted Grotesk 800 for titles and times, Schibsted Grotesk 400/600 for the script
+   LAYOUT laptop: band with title + clock, strip beneath; script left, sticky numbers card right. phone: one column */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#04140d);--ink:light-dark(#0b0f0d,#e6f2ec);--muted:light-dark(#4b5752,#9db3a8);--line:light-dark(#dde6e1,#1c3a2c);--panel:light-dark(#f2f9f5,#0a2117);--band:light-dark(#00a86b,#0b5d3e);--bandink:light-dark(#04140d,#eafff5);--em:light-dark(#007a4e,#4fdca4);--pink:#ffd6e0;--pinkink:#3a0f1c;--demo:#0b0f0d;--hot:light-dark(#c2185b,#ff8fb0)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:800;letter-spacing:-.02em;line-height:1.05;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,4.6vw,52px)}
+h2{font-size:clamp(24px,2.6vw,30px);margin-bottom:14px}
+h3{font-size:20px}
+a{color:inherit}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{background:var(--band);color:var(--bandink);padding-bottom:28px}
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px 40px;align-items:end}
+.lede{font-size:17px;max-width:62ch;margin:14px 0 0}
+.timer{background:var(--bg);color:var(--ink);border-radius:14px;padding:14px 18px;min-width:280px}
+.clock{font-weight:800;font-size:clamp(48px,6vw,72px);line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+.clock.over{color:var(--hot)}
+.cur{font-size:14px;color:var(--muted);min-height:22px;margin:6px 0 10px}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+button{font:600 15px/1 inherit;font-family:inherit;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
+button.ghost{background:transparent;color:var(--ink)}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.strip{margin-top:28px}
+.groups{display:flex;font-size:14px;font-weight:600;margin-bottom:6px}
+.groups span{white-space:nowrap}
+.groups span:last-child{text-align:right}
+.bar{position:relative;display:flex;gap:2px;height:72px}
+.bar a{display:flex;align-items:flex-start;padding:6px 0 0 6px;text-decoration:none;font-weight:800;font-size:18px;border-radius:4px;overflow:hidden}
+.bar a.t{background:var(--pink);color:var(--pinkink)}
+.bar a.d{background:var(--demo);color:#fff}
+.bar a:hover{filter:brightness(1.08)}
+.play{position:absolute;top:-6px;bottom:-6px;width:3px;background:var(--hot);left:0;border-radius:2px;pointer-events:none;transition:left .25s linear}
+.ticks{position:relative;height:20px;font-size:13px;margin-top:4px}
+.ticks span{position:absolute;transform:translateX(-50%)}
+.ticks span:first-child{transform:none}
+.ticks span:last-child{transform:translateX(-100%)}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;margin-top:10px}
+.sw{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:6px}
+.sticky{border-bottom:1px solid var(--line);background:var(--bg);padding:8px max(5vw,16px);z-index:5}
+.sticky .wrap{display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap}
+.nav{display:flex;gap:4px 16px;overflow-x:auto;font-weight:600;font-size:15px}
+.nav a{flex:none;text-decoration:none;padding:10px 0}
+.nav a:hover{color:var(--em)}
+.mini{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:14px}
+.mini b{font-size:22px;font-variant-numeric:tabular-nums}
+.mini button{min-height:36px;padding:0 12px;font-size:14px}
+.prog{height:3px;background:var(--hot);width:0;transition:width .25s linear}
+@media(min-width:900px){.sticky{position:sticky;top:0}}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:40px;align-items:start}
+.part{display:grid;grid-template-columns:86px minmax(0,1fr);gap:18px;padding:22px 0;border-top:1px solid var(--line)}
+.part:first-of-type{border-top:0}
+.part.now{background:color-mix(in srgb,var(--hot) 7%,transparent);box-shadow:-12px 0 0 color-mix(in srgb,var(--hot) 7%,transparent),12px 0 0 color-mix(in srgb,var(--hot) 7%,transparent)}
+.tm{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.tm button{font-weight:800;font-size:22px;min-height:44px;padding:0 10px;border-radius:8px;border:0;font-variant-numeric:tabular-nums}
+.talk .tm button{background:var(--pink);color:var(--pinkink)}
+.demo .tm button{background:var(--demo);color:#fff}
+.tm small{font-size:13px;color:var(--muted);white-space:nowrap}
+.show{margin:6px 0 0;color:var(--muted);font-size:15px}
+.do{margin:12px 0 0;padding:12px 16px 12px 36px;background:var(--panel);border-radius:10px;font-size:15px}
+.do li{margin:3px 0}
+.do li::marker{font-weight:800;color:var(--em)}
+.say{margin-top:12px;font-size:18px;line-height:1.6}
+.say p{margin:0 0 10px;max-width:66ch}
+.note{font-size:15px;color:var(--muted);margin:4px 0 0;max-width:66ch}
+.note b{color:var(--ink)}
+.chk{border-bottom:2px dotted var(--em);white-space:nowrap}
+.blank{display:inline-block;min-width:7em;border-bottom:1.5px solid var(--ink);color:var(--muted);font-size:15px;text-align:center}
+aside{position:sticky;top:76px;background:var(--panel);border-radius:14px;padding:18px 20px}
+aside h2{font-size:22px}
+aside dl{margin:0;display:grid;gap:10px}
+aside dt{font-weight:800;font-size:15px}
+aside dd{margin:0;font-size:15px;color:var(--muted)}
+aside dd b{color:var(--ink);font-variant-numeric:tabular-nums}
+aside p{font-size:13px;color:var(--muted);margin:14px 0 0}
+.alt{background:var(--panel)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 48px}
+.checks{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.checks label{display:flex;gap:12px;align-items:flex-start;cursor:pointer}
+.checks input{width:22px;height:22px;margin-top:2px;flex:none;accent-color:var(--em)}
+pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:14px;line-height:1.5;margin:8px 0 0;white-space:pre}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.92em;overflow-wrap:anywhere}
+.cbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:14px}
+.cbar button{min-height:36px;font-size:14px}
+.sample{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:14px 16px;font-size:17px;margin:8px 0 0}
+.slides{margin:0;padding-left:22px}
+.slides li{margin:0 0 8px}
+.qa{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 48px}
+.qa h3{font-size:18px;line-height:1.25;margin-bottom:6px}
+.qa p{margin:0;font-size:16px;color:var(--muted)}
+.qa p b{color:var(--ink)}
+footer{font-size:14px;color:var(--muted)}
+@media(max-width:1000px){.cols{grid-template-columns:minmax(0,1fr)}aside{position:static}}
+@media(max-width:760px){.top{grid-template-columns:minmax(0,1fr)}.timer{min-width:0}.grid2,.qa{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.bar{height:44px}.bar a{font-size:0;padding:0}.part{grid-template-columns:minmax(0,1fr);gap:8px}.tm{flex-direction:row;align-items:center}.say{font-size:17px}.mini{margin-left:0}}
+@media(prefers-reduced-motion:reduce){.play,.prog{transition:none}}
+@media print{.sticky,.timer,.tm button:hover{display:none}.part{break-inside:avoid}aside{position:static}header.band{background:none;color:#000}}
+</style>
+</head>
+<body>
+<header class="band">
+ <div class="wrap">
+  <div class="top">
+   <div>
+    <h1>Smart SDLC: 10-minute review with live demo</h1>
+    <p class="lede">Read the large text aloud. The shaded boxes are what to click. Numbers with a dotted line come from the app as of 9 December 2026: check them on screen before you say them.</p>
+   </div>
+   <div class="timer" aria-label="Rehearsal timer">
+    <div class="clock" id="clock">0:00</div>
+    <div class="cur" id="cur">Press Start to rehearse against the clock.</div>
+    <div class="btns"><button id="go" type="button">Start</button><button id="reset" class="ghost" type="button">Reset</button></div>
+   </div>
+  </div>
+  <div class="strip" aria-label="Ten-minute run sheet">
+   <div class="groups"><span style="flex:135">Talk 2:15</span><span style="flex:385">Live demo 6:25</span><span style="flex:80">Talk 1:20</span></div>
+   <div class="bar" id="bar">
+    <a class="t" href="#s1" style="flex:40" title="1 Opening and problem">1</a>
+    <a class="t" href="#s2" style="flex:50" title="2 The solution">2</a>
+    <a class="t" href="#s3" style="flex:45" title="3 Architecture">3</a>
+    <a class="d" href="#s4" style="flex:70" title="4 Live: generate requirements">4</a>
+    <a class="d" href="#s5" style="flex:25" title="5 The finished project">5</a>
+    <a class="d" href="#s6" style="flex:50" title="6 Design">6</a>
+    <a class="d" href="#s7" style="flex:60" title="7 Development">7</a>
+    <a class="d" href="#s8" style="flex:50" title="8 Testing">8</a>
+    <a class="d" href="#s9" style="flex:45" title="9 Deployment">9</a>
+    <a class="d" href="#s10" style="flex:45" title="10 Maintenance">10</a>
+    <a class="d" href="#s11" style="flex:40" title="11 Traceability and documents">11</a>
+    <a class="t" href="#s12" style="flex:45" title="12 Results">12</a>
+    <a class="t" href="#s13" style="flex:35" title="13 Limits and close">13</a>
+    <span class="play" id="play"></span>
+   </div>
+   <div class="ticks" id="ticks"></div>
+   <div class="key"><span><i class="sw" style="background:var(--pink)"></i>Talking over slides</span><span><i class="sw" style="background:var(--demo);outline:1px solid #fff"></i>Live in the app</span><span>Click a block to jump to that part</span></div>
+  </div>
+ </div>
+</header>
+
+<div class="sticky">
+ <div class="wrap">
+  <nav class="nav scroll"><a href="#script">Script</a><a href="#prep">Before the review</a><a href="#numbers">Numbers</a><a href="#sample">Demo input</a><a href="#slides">Slides</a><a href="#questions">Questions</a></nav>
+  <div class="mini"><b id="clock2">0:00</b><span id="cur2"></span><button id="go2" type="button">Start</button></div>
+ </div>
+ <div class="prog" id="prog"></div>
+</div>
+
+<main class="band" id="script">
+ <div class="wrap cols">
+  <div>
+   <article class="part talk" id="s1" data-s="0" data-e="40">
+    <div class="tm"><button type="button" title="Start the timer from here">0:00</button><small>40 s</small></div>
+    <div>
+     <h3>Opening and the problem</h3>
+     <p class="show">On screen: slide 1, title</p>
+     <div class="say">
+      <p>Good morning. I'm <span class="blank">your name</span>, and my project is Smart SDLC: an AI-powered platform that connects all six phases of the software development life cycle.</p>
+      <p>The problem: in a real project every phase lives in a different tool. Requirements in a Word file, design in a diagram tool, code on GitHub, test results in CI logs, bugs in an issue tracker. Nothing links them, so when a requirement changes, no tool tells you which design, code or tests are now out of date. And today's AI tools help with one phase at a time.</p>
+     </div>
+    </div>
+   </article>
+
+   <article class="part talk" id="s2" data-s="40" data-e="90">
+    <div class="tm"><button type="button" title="Start the timer from here">0:40</button><small>50 s</small></div>
+    <div>
+     <h3>The solution: six connected phases</h3>
+     <p class="show">On screen: slide 2, the six phases</p>
+     <div class="say">
+      <p>Smart SDLC carries the approved output of each phase into the next: requirements, design, development, testing, deployment and maintenance. Three ideas run through every phase.</p>
+      <p>First, versions. Each phase produces a draft that I review, edit and approve as version 1, 2, 3. The next phase starts only from an approved version, and if an earlier phase is approved again, later phases are marked out of date.</p>
+      <p>Second, traceability. Every requirement gets an ID, like FR-1, and every design element, finding, test and issue carries those IDs.</p>
+      <p>Third, AI plus rules. AI does the work that needs judgement. Scores and the release decision are fixed rules, so they are repeatable and explainable.</p>
+     </div>
+    </div>
+   </article>
+
+   <article class="part talk" id="s3" data-s="90" data-e="135">
+    <div class="tm"><button type="button" title="Start the timer from here">1:30</button><small>45 s</small></div>
+    <div>
+     <h3>Architecture</h3>
+     <p class="show">On screen: slide 3, architecture diagram</p>
+     <div class="say">
+      <p>Three parts. A React front end. A Node and Express API with the workflow, the six phase pipelines and every AI call. And a Python FastAPI service that runs the analysis tools: Semgrep, ESLint, Pylint, Bandit and Radon. MongoDB stores every version of every phase.</p>
+      <p>Google Gemini is the AI model, with OpenRouter as an automatic backup. GitHub supplies the code and issues, and GitHub Actions runs the generated tests, never my machine.</p>
+      <p>Every AI reply must match a strict schema; a bad reply is retried with the error, and invented requirement IDs are removed. The whole stack also starts with one command: docker compose up.</p>
+     </div>
+    </div>
+   </article>
+
+   <article class="part demo" id="s4" data-s="135" data-e="205">
+    <div class="tm"><button type="button" title="Start the timer from here">2:15</button><small>70 s</small></div>
+    <div>
+     <h3>Live: generate requirements from text</h3>
+     <p class="show">On screen: the app, Projects page</p>
+     <ol class="do">
+      <li>Create a new project named <b>Library System</b>. Leave the domain empty, then click <b>Create project</b>.</li>
+      <li>In Requirements, choose paste text and paste the demo input from the section below.</li>
+      <li>Click <b>Generate requirements</b> and talk while it runs.</li>
+     </ol>
+     <div class="say">
+      <p>Let me create a project live. I can upload a PDF or Word file, or paste text. I've left the domain empty, so the AI detects it. The progress bar shows each step.</p>
+      <p>It detected the domain as <span class="chk">the one shown</span> and wrote functional and non-functional requirements, each with an ID, a priority and a category.</p>
+      <p>The quality scorecard is computed by rules, not AI. A requirement is testable when it says "shall" or "must" and has something measurable: a time, a percentage, or a standard like TLS 1.2. My text said "fast" and "user-friendly", so those are flagged as vague, with a measurable rewrite I can apply in one click. Duplicates are found by meaning, and I can merge them. Approving makes this version 1, the input to Design.</p>
+     </div>
+     <p class="note"><b>If it is still running after about 40 seconds,</b> say "While this runs, let me show a project that has been through all six phases," go on to part 5, and come back to it at the end if there is time.</p>
+    </div>
+   </article>
+
+   <article class="part demo" id="s5" data-s="205" data-e="230">
+    <div class="tm"><button type="button" title="Start the timer from here">3:25</button><small>25 s</small></div>
+    <div>
+     <h3>The finished project</h3>
+     <ol class="do"><li>Back to Projects, open <b>Online Shopping (UI test)</b>.</li></ol>
+     <div class="say">
+      <p>This online shop has been through all six phases. The bar at the top is the lifecycle pipeline: the navigation, with every phase's status. Requirements are at version 7: 13 requirements, quality <span class="chk">93 out of 100</span>. The refresh icons on Development, Testing and Deployment mean the requirements and design were approved again after those ran. That's out-of-date detection.</p>
+     </div>
+    </div>
+   </article>
+
+   <article class="part demo" id="s6" data-s="230" data-e="280">
+    <div class="tm"><button type="button" title="Start the timer from here">3:50</button><small>50 s</small></div>
+    <div>
+     <h3>Design</h3>
+     <ol class="do"><li><b>Design</b>, Overview tab.</li><li><b>Tech Stack</b> tab.</li><li><b>UML</b> tab, open one diagram full screen.</li><li><b>Coverage</b> tab.</li></ol>
+     <div class="say">
+      <p>From the approved requirements, the AI designs in rounds: architecture, then data model, then API, so each part fits the one before. Here it chose client-server, explains why, and lists what it rejected.</p>
+      <p>Every technology has a purpose, a reason and the requirements it covers. Nine diagrams, from architecture and ER to class, use case, activity, data flow, deployment and sequence, are drawn by code from the design data, with the database schema.</p>
+      <p>The coverage matrix shows which design elements address each requirement: here all 13. A gap would be flagged here. I can edit any section or ask the AI to change it, and only the affected diagrams are redrawn.</p>
+     </div>
+    </div>
+   </article>
+
+   <article class="part demo" id="s7" data-s="280" data-e="340">
+    <div class="tm"><button type="button" title="Start the timer from here">4:40</button><small>60 s</small></div>
+    <div>
+     <h3>Development: code review</h3>
+     <ol class="do"><li><b>Development</b>, Summary tab.</li><li><b>Findings</b> tab.</li><li><b>Requirements</b> tab, point at FR-9.</li><li><b>API routes</b> tab, point at /api/cart/checkout.</li></ol>
+     <div class="say">
+      <p>Now the code. I built a small Node shop API on GitHub with ten planted defects and three deviations from the requirements and design, and kept the answer key outside the repository so the AI can't see it.</p>
+      <p>The review runs the analysis tools, maps which files implement which requirement, reviews the code with AI in small batches, and verifies every finding against the real files and lines.</p>
+      <p>Each finding shows its severity, location, a suggested fix, and its source: tool, AI or both. The SQL injection and the plain-text passwords are critical. The off-by-one pricing bug, where the first cart item is never charged, was found only by the AI.</p>
+      <p>Because it read the requirements, the reviewer reports that FR-9, the wishlist, is missing. And endpoints are checked by code: orders go through /api/cart/checkout, which isn't in the design.</p>
+     </div>
+    </div>
+   </article>
+
+   <article class="part demo" id="s8" data-s="340" data-e="390">
+    <div class="tm"><button type="button" title="Start the timer from here">5:40</button><small>50 s</small></div>
+    <div>
+     <h3>Testing</h3>
+     <ol class="do"><li><b>Testing</b>, Test cases tab.</li><li><b>Test code</b> tab.</li><li><b>Results</b> tab.</li><li><b>Coverage</b> tab.</li></ol>
+     <div class="say">
+      <p>The platform writes acceptance test cases, <span class="chk">20</span> here, each tied to a requirement, and then real tests: Jest with Supertest here, pytest for Python. Each file is checked before it runs; for example, every API call must hit a real route.</p>
+      <p>Run on GitHub pushes the tests to a separate branch, so main is never touched, and GitHub Actions runs them. <span class="chk">22</span> tests ran: <span class="chk">13 passed, 9 failed</span>. The AI labels each failure a code bug, a test bug or an environment problem. Here all 9 are code bugs, and a broken test can be fixed with AI in one click.</p>
+      <p>Results roll up per requirement: passing, failing, manual, or no test yet.</p>
+     </div>
+    </div>
+   </article>
+
+   <article class="part demo" id="s9" data-s="390" data-e="435">
+    <div class="tm"><button type="button" title="Start the timer from here">6:30</button><small>45 s</small></div>
+    <div>
+     <h3>Deployment readiness</h3>
+     <ol class="do"><li><b>Deployment</b>, Readiness tab.</li><li><b>Checks</b> tab, then <b>Suggested files</b>.</li></ol>
+     <div class="say">
+      <p>Is it ready to release? No AI makes this decision. Four weighted scores, for code review, testing, security and configuration, come from the review, the test results, an npm audit and twelve configuration checks. Score: <span class="chk">44 out of 100</span>. Decision: NO-GO.</p>
+      <p>Any blocker forces NO-GO, and each one names its evidence: open critical findings, and a hardcoded secret in src/config/index.js, line 7.</p>
+      <p>For each failed check it suggests a fix and writes the missing files: a Dockerfile, a .dockerignore and a CI workflow. A NO-GO can only be signed off with a written reason, which goes into the report.</p>
+     </div>
+    </div>
+   </article>
+
+   <article class="part demo" id="s10" data-s="435" data-e="480">
+    <div class="tm"><button type="button" title="Start the timer from here">7:15</button><small>45 s</small></div>
+    <div>
+     <h3>Maintenance</h3>
+     <ol class="do"><li><b>Maintenance</b>, Board tab.</li><li>Open the issue <b>Order total at checkout is lower than the cart total</b>.</li><li><b>Recommendations</b> tab.</li></ol>
+     <div class="say">
+      <p>After release, problems arrive from three places: findings and failing tests from earlier phases, GitHub issues, and reports typed in by hand. They sit on a board: open, in progress, resolved.</p>
+      <p>Triage with AI classifies each issue, estimates severity and effort, and links it to requirements and files. This user report was traced to the cart and order requirements and to src/utils/pricing.js: the same off-by-one bug.</p>
+      <p>Recommend improvements turns the backlog into a plan, and Add to requirements sends one into the next requirements draft. That's how NFR-5, security scanning in CI, got in. So the cycle starts again, fully traceable.</p>
+     </div>
+    </div>
+   </article>
+
+   <article class="part demo" id="s11" data-s="480" data-e="520">
+    <div class="tm"><button type="button" title="Start the timer from here">8:00</button><small>40 s</small></div>
+    <div>
+     <h3>Traceability and documents</h3>
+     <ol class="do"><li>Open the traceability <b>Overview</b>.</li><li>In <b>Follow one requirement</b>, choose <b>FR-8</b>.</li><li>Open the <b>Documents</b> menu, top right.</li></ol>
+     <div class="say">
+      <p>This page ties it together. The flow diagram runs from requirement priority, to implementation, to test result, and the matrix shows every requirement across design, code, findings, tests, release and issues.</p>
+      <p>Follow one requirement: FR-8, order history. It's designed and implemented, but it has an open access-control finding and its tests fail.</p>
+      <p>And everything exports from the approved versions: an SRS in IEEE 830 format, a design document with all the diagrams, a test report and the traceability matrix, or all of it in one Word file.</p>
+     </div>
+    </div>
+   </article>
+
+   <article class="part talk" id="s12" data-s="520" data-e="565">
+    <div class="tm"><button type="button" title="Start the timer from here">8:40</button><small>45 s</small></div>
+    <div>
+     <h3>Results</h3>
+     <p class="show">On screen: slide 4, results</p>
+     <div class="say">
+      <p>Against the answer key, the latest code review found all 10 planted defects; the first run, in my report, found 9. It also caught all three deviations: the missing wishlist, the changed checkout endpoint and the technology mismatch. ESLint alone finds 1 of the 10.</p>
+      <p>The two sources complement each other: the AI finds logic and access-control bugs that no rule covers, and the tools give exact rule IDs and lines.</p>
+      <p>The release was correctly blocked, with every blocker pointing to a file, a line or a requirement. And the rule-based parts of the platform are covered by 87 unit tests, all passing.</p>
+     </div>
+    </div>
+   </article>
+
+   <article class="part talk" id="s13" data-s="565" data-e="600">
+    <div class="tm"><button type="button" title="Start the timer from here">9:25</button><small>35 s</small></div>
+    <div>
+     <h3>Limits, next steps, close</h3>
+     <p class="show">On screen: slide 5, limitations and future scope</p>
+     <div class="say">
+      <p>Limitations: it's single-user, it analyses only JavaScript, TypeScript and Python, and free AI tiers have daily limits. AI can be wrong, so every phase needs human approval.</p>
+      <p>Next: login with roles, more languages, pull requests that apply the fixes, and real deployment after a GO.</p>
+      <p>To sum up: Smart SDLC takes a plain requirements document to a traceable, explainable release decision. AI where judgement is needed, rules where decisions must be auditable. Thank you. I'm happy to take questions.</p>
+     </div>
+    </div>
+   </article>
+  </div>
+
+  <aside id="numbers" aria-label="Numbers on screen">
+   <h2>Numbers on screen</h2>
+   <dl>
+    <dt>Requirements v7</dt><dd><b>8</b> functional + <b>5</b> non-functional, quality <b>93/100</b></dd>
+    <dt>Design v4</dt><dd>Client-server, <b>9</b> diagrams, <b>13 of 13</b> requirements covered</dd>
+    <dt>Code review v3</dt><dd><b>15</b> findings: <b>4</b> critical, <b>5</b> high, <b>3</b> medium, <b>3</b> low. Source: <b>7</b> tool, <b>7</b> AI, <b>1</b> both. Code health <b>11/100</b></dd>
+    <dt>Testing v3</dt><dd><b>20</b> test cases. <b>22</b> tests run: <b>13</b> pass, <b>9</b> fail (<b>59%</b>), all <b>9</b> code bugs. About <b>30 s</b> on GitHub Actions</dd>
+    <dt>Deployment</dt><dd>Open assessment <b>44/100</b>, NO-GO. Approved v2 was <b>46/100</b>, signed off with a written reason. Checks in v2: <b>9</b> pass, <b>2</b> warn, <b>1</b> fail</dd>
+    <dt>Maintenance</dt><dd><b>28</b> issues (<b>15</b> from the code review, <b>12</b> from failing tests, <b>1</b> reported). <b>24</b> open, <b>4</b> resolved. <b>7</b> recommendations</dd>
+    <dt>Evaluation</dt><dd>Planted defects: <b>10/10</b> latest run, <b>9/10</b> first run, ESLint alone <b>1/10</b>. Deviations <b>3/3</b></dd>
+    <dt>Platform</dt><dd><b>87</b> unit tests in <b>7</b> files, all passing</dd>
+   </dl>
+   <p>Read from the local database on 9 December 2026. If you run a phase again, these change.</p>
+  </aside>
+ </div>
+</main>
+
+<section class="band alt" id="prep">
+ <div class="wrap grid2">
+  <div>
+   <h2>Before the review</h2>
+   <ul class="checks" id="checks">
+    <li><label><input type="checkbox" id="c1"><span>The day before, start everything and click through all six phases of Online Shopping (UI test) once.</span></label></li>
+    <li><label><input type="checkbox" id="c2"><span>Run the live step once with a test project, so you know the Gemini key and internet work. Rename or ignore the test project afterwards.</span></label></li>
+    <li><label><input type="checkbox" id="c3"><span>Record a backup video of the whole walk-through (Win + Alt + R starts the Xbox Game Bar recorder). If the internet or the AI fails on the day, play it.</span></label></li>
+    <li><label><input type="checkbox" id="c4"><span>Leave the out-of-date icons as they are. Running phases again uses AI quota and changes the numbers in this script; part 5 turns the icons into a feature.</span></label></li>
+    <li><label><input type="checkbox" id="c5"><span>Browser zoom 110 to 125%, other tabs closed, notifications off, the demo input already copied.</span></label></li>
+    <li><label><input type="checkbox" id="c6"><span>Update the AI box on the architecture slide: Google Gemini first, OpenRouter as backup. The report figure shows only OpenRouter.</span></label></li>
+    <li><label><input type="checkbox" id="c7"><span>Decide how to explain 9 of 10 in the report against 10 of 10 now, or update Table 4.2 before the review.</span></label></li>
+   </ul>
+  </div>
+  <div>
+   <h2>Start the app</h2>
+   <p class="note">Three PowerShell windows. The Python analysis service starts with the server.</p>
+   <div class="cbar"><b>MongoDB, only if it is stopped</b><button type="button" class="ghost" data-copy="cmd1">Copy</button></div>
+   <div class="scroll"><pre id="cmd1">Start-Service MongoDB</pre></div>
+   <div class="cbar"><b>API server, port 5000</b><button type="button" class="ghost" data-copy="cmd2">Copy</button></div>
+   <div class="scroll"><pre id="cmd2">cd "F:\SDLC\Smart SDLC\server"; npm run dev</pre></div>
+   <div class="cbar"><b>Web client, then open localhost:3000</b><button type="button" class="ghost" data-copy="cmd3">Copy</button></div>
+   <div class="scroll"><pre id="cmd3">cd "F:\SDLC\Smart SDLC\client"; npm start</pre></div>
+   <p class="note">Don't use docker compose for the demo: it starts its own empty MongoDB, so your Online Shopping project won't be there. Mention Docker only as a talking point.</p>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="sample">
+ <div class="wrap grid2">
+  <div>
+   <h2>Demo input for part 4</h2>
+   <p class="note">Sample text written for the live step. It includes vague words on purpose ("fast", "user-friendly", "secure") so the quality checker has something to flag.</p>
+   <div class="cbar"><b>Library System</b><button type="button" class="ghost" data-copy="demo-text">Copy</button></div>
+   <p class="sample" id="demo-text">Library Management System. Students should be able to register and log in. Students can search books by title, author or category and reserve a book that is currently issued. Librarians should be able to add, update and remove books, and issue and return books. The system should send an email reminder two days before a due date and calculate fines for late returns. The system should be fast and user-friendly, and student data must be secure.</p>
+  </div>
+  <div id="slides">
+   <h2>Slides you need</h2>
+   <ol class="slides">
+    <li><b>Title.</b> Smart SDLC: An AI-Powered SDLC Platform, your name, guide, department, date.</li>
+    <li><b>Six phases.</b> Use <code>docs/report-src/figs/fig_workflow.png</code>.</li>
+    <li><b>Architecture.</b> Use <code>fig_architecture.png</code>, with Gemini added as the main AI model.</li>
+    <li><b>Results.</b> Planted defects 10/10 (first run 9/10) against ESLint 1/10; deviations 3/3; 22 tests, 13 pass, 9 fail, all code bugs; NO-GO at 44/100; 87 unit tests passing.</li>
+    <li><b>Limitations and future scope,</b> then thank you.</li>
+   </ol>
+   <p class="note">Keep slides to pictures and a few words; the demo carries the detail.</p>
+  </div>
+ </div>
+</section>
+
+<section class="band alt" id="questions">
+ <div class="wrap">
+  <h2>Likely questions, short answers</h2>
+  <div class="qa">
+   <div><h3>How is this different from asking ChatGPT?</h3><p>ChatGPT answers one prompt and can't be checked. Here <b>each phase reads the approved output of the last one</b>, every AI reply is validated, IDs, files and lines are checked against real data, decisions are rules, and everything is versioned and traceable.</p></div>
+   <div><h3>How do you stop the AI from making things up?</h3><p>Every reply must match a <b>Zod schema</b>, with one retry that includes the error. Invented requirement IDs are removed. File paths and line numbers are checked against the downloaded commit. Endpoints are compared by code. A person approves every phase.</p></div>
+   <div><h3>Why Node and Python together?</h3><p>Node runs the web API, workflow, GitHub and AI calls. The analysis tools (Pylint, Bandit, Radon, Semgrep) belong to the <b>Python ecosystem</b>, so they run in a separate FastAPI service.</p></div>
+   <div><h3>How is the readiness score calculated?</h3><p>Code review <b>30%</b>, testing <b>25%</b>, security <b>30%</b>, configuration <b>15%</b>. Any blocker means NO-GO. GO needs at least <b>80</b> and no open high-severity findings or vulnerabilities; otherwise GO WITH RISKS.</p></div>
+   <div><h3>Why is code health only 11?</h3><p>It's scaled by code size: severity-weighted findings per 1,000 lines (critical 10, high 5, medium 2, low 0.5), then <b>100 × e^(−density ÷ 33)</b>. Small projects count as 1,000 lines. 15 open findings, 4 of them critical, is very dense. Any open critical also caps health at 40.</p></div>
+   <div><h3>Is it safe to run on someone's code?</h3><p>The GitHub token stays on the server. The commit goes to a temporary folder and is <b>deleted after analysis</b>, and the analysis service refuses any other path. Tests run on GitHub's machines, on a separate branch; main is never changed.</p></div>
+   <div><h3>Where is FR-5?</h3><p>It was <b>merged into FR-4</b> during review, and the card keeps both IDs. If they push back: the duplicate check suggested it and I accepted it; ordering and the cart are really separate features, and I'd split them in the next revision. The person decides.</p></div>
+   <div><h3>Why is FR-3 "not implemented" when a products route exists?</h3><p>The code map is an <b>AI judgement</b>, and here it is wrong: GET /api/products exists. Endpoint checks are done by code and are reliable. Requirement status is AI and needs review, which is exactly why each phase is approved by a person.</p></div>
+   <div><h3>Which AI model, and what does it cost?</h3><p><b>Gemini 3.5 Flash</b> on the free tier writes; <b>Flash-Lite</b> does the code review, one fixed model so scores compare between runs. OpenRouter free models are the automatic backup. Running cost is zero, plus free GitHub Actions minutes.</p></div>
+   <div><h3>Does it work on any repository?</h3><p>Any <b>public GitHub repository</b>, with a one-click fork when tests need to be pushed, or a private one with a token. JavaScript, TypeScript and Python.</p></div>
+   <div><h3>How did you test the platform itself?</h3><p><b>87 unit tests</b> cover the rule-based parts: quality scoring, duplicates, route extraction, test validation, coverage and readiness rules. End to end, the demo shop with planted defects and a hidden answer key.</p></div>
+   <div><h3>What would you build next?</h3><p>Login with roles, GitHub OAuth, more languages, pull requests that apply suggested fixes, real deployment after a GO, and a locally hosted model for teams that can't send code outside.</p></div>
+  </div>
+ </div>
+</section>
+
+<footer class="band"><div class="wrap">Timings add up to exactly 10:00. The spoken text is about 1,340 words, roughly 135 words a minute, which leaves time for the clicks.</div></footer>
+
+<script>
+{
+const TOTAL = 600;
+const parts = [...document.querySelectorAll('.part')];
+const $ = (id) => document.getElementById(id);
+const clock = $('clock'), clock2 = $('clock2'), cur = $('cur'), cur2 = $('cur2'), play = $('play'), prog = $('prog'), go = $('go'), go2 = $('go2');
+let t = 0, timer = null, last = 0;
+const fmt = (s) => { const a = Math.floor(Math.abs(s)); return Math.floor(a / 60) + ':' + String(a % 60).padStart(2, '0'); };
+const ticks = $('ticks');
+ticks.innerHTML = Array.from({ length: 11 }, (_, i) => '<span style="left:' + (i * 10) + '%">' + i + '</span>').join('');
+function paint() {
+  const over = t >= TOTAL;
+  clock.textContent = over ? '+' + fmt(t - TOTAL) : fmt(t);
+  clock2.textContent = clock.textContent;
+  clock.classList.toggle('over', over);
+  const pct = Math.min(100, (t / TOTAL) * 100);
+  play.style.left = 'calc(' + pct + '% - 1px)';
+  prog.style.width = pct + '%';
+  const p = parts.find((x) => t >= +x.dataset.s && t < +x.dataset.e) || null;
+  const active = timer !== null || t > 0;
+  parts.forEach((x) => x.classList.toggle('now', active && x === p));
+  let msg = 'Press Start to rehearse against the clock.';
+  if (over) msg = 'Time is up. Wrap up now.';
+  else if (active && p) msg = p.querySelector('h3').textContent + ', ' + fmt(+p.dataset.e - t) + ' left';
+  cur.textContent = msg;
+  cur2.textContent = active && p && !over ? p.querySelector('h3').textContent : (over ? 'Time is up' : '');
+  const label = timer ? 'Pause' : (t > 0 ? 'Resume' : 'Start');
+  go.textContent = label; go2.textContent = label;
+}
+function tick() { const now = performance.now(); t += (now - last) / 1000; last = now; paint(); }
+function toggle() {
+  if (timer) { clearInterval(timer); timer = null; }
+  else { last = performance.now(); timer = setInterval(tick, 250); }
+  paint();
+}
+go.addEventListener('click', toggle);
+go2.addEventListener('click', toggle);
+$('reset').addEventListener('click', () => { if (timer) clearInterval(timer); timer = null; t = 0; paint(); });
+parts.forEach((x) => x.querySelector('.tm button').addEventListener('click', () => {
+  t = +x.dataset.s;
+  if (!timer) { last = performance.now(); timer = setInterval(tick, 250); }
+  paint();
+}));
+document.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
+  const el = $(b.dataset.copy);
+  try { await navigator.clipboard.writeText(el.textContent.trim()); b.textContent = 'Copied'; }
+  catch (e) { const r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = 'Selected, press Ctrl+C'; }
+  setTimeout(() => { b.textContent = 'Copy'; }, 2200);
+}));
+const KEY = 'smart-sdlc-review-checks';
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { saved = {}; }
+document.querySelectorAll('#checks input').forEach((c) => {
+  c.checked = !!saved[c.id];
+  c.addEventListener('change', () => { saved[c.id] = c.checked; try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) {} });
+});
+paint();
+}
+</script>
+</body>
+</html>
