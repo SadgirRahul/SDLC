@@ -21,6 +21,7 @@ import RequirementsOutput from "../../components/RequirementsOutput";
 import RequirementsEditor from "../../components/RequirementsEditor";
 import RequirementsVisuals from "../../components/visual/RequirementsVisuals";
 import RequirementsTree from "../../components/RequirementsTree";
+import ImpactPreview from "../../components/ImpactPreview";
 import {
   apiErrorMessage,
   approveDraft,
@@ -96,6 +97,7 @@ const RequirementsPhase = ({ project, onProjectChange }) => {
   const [localReqs, setLocalReqs] = useState(null);
   const [saveState, setSaveState] = useState({ status: "idle", message: "" });
   const [actionBusy, setActionBusy] = useState("");
+  const [impactOpen, setImpactOpen] = useState(false);
 
 
   // Auto-save bookkeeping
@@ -244,12 +246,32 @@ const RequirementsPhase = ({ project, onProjectChange }) => {
     }
   };
 
-  const handleApprove = () =>
+  const approveNow = () =>
     runAction("approve", async () => {
       if (saveTimer.current || inFlight.current || saveState.status === "error") await flushSave();
       await approveDraft(projectId);
       setSaveState({ status: "idle", message: "" });
     });
+
+  // With an approved version to compare against, first show what the change affects in later phases.
+  const handleApprove = async () => {
+    if (!data?.approved) return approveNow();
+    setActionBusy("impact");
+    setError(null);
+    try {
+      if (saveTimer.current || inFlight.current || saveState.status === "error") await flushSave();
+      setImpactOpen(true);
+    } catch (err) {
+      setError(apiErrorMessage(err));
+    } finally {
+      setActionBusy("");
+    }
+  };
+  const closeImpact = useCallback(() => setImpactOpen(false), []);
+  const approveFromImpact = async () => {
+    await approveNow(); // never throws: errors show on the page, so close the preview either way
+    setImpactOpen(false);
+  };
 
   const handleRevise = () =>
     runAction("revise", async () => {
@@ -494,7 +516,7 @@ const RequirementsPhase = ({ project, onProjectChange }) => {
                           disabled={!!actionBusy || !hasResults || (current.unchanged && saveState.status !== "pending")}
                           className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-on-accent hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-line-strong disabled:text-fg-3"
                         >
-                          {actionBusy === "approve" ? <Loader2 size={15} className="animate-spin" /> : <CheckSquare size={15} />}
+                          {actionBusy === "approve" || actionBusy === "impact" ? <Loader2 size={15} className="animate-spin" /> : <CheckSquare size={15} />}
                           {current.unchanged && saveState.status !== "pending"
                             ? `No changes since v${current.basedOnVersion}`
                             : `Approve as v${latestApprovedVersion + 1}`}
@@ -504,7 +526,9 @@ const RequirementsPhase = ({ project, onProjectChange }) => {
                             ? `This draft is identical to v${current.basedOnVersion}. Change something in the Edit tab to create v${
                                 latestApprovedVersion + 1
                               }, or discard the draft.`
-                            : "Approving freezes this set. The Design phase then uses it as input."}
+                            : data?.approved
+                              ? "You will see what this change affects in design, code, tests and issues before it is approved."
+                              : "Approving freezes this set. The Design phase then uses it as input."}
                         </p>
                         {data?.approved ? (
                           <button
@@ -618,6 +642,9 @@ const RequirementsPhase = ({ project, onProjectChange }) => {
         </section>
       </div>
       )}
+      {impactOpen ? (
+        <ImpactPreview projectId={projectId} approving={actionBusy === "approve"} onClose={closeImpact} onApprove={approveFromImpact} />
+      ) : null}
     </div>
   );
 };

@@ -24,6 +24,8 @@ export const saveDraft = (id, requirements) =>
     })
     .then((r) => r.data);
 export const approveDraft = (id) => axios.post(`${base}/${id}/requirements/approve`).then((r) => r.data);
+/** What approving the current draft affects in later phases (no AI, instant). */
+export const getRequirementsImpact = (id) => axios.get(`${base}/${id}/requirements/impact`).then((r) => r.data);
 export const startRevision = (id) => axios.post(`${base}/${id}/requirements/revise`).then((r) => r.data);
 export const discardDraft = (id) => axios.delete(`${base}/${id}/requirements/draft`);
 

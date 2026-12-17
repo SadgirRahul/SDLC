@@ -28,6 +28,7 @@ router.post("/:projectId/requirements/generate", upload.single("file"), c.genera
 router.put("/:projectId/requirements/draft", c.saveDraft);
 router.delete("/:projectId/requirements/draft", c.discardDraft);
 router.post("/:projectId/requirements/approve", c.approveDraft);
+router.get("/:projectId/requirements/impact", c.getRequirementsImpact);
 router.post("/:projectId/requirements/revise", c.startRevision);
 
 // Design phase

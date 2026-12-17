@@ -11,6 +11,7 @@ const MaintenanceState = require("../models/MaintenanceState");
 const { parseFile } = require("../services/fileParser");
 const { generateFromText, rescoreSemantic } = require("../services/requirementsPipeline");
 const { refreshQuality } = require("../services/qualityService");
+const { computeImpact } = require("../services/impact");
 const { isUpstreamLlmError } = require("../utils/llmErrors");
 
 const PHASES = ["requirements", "design", "development", "testing", "deployment", "maintenance"];
@@ -536,6 +537,29 @@ const approveDraft = handle(async (req, res) => {
   res.json(setDetail(draft));
 });
 
+/**
+ * GET /api/projects/:projectId/requirements/impact
+ * What approving the current draft would affect: the requirements that changed since the latest
+ * approved version, and the design, code, tests, deployment blockers and issues linked to them.
+ */
+const getRequirementsImpact = handle(async (req, res) => {
+  const project = await loadProject(req.params.projectId);
+  const [draft, approved] = await Promise.all([getDraft(project._id), getLatestApproved(project._id)]);
+  if (!draft) throw httpError(409, "There is no draft to compare.");
+  if (!approved) return res.json({ firstVersion: true, ...computeImpact({ approved: null, draft }) });
+
+  const latestOf = (Model, select) =>
+    Model.findOne({ project: project._id, status: "approved" }).sort({ version: -1 }).select(select).lean();
+  const [design, dev, test, deploy, issues] = await Promise.all([
+    latestOf(DesignSet, "version requirementsVersion coverage.rows"),
+    latestOf(DevelopmentSet, "version requirementsVersion designVersion requirementMap findings"),
+    latestOf(TestingSet, "version developmentVersion coverage.rows testCases results"),
+    latestOf(DeploymentSet, "version testingVersion readiness.blockers"),
+    Issue.find({ project: project._id }).select("state title triage.requirementIds").lean(),
+  ]);
+  res.json({ firstVersion: false, ...computeImpact({ approved, draft, design, dev, test, deploy, issues }) });
+});
+
 /** POST /api/projects/:projectId/requirements/revise — new draft copied from the latest approved version. */
 const startRevision = handle(async (req, res) => {
   const project = await loadProject(req.params.projectId);
@@ -581,6 +605,7 @@ module.exports = {
   generateRequirementsForProject,
   saveDraft,
   approveDraft,
+  getRequirementsImpact,
   startRevision,
   discardDraft,
   // shared with the Maintenance phase (adding recommended requirements to a draft)
