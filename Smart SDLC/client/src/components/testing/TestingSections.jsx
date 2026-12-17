@@ -3,6 +3,7 @@ import { AlertTriangle, Bot, CheckCircle2, ChevronDown, ChevronRight, CircleDash
 import { AiFixPanel, CaseEditor, CodeEditor, nextCaseId } from "./TestEditors";
 import ReqChips from "../design/ReqChips";
 import TestGrid, { PassRing } from "../visual/TestGrid";
+import CountUp from "../visual/CountUp";
 
 const Card = ({ title, right, children }) => (
   <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4 shadow-sm sm:p-5">
@@ -36,7 +37,9 @@ const Table = ({ head, children }) => (
 const Stat = ({ label, value, tone = "text-fg", hint }) => (
   <div className="flex flex-col rounded-lg border border-line bg-surface px-4 py-3">
     <span className="text-[11px] font-semibold uppercase tracking-wide text-faint">{label}</span>
-    <span className={`text-2xl font-bold tabular-nums ${tone}`}>{value}</span>
+    <span className={`text-2xl font-bold tabular-nums ${tone}`}>
+      <CountUp value={value} />
+    </span>
     {hint ? <span className="text-xs text-dim">{hint}</span> : null}
   </div>
 );
@@ -49,8 +52,8 @@ export const RESULT_STYLE = {
 };
 
 const VERDICT = {
-  "code-bug": { label: "Bug in the code", style: "bg-red-600 text-on-accent" },
-  "test-bug": { label: "Problem in the test", style: "bg-amber-100 text-amber-800 border border-amber-200" },
+  "code-bug": { label: "Bug in the code", style: "bg-[#ef4444]/15 text-[#fca5a5] border border-[#ef4444]/45" },
+  "test-bug": { label: "Problem in the test", style: "bg-[#fbbf24]/15 text-[#fde68a] border border-[#fbbf24]/45" },
   environment: { label: "Environment", style: "bg-muted text-fg-2 border border-line" },
 };
 

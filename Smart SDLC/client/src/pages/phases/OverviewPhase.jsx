@@ -79,7 +79,7 @@ const SankeyNode = ({ x, y, width, height, payload }) => {
 
 const CELL = {
   good: "bg-emerald-500 text-on-accent",
-  warn: "bg-amber-400 text-amber-950",
+  warn: "bg-amber-500 text-on-accent",
   bad: "bg-red-500 text-on-accent",
   none: "bg-muted text-faint",
 };

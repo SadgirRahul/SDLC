@@ -75,11 +75,20 @@ module.exports = {
         },
         "bar-grow": { from: { transform: "scaleX(0)" }, to: { transform: "scaleX(1)" } },
         "rise-in": { from: { opacity: "0", transform: "translateY(6px)" }, to: { opacity: "1", transform: "none" } },
+        // Wipes an element in from the left without squashing text inside it.
+        "bar-reveal": { from: { clipPath: "inset(0 100% 0 0)" }, to: { clipPath: "inset(0 0 0 0)" } },
+        // SVG strokes drawn with pathLength="100": animates from empty to the element's own dash offset.
+        draw: { from: { strokeDashoffset: "100" } },
+        // Gauge needle: sweeps from 0 to the element's own rotation.
+        "needle-sweep": { from: { transform: "rotate(0deg)" } },
       },
       animation: {
         "phase-pulse": "phase-pulse 2s ease-in-out infinite",
         "bar-grow": "bar-grow 0.9s cubic-bezier(.2,.8,.2,1) both",
         "rise-in": "rise-in 0.35s ease-out both",
+        "bar-reveal": "bar-reveal 1s cubic-bezier(.2,.8,.2,1) backwards",
+        draw: "draw 1.1s cubic-bezier(.2,.8,.2,1) backwards",
+        "needle-sweep": "needle-sweep 1.1s cubic-bezier(.2,.8,.2,1) backwards",
       },
     },
   },

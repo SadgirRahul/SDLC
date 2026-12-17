@@ -1,5 +1,6 @@
 import React from "react";
 import { C, S } from "../../theme";
+import CountUp from "./CountUp";
 
 const COLOR = { passed: "bg-emerald-500", failed: "bg-red-500", error: "bg-red-800", skipped: "bg-line-strong" };
 
@@ -7,7 +8,6 @@ const COLOR = { passed: "bg-emerald-500", failed: "bg-red-500", error: "bg-red-8
 export const PassRing = ({ passed = 0, total = 0, size = 150 }) => {
   const pct = total ? passed / total : 0;
   const r = size / 2 - 12;
-  const c = 2 * Math.PI * r;
   const tone = pct >= 0.9 ? S.good : pct >= 0.6 ? S.warn : S.bad;
   return (
     <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={`${passed} of ${total} tests passed`}>
@@ -20,11 +20,14 @@ export const PassRing = ({ passed = 0, total = 0, size = 150 }) => {
         strokeWidth="14"
         fill="none"
         strokeLinecap="round"
-        strokeDasharray={`${c * pct} ${c}`}
+        pathLength="100"
+        strokeDasharray="100"
+        strokeDashoffset={100 - pct * 100}
+        className={pct > 0 ? "animate-draw" : "hidden"}
         transform={`rotate(-90 ${size / 2} ${size / 2})`}
       />
       <text x="50%" y="47%" textAnchor="middle" fontSize="26" fontWeight="700" fill={tone}>
-        {Math.round(pct * 100)}%
+        <CountUp value={Math.round(pct * 100)} />%
       </text>
       <text x="50%" y="62%" textAnchor="middle" fontSize="11" fill={C.dim}>
         {passed}/{total} passed

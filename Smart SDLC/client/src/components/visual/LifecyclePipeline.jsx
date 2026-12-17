@@ -128,13 +128,13 @@ const LifecyclePipeline = ({ project, active }) => {
         <div className="mx-1 mt-5 hidden flex-col gap-2.5 rounded-xl border border-line p-3 lg:flex">
           <span className="font-mono text-[11px] font-medium uppercase tracking-widest text-faint">Pipeline</span>
           <div className="flex gap-1" aria-hidden="true">
-            {PHASES.map((m) => {
+            {PHASES.map((m, i) => {
               const phase = project.phases.find((p) => p.key === m.key);
               return (
                 <span
                   key={m.key}
                   className={`h-1.5 flex-1 origin-left rounded-full animate-bar-grow ${done(phase) ? m.dot : "bg-muted"}`}
-                  style={phase?.stale ? { background: `rgb(${phaseVar(m.key)} / 0.3)` } : undefined}
+                  style={{ animationDelay: `${i * 70}ms`, ...(phase?.stale ? { background: `rgb(${phaseVar(m.key)} / 0.3)` } : null) }}
                 />
               );
             })}

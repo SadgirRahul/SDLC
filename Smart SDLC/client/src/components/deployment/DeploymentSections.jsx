@@ -137,7 +137,7 @@ export const ReadinessTab = ({ ctx }) => {
             </ResponsiveContainer>
           </div>
           <div className="flex flex-col gap-3">
-            {Object.entries(r.categories).map(([k, v]) => (
+            {Object.entries(r.categories).map(([k, v], i) => (
               <div key={k} className="flex flex-col gap-1">
                 <div className="flex justify-between text-sm">
                   <span className="text-fg-2">
@@ -146,7 +146,7 @@ export const ReadinessTab = ({ ctx }) => {
                   <span className="font-semibold tabular-nums text-fg">{v}</span>
                 </div>
                 <div className="h-2 overflow-hidden rounded-full bg-muted">
-                  <div className={`h-full ${scoreTone(v)}`} style={{ width: `${v}%` }} />
+                  <div className={`h-full animate-bar-reveal ${scoreTone(v)}`} style={{ width: `${v}%`, animationDelay: `${i * 90}ms` }} />
                 </div>
               </div>
             ))}
@@ -273,7 +273,7 @@ const ChecklistCard = ({ items, progress = {}, onChange }) => {
       right={
         <span className="flex items-center gap-2 text-xs text-dim">
           <span className="h-1.5 w-24 overflow-hidden rounded-full bg-line">
-            <span className="block h-full rounded-full bg-emerald-500" style={{ width: `${total ? (completed / total) * 100 : 0}%` }} />
+            <span className="block h-full animate-bar-reveal rounded-full bg-emerald-500 transition-[width] duration-500" style={{ width: `${total ? (completed / total) * 100 : 0}%` }} />
           </span>
           {completed}/{total} done{onChange ? "" : " (read-only)"}
         </span>
@@ -512,7 +512,12 @@ export const ChecksTab = ({ ctx }) => {
 };
 
 // ─── Dependencies ──────────────────────────────────────────────────────
-const VULN_STYLE = { critical: "bg-red-600 text-on-accent", high: "bg-red-100 text-red-800", moderate: "bg-amber-100 text-amber-800", low: "bg-muted text-fg-2" };
+const VULN_STYLE = {
+  critical: "bg-[#ef4444]/15 text-[#fca5a5] border border-[#ef4444]/45",
+  high: "bg-[#fb923c]/15 text-[#fdba74] border border-[#fb923c]/45",
+  moderate: "bg-[#fbbf24]/15 text-[#fde68a] border border-[#fbbf24]/45",
+  low: "bg-muted text-fg-2 border border-line",
+};
 
 export const DependenciesTab = ({ ctx }) => {
   const a = ctx.set.audit;

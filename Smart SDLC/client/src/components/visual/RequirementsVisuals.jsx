@@ -3,6 +3,7 @@ import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip, Treemap } from "rech
 
 const PRIORITY_COLOR = { High: "#f87171", Medium: "#fbbf24", Low: "#94a3b8" };
 import { C, CATEGORY as PALETTE } from "../../theme";
+import CountUp from "./CountUp";
 
 const Panel = ({ title, hint, children }) => (
   <section className="flex min-w-0 flex-col gap-1 rounded-xl border border-line bg-surface p-4 shadow-sm">
@@ -57,7 +58,9 @@ const RequirementsVisuals = ({ requirements }) => {
             </PieChart>
           </ResponsiveContainer>
           <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-            <span className="text-2xl font-bold text-fg">{all.length}</span>
+            <span className="text-2xl font-bold tabular-nums text-fg">
+              <CountUp value={all.length} />
+            </span>
             <span className="text-[10px] uppercase tracking-wide text-dim">requirements</span>
           </div>
         </div>

@@ -2,10 +2,11 @@ import React, { useState } from "react";
 import { Bot, Check, ChevronDown, ChevronRight, ExternalLink, Loader2, RotateCcw, ShieldAlert, Wrench, X } from "lucide-react";
 import ReqChips from "../design/ReqChips";
 
+// Same hues as the severity bar on the Summary tab (critical red, high orange, medium amber, low slate).
 export const SEVERITY_STYLE = {
-  critical: "bg-red-600 text-on-accent",
-  high: "bg-red-100 text-red-800 border border-red-200",
-  medium: "bg-amber-100 text-amber-800 border border-amber-200",
+  critical: "bg-[#ef4444]/15 text-[#fca5a5] border border-[#ef4444]/45",
+  high: "bg-[#fb923c]/15 text-[#fdba74] border border-[#fb923c]/45",
+  medium: "bg-[#fbbf24]/15 text-[#fde68a] border border-[#fbbf24]/45",
   low: "bg-muted text-fg-2 border border-line",
   info: "bg-subtle text-dim border border-line",
 };

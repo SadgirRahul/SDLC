@@ -5,6 +5,7 @@ import ReqChips from "../design/ReqChips";
 
 
 import CodeHeatmap from "../visual/CodeHeatmap";
+import CountUp from "../visual/CountUp";
 
 
 
@@ -52,7 +53,9 @@ const FileLink = ({ ctx, file, line }) =>
 const Stat = ({ label, value, tone = "text-fg", hint }) => (
   <div className="flex flex-col rounded-lg border border-line bg-surface px-4 py-3">
     <span className="text-[11px] font-semibold uppercase tracking-wide text-faint">{label}</span>
-    <span className={`text-2xl font-bold tabular-nums ${tone}`}>{value}</span>
+    <span className={`text-2xl font-bold tabular-nums ${tone}`}>
+      <CountUp value={value} />
+    </span>
     {hint ? <span className="text-xs text-dim">{hint}</span> : null}
   </div>
 );
@@ -82,7 +85,7 @@ export const SummaryTab = ({ ctx }) => {
 
       <div className="grid gap-4">
         <Card title="Open findings by severity">
-          <div className="flex h-8 w-full overflow-hidden rounded-lg bg-muted" role="img" aria-label="Open findings by severity">
+          <div className="flex h-8 w-full animate-bar-reveal overflow-hidden rounded-lg bg-muted" role="img" aria-label="Open findings by severity">
             {["critical", "high", "medium", "low"].map((sev) =>
               s.bySeverity[sev] ? (
                 <button
@@ -112,7 +115,7 @@ export const SummaryTab = ({ ctx }) => {
           </div>
           <div className="flex flex-col gap-1">
             <span className="text-[11px] font-semibold uppercase tracking-wide text-faint">Who found them</span>
-            <div className="flex h-3 w-full overflow-hidden rounded-full bg-muted">
+            <div className="flex h-3 w-full animate-bar-reveal overflow-hidden rounded-full bg-muted" style={{ animationDelay: "200ms" }}>
               {[
                 ["tool", "#38bdf8"],
                 ["both", "#34d399"],

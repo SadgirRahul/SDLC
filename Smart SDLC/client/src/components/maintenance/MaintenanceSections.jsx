@@ -40,11 +40,12 @@ import {
   User,
 } from "lucide-react";
 import ReqChips from "../design/ReqChips";
+import CountUp from "../visual/CountUp";
 
 const PRIORITY_STYLE = {
   P1: "bg-red-600 text-on-accent",
   P2: "bg-orange-500 text-on-accent",
-  P3: "bg-amber-300 text-amber-950",
+  P3: "bg-amber-500 text-on-accent",
   P4: "bg-line text-fg-2",
 };
 const PRIORITY_COLOR = { P1: "#ef4444", P2: "#fb923c", P3: "#fbbf24", P4: "#94a3b8" };
@@ -265,7 +266,9 @@ export const InsightsTab = ({ ctx }) => {
         ].map(([label, value, tone]) => (
           <div key={label} className="rounded-lg border border-line bg-surface px-4 py-3">
             <span className="text-[11px] font-semibold uppercase tracking-wide text-faint">{label}</span>
-            <p className={`text-2xl font-bold tabular-nums ${tone}`}>{value}</p>
+            <p className={`text-2xl font-bold tabular-nums ${tone}`}>
+              <CountUp value={value} />
+            </p>
           </div>
         ))}
       </div>

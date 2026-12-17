@@ -1,5 +1,6 @@
 import React from "react";
 import { C, S, TINT } from "../../theme";
+import CountUp from "./CountUp";
 
 /**
  * Semicircle speedometer gauge (0-100) with red / amber / green bands and a needle.
@@ -22,15 +23,37 @@ const Gauge = ({ value = 0, label, sublabel, bands = [50, 80], size = 220 }) => 
     const [x2, y2] = point(to);
     return `M ${x1} ${y1} A ${r} ${r} 0 0 1 ${x2} ${y2}`;
   };
-  const [nx, ny] = point(v, r - 14);
   const tone = v >= bands[1] ? S.good : v >= bands[0] ? S.warn : S.bad;
   return (
     <svg width="100%" viewBox={`0 0 ${w} ${h}`} role="img" aria-label={`${label || "Score"}: ${Math.round(v)} out of 100`} style={{ maxWidth: size }}>
       <path d={arc(0, bands[0])} stroke={TINT.bad} strokeWidth="16" fill="none" />
       <path d={arc(bands[0], bands[1])} stroke={TINT.warn} strokeWidth="16" fill="none" />
       <path d={arc(bands[1], 100)} stroke={TINT.good} strokeWidth="16" fill="none" />
-      {v > 0 ? <path d={arc(0, Math.max(0.5, v))} stroke={tone} strokeWidth="16" fill="none" strokeLinecap="round" /> : null}
-      <line x1={cx} y1={cy} x2={nx} y2={ny} stroke={C.fg} strokeWidth="3" strokeLinecap="round" />
+      {v > 0 ? (
+        <path
+          d={arc(0, Math.max(0.5, v))}
+          stroke={tone}
+          strokeWidth="16"
+          fill="none"
+          strokeLinecap="round"
+          pathLength="100"
+          strokeDasharray="100"
+          strokeDashoffset="0"
+          className="animate-draw"
+        />
+      ) : null}
+      {/* Drawn pointing at 0 and rotated to the value, so it can sweep in. */}
+      <line
+        x1={cx}
+        y1={cy}
+        x2={cx - (r - 14)}
+        y2={cy}
+        stroke={C.fg}
+        strokeWidth="3"
+        strokeLinecap="round"
+        className="animate-needle-sweep"
+        style={{ transform: `rotate(${v * 1.8}deg)`, transformOrigin: `${cx}px ${cy}px` }}
+      />
       <circle cx={cx} cy={cy} r="7" fill={C.fg} />
       {[0, 50, 100].map((t) => {
         const [tx, ty] = point(t, r + 14);
@@ -41,7 +64,7 @@ const Gauge = ({ value = 0, label, sublabel, bands = [50, 80], size = 220 }) => 
         );
       })}
       <text x={cx} y={cy + 30} textAnchor="middle" fontSize="26" fontWeight="700" fill={tone}>
-        {Math.round(v)}
+        <CountUp value={Math.round(v)} />
       </text>
       {label ? (
         <text x={cx} y={cy + 45} textAnchor="middle" fontSize="10" fontWeight="600" fill={C.dim} letterSpacing="0.08em">

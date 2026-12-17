@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, ChevronDown, ClipboardList, Search, X } from "lucide-react";
 import RequirementCards from "./RequirementCards";
+import CountUp from "./visual/CountUp";
 import "./RequirementsOutput.css";
 
 const QualityScoreCard = ({ scorecard }) => {
@@ -25,12 +26,14 @@ const QualityScoreCard = ({ scorecard }) => {
   return (
     <div className="quality-score-card" role="region" aria-label="Completeness score card">
       <div className="quality-score-main">
-        <span className="quality-score-value">{scorecard.overall}%</span>
+        <span className="quality-score-value">
+          <CountUp value={Number(scorecard.overall) || 0} />%
+        </span>
         <span className="quality-score-label">Completeness Score</span>
       </div>
 
       <div className="quality-score-breakdown">
-        {breakdownItems.map((item) => {
+        {breakdownItems.map((item, i) => {
           const value = scorecard.breakdown?.[item.key] ?? 0;
           return (
             <div key={item.key} className="quality-breakdown-row">
@@ -39,7 +42,7 @@ const QualityScoreCard = ({ scorecard }) => {
                 <span>{value}%</span>
               </div>
               <div className="quality-breakdown-track">
-                <div className="quality-breakdown-fill" style={{ width: `${value}%` }} />
+                <div className="quality-breakdown-fill animate-bar-reveal" style={{ width: `${value}%`, animationDelay: `${i * 90}ms` }} />
               </div>
               {item.hint ? <p className="mt-0.5 text-[11px] text-dim">{item.hint}</p> : null}
             </div>
