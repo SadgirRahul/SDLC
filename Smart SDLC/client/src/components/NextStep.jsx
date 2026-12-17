@@ -26,7 +26,7 @@ const NextStep = ({ project, phase }) => {
   if (!next) {
     return (
       <Bar tone="slate" icon={<CheckCircle2 size={16} />} text={`${label}${version} is up to date. The lifecycle is complete.`}>
-        <Link to={`/projects/${project.id}/overview`} className="inline-flex items-center gap-1.5 rounded-lg bg-[#185fa5] px-4 py-2 text-sm font-semibold text-white no-underline hover:bg-[#0f4d89]">
+        <Link to={`/projects/${project.id}/overview`} className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-on-accent no-underline hover:bg-accent-hover">
           <Network size={14} /> See the traceability overview
         </Link>
       </Bar>
@@ -47,7 +47,7 @@ const NextStep = ({ project, phase }) => {
       <Link
         to={`/projects/${project.id}/${next.key}`}
         className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold no-underline ${
-          alreadyDone ? "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50" : "bg-emerald-600 text-white hover:bg-emerald-700"
+          alreadyDone ? "border border-line-strong bg-surface text-fg-2 hover:bg-subtle" : "bg-emerald-600 text-on-accent hover:bg-emerald-700"
         }`}
       >
         {alreadyDone ? `Go to ${next.label}` : `Continue to ${next.label}`} <ArrowRight size={14} />
@@ -59,7 +59,7 @@ const NextStep = ({ project, phase }) => {
 const Bar = ({ tone, icon, text, children }) => (
   <div
     className={`flex flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 py-2.5 text-sm sm:px-8 ${
-      tone === "emerald" ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-slate-200 bg-white text-slate-700"
+      tone === "emerald" ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-line bg-surface text-fg-2"
     }`}
   >
     <span className="inline-flex items-center gap-2">

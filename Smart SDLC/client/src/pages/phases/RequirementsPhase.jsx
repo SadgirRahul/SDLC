@@ -57,7 +57,7 @@ const formatTime = (iso) =>
 const SaveIndicator = ({ state }) => {
   if (state.status === "pending" || state.status === "saving") {
     return (
-      <span className="inline-flex items-center gap-1.5 text-xs text-slate-500">
+      <span className="inline-flex items-center gap-1.5 text-xs text-dim">
         <Loader2 size={12} className="animate-spin" /> Saving…
       </span>
     );
@@ -295,7 +295,7 @@ const RequirementsPhase = ({ project, onProjectChange }) => {
   // ─── Render ────────────────────────────────────────────────
   if (!data && !loadError) {
     return (
-      <div className="flex items-center gap-2 p-10 text-sm text-slate-500">
+      <div className="flex items-center gap-2 p-10 text-sm text-dim">
         <Loader2 size={16} className="animate-spin" /> Loading requirements…
       </div>
     );
@@ -315,7 +315,7 @@ const RequirementsPhase = ({ project, onProjectChange }) => {
   return (
     <div className="flex flex-col">
       {/* Toolbar */}
-      <div className="sticky top-[115px] z-20 grid grid-cols-1 items-center gap-2 border-b md:grid-cols-[1fr_auto_1fr] md:gap-3 border-slate-200 bg-white/95 px-4 py-3 shadow-sm backdrop-blur sm:px-8">
+      <div className="ph-bar grid grid-cols-1 items-center gap-2 px-4 py-3 md:grid-cols-[1fr_auto_1fr] md:gap-3 sm:px-8">
         <div className="flex items-center gap-2">
           {current ? (
             <span
@@ -323,7 +323,7 @@ const RequirementsPhase = ({ project, onProjectChange }) => {
                 isDraft
                   ? "border-amber-200 bg-amber-50 text-amber-700"
                   : historicSet
-                    ? "border-slate-200 bg-slate-50 text-slate-600"
+                    ? "border-line bg-subtle text-fg-3"
                     : "border-emerald-200 bg-emerald-50 text-emerald-700"
               }`}
             >
@@ -349,9 +349,7 @@ const RequirementsPhase = ({ project, onProjectChange }) => {
                       : ""
                 }
                 onClick={() => selectView(v.key)}
-                className={`rounded-md px-3 py-1.5 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-40 ${
-                  view === v.key ? "bg-[#185fa5] text-white" : "text-slate-600 hover:bg-slate-100"
-                }`}
+                className="ph-tab"
               >
                 {v.label}
               </button>
@@ -377,7 +375,7 @@ const RequirementsPhase = ({ project, onProjectChange }) => {
 
       {view === "tree" && hasResults && !generating ? (
         <div className="px-4 py-5 sm:px-8">
-          <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm" aria-label="Requirements tree">
+          <section className="rounded-xl border border-line bg-surface p-4 shadow-sm" aria-label="Requirements tree">
             <RequirementsTree requirements={localReqs} projectId={projectId} projectName={project.name} />
           </section>
         </div>
@@ -391,11 +389,11 @@ const RequirementsPhase = ({ project, onProjectChange }) => {
               onClick={() => setVersionCollapsed(false)}
               title="Show the version panel"
               aria-label="Show the version panel"
-              className="rounded-md p-2 text-slate-600 hover:bg-slate-100"
+              className="rounded-md p-2 text-fg-3 hover:bg-muted"
             >
               <PanelLeftOpen size={18} />
             </button>
-            <span className="text-xs font-semibold text-slate-500 [writing-mode:vertical-rl]">{versionTitle}</span>
+            <span className="text-xs font-semibold text-dim [writing-mode:vertical-rl]">{versionTitle}</span>
           </section>
         ) : (
         <section className="panel input-panel" aria-label="Input and versions">
@@ -449,34 +447,34 @@ const RequirementsPhase = ({ project, onProjectChange }) => {
                   onClick={() => setVersionCollapsed(true)}
                   title="Collapse to give the requirements more room"
                   aria-label="Collapse the version panel"
-                  className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100"
+                  className="rounded-md p-1.5 text-dim hover:bg-muted"
                 >
                   <PanelLeftClose size={16} />
                 </button>
               </div>
               <div className="panel-body flex flex-col gap-5">
                 {current ? (
-                  <div className="flex flex-col gap-2 rounded-lg border border-slate-200 p-4">
-                    <div className="flex items-center gap-2 text-sm font-semibold text-slate-800">
+                  <div className="flex flex-col gap-2 rounded-lg border border-line p-4">
+                    <div className="flex items-center gap-2 text-sm font-semibold text-fg">
                       {isDraft ? <ClipboardList size={16} className="text-amber-600" /> : <Lock size={15} className="text-emerald-600" />}
                       {versionTitle}
                     </div>
-                    <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs text-slate-600">
-                      <dt className="text-slate-400">Source</dt>
+                    <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs text-fg-3">
+                      <dt className="text-faint">Source</dt>
                       <dd className="truncate">{sourceLabel(current)}</dd>
-                      <dt className="text-slate-400">Size</dt>
+                      <dt className="text-faint">Size</dt>
                       <dd>
                         {current.counts?.functional} FR · {current.counts?.nonFunctional} NFR
                       </dd>
-                      <dt className="text-slate-400">Quality</dt>
+                      <dt className="text-faint">Quality</dt>
                       <dd>{current.qualityScore != null ? `${current.qualityScore}%` : "—"}</dd>
                       {domainLabel ? (
                         <>
-                          <dt className="text-slate-400">Domain</dt>
+                          <dt className="text-faint">Domain</dt>
                           <dd>{domainLabel}</dd>
                         </>
                       ) : null}
-                      <dt className="text-slate-400">{current.status === "approved" ? "Approved" : "Updated"}</dt>
+                      <dt className="text-faint">{current.status === "approved" ? "Approved" : "Updated"}</dt>
                       <dd>{formatTime(current.approvedAt || current.updatedAt)}</dd>
                     </dl>
 
@@ -484,7 +482,7 @@ const RequirementsPhase = ({ project, onProjectChange }) => {
                       <button
                         type="button"
                         onClick={() => setHistoricSet(null)}
-                        className="mt-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                        className="mt-2 rounded-lg border border-line px-3 py-2 text-sm font-semibold text-fg-2 hover:bg-subtle"
                       >
                         Back to current version
                       </button>
@@ -494,14 +492,14 @@ const RequirementsPhase = ({ project, onProjectChange }) => {
                           type="button"
                           onClick={handleApprove}
                           disabled={!!actionBusy || !hasResults || (current.unchanged && saveState.status !== "pending")}
-                          className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600"
+                          className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-on-accent hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-line-strong disabled:text-fg-3"
                         >
                           {actionBusy === "approve" ? <Loader2 size={15} className="animate-spin" /> : <CheckSquare size={15} />}
                           {current.unchanged && saveState.status !== "pending"
                             ? `No changes since v${current.basedOnVersion}`
                             : `Approve as v${latestApprovedVersion + 1}`}
                         </button>
-                        <p className="text-xs text-slate-500">
+                        <p className="text-xs text-dim">
                           {current.unchanged && saveState.status !== "pending"
                             ? `This draft is identical to v${current.basedOnVersion}. Change something in the Edit tab to create v${
                                 latestApprovedVersion + 1
@@ -513,7 +511,7 @@ const RequirementsPhase = ({ project, onProjectChange }) => {
                             type="button"
                             onClick={handleDiscard}
                             disabled={!!actionBusy}
-                            className="rounded-lg px-3 py-1.5 text-xs font-medium text-slate-500 hover:bg-slate-100 disabled:opacity-60"
+                            className="rounded-lg px-3 py-1.5 text-xs font-medium text-dim hover:bg-muted disabled:opacity-60"
                           >
                             Discard draft and go back to v{latestApprovedVersion}
                           </button>
@@ -525,12 +523,12 @@ const RequirementsPhase = ({ project, onProjectChange }) => {
                           type="button"
                           onClick={handleRevise}
                           disabled={!!actionBusy}
-                          className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#185fa5] px-3 py-2 text-sm font-semibold text-white hover:bg-[#0f4d89] disabled:opacity-60"
+                          className="inline-flex items-center justify-center gap-2 rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-60"
                         >
                           {actionBusy === "revise" ? <Loader2 size={15} className="animate-spin" /> : <GitBranch size={15} />}
                           Start revision (v{latestApprovedVersion + 1} draft)
                         </button>
-                        <p className="text-xs text-slate-500">Approved versions are read-only.</p>
+                        <p className="text-xs text-dim">Approved versions are read-only.</p>
                       </div>
                     )}
                   </div>
@@ -542,7 +540,7 @@ const RequirementsPhase = ({ project, onProjectChange }) => {
                     setShowUpload(true);
                     setUploadStep("domain");
                   }}
-                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 px-3 py-2 text-sm font-medium text-slate-600 hover:border-[#185fa5] hover:text-[#185fa5]"
+                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-dashed border-line-strong px-3 py-2 text-sm font-medium text-fg-3 hover:border-accent hover:text-accent"
                 >
                   <FilePlus2 size={15} />
                   Generate a new draft from a document
@@ -550,7 +548,7 @@ const RequirementsPhase = ({ project, onProjectChange }) => {
 
                 {data?.history?.length ? (
                   <div className="flex flex-col gap-2">
-                    <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-dim">
                       <History size={13} /> History
                     </h3>
                     <ul className="flex flex-col gap-1">
@@ -562,7 +560,7 @@ const RequirementsPhase = ({ project, onProjectChange }) => {
                               type="button"
                               onClick={() => openHistoric(h)}
                               className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs ${
-                                active ? "bg-blue-50 text-blue-800" : "text-slate-600 hover:bg-slate-50"
+                                active ? "bg-blue-50 text-blue-800" : "text-fg-3 hover:bg-subtle"
                               }`}
                             >
                               <span
@@ -571,13 +569,13 @@ const RequirementsPhase = ({ project, onProjectChange }) => {
                                     ? "text-emerald-700"
                                     : h.status === "draft"
                                       ? "text-amber-700"
-                                      : "text-slate-400"
+                                      : "text-faint"
                                 }`}
                               >
                                 {h.status === "approved" ? `v${h.version}` : h.status === "draft" ? "Draft" : "Discarded"}
                               </span>
                               <span className="truncate">{sourceLabel(h)}</span>
-                              <span className="ml-auto shrink-0 text-slate-400">{formatTime(h.approvedAt || h.createdAt)}</span>
+                              <span className="ml-auto shrink-0 text-faint">{formatTime(h.approvedAt || h.createdAt)}</span>
                             </button>
                           </li>
                         );

@@ -98,14 +98,14 @@ const RepoConnect = ({ projectId, current, integration, onConnected, onCancel })
   };
 
   return (
-    <section className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+    <section className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-5 shadow-sm">
       <div className="flex items-center gap-3">
-        <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#0f2040] text-white">
+        <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-muted text-fg-2">
           <FolderGit2 size={20} />
         </span>
         <div>
-          <h2 className="text-base font-semibold text-slate-900">Connect the project's GitHub repository</h2>
-          <p className="text-sm text-slate-500">Your own repositories or any public one. The code is downloaded for analysis and deleted afterwards.</p>
+          <h2 className="text-base font-semibold text-fg">Connect the project's GitHub repository</h2>
+          <p className="text-sm text-dim">Your own repositories or any public one. The code is downloaded for analysis and deleted afterwards.</p>
         </div>
       </div>
 
@@ -142,7 +142,7 @@ const RepoConnect = ({ projectId, current, integration, onConnected, onCancel })
       </ul>
 
       {ghOk ? (
-        <div className="flex rounded-lg border border-slate-200 bg-slate-50 p-1 text-sm" role="tablist" aria-label="Repository source">
+        <div className="flex rounded-lg border border-line bg-subtle p-1 text-sm" role="tablist" aria-label="Repository source">
           {[
             ["mine", "My repositories", User],
             ["public", "Any public repository", Globe],
@@ -156,7 +156,7 @@ const RepoConnect = ({ projectId, current, integration, onConnected, onCancel })
                 setMode(k);
                 setError("");
               }}
-              className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition ${mode === k ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}
+              className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition ${mode === k ? "bg-surface text-fg shadow-sm" : "text-dim hover:text-fg-2"}`}
             >
               <Icon size={14} /> {l}
             </button>
@@ -169,30 +169,30 @@ const RepoConnect = ({ projectId, current, integration, onConnected, onCancel })
           <form onSubmit={lookup} className="flex flex-col gap-2 sm:flex-row">
             <label className="relative flex-1">
               <span className="sr-only">GitHub repository</span>
-              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
               <input
                 value={ref}
                 onChange={(e) => setRef(e.target.value)}
                 placeholder="https://github.com/owner/repository  or  owner/repository"
-                className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm focus:border-[#185fa5] focus:outline-none focus:ring-2 focus:ring-[#185fa5]/20"
+                className="w-full rounded-lg border border-line-strong py-2 pl-9 pr-3 text-sm focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
               />
             </label>
-            <button type="submit" disabled={!ref.trim() || pubBusy} className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#0f2040] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1b3460] disabled:opacity-60">
+            <button type="submit" disabled={!ref.trim() || pubBusy} className="inline-flex items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-60">
               {loading === "lookup" ? <Loader2 size={15} className="animate-spin" /> : <Search size={15} />} Find
             </button>
           </form>
           {found ? (
-            <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+            <div className="flex flex-col gap-3 rounded-xl border border-line bg-subtle/60 p-4">
               <div className="flex flex-wrap items-start gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white text-slate-700 ring-1 ring-slate-200">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-surface text-fg-2 ring-1 ring-line">
                   <FolderGit2 size={18} />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <a href={found.repo.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-mono text-sm font-semibold text-[#185fa5] no-underline hover:underline">
+                  <a href={found.repo.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-mono text-sm font-semibold text-accent no-underline hover:underline">
                     {found.repo.fullName} <ExternalLink size={12} />
                   </a>
-                  {found.repo.description ? <p className="mt-0.5 line-clamp-2 text-sm text-slate-600">{found.repo.description}</p> : null}
-                  <p className="mt-1 flex flex-wrap items-center gap-3 text-xs text-slate-500">
+                  {found.repo.description ? <p className="mt-0.5 line-clamp-2 text-sm text-fg-3">{found.repo.description}</p> : null}
+                  <p className="mt-1 flex flex-wrap items-center gap-3 text-xs text-dim">
                     {found.repo.language ? <span>{found.repo.language}</span> : null}
                     <span className="inline-flex items-center gap-1">
                       <Star size={11} /> {found.repo.stars.toLocaleString()}
@@ -218,13 +218,13 @@ const RepoConnect = ({ projectId, current, integration, onConnected, onCancel })
                 <p className="text-xs text-amber-700">This is a large repository; downloading and analysing it can take several minutes.</p>
               ) : null}
               <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-                <label className="flex flex-1 flex-col gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500" htmlFor="pub-branch">
+                <label className="flex flex-1 flex-col gap-1.5 text-xs font-semibold uppercase tracking-wide text-dim" htmlFor="pub-branch">
                   Branch
                   <select
                     id="pub-branch"
                     value={pubBranch}
                     onChange={(e) => setPubBranch(e.target.value)}
-                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal normal-case tracking-normal text-slate-800"
+                    className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm font-normal normal-case tracking-normal text-fg"
                   >
                     {found.branches.map((b) => (
                       <option key={b.name} value={b.name}>
@@ -235,7 +235,7 @@ const RepoConnect = ({ projectId, current, integration, onConnected, onCancel })
                   </select>
                 </label>
                 {onCancel ? (
-                  <button type="button" onClick={onCancel} className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50">
+                  <button type="button" onClick={onCancel} className="rounded-lg border border-line px-4 py-2 text-sm font-medium text-fg-3 hover:bg-subtle">
                     Cancel
                   </button>
                 ) : null}
@@ -245,7 +245,7 @@ const RepoConnect = ({ projectId, current, integration, onConnected, onCancel })
                     onClick={forkAndConnect}
                     disabled={!pubBranch || pubBusy}
                     title="Creates a copy in your GitHub account so tests can be pushed and run"
-                    className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#185fa5] px-4 py-2 text-sm font-semibold text-[#185fa5] hover:bg-[#185fa5]/5 disabled:opacity-60"
+                    className="inline-flex items-center justify-center gap-2 rounded-lg border border-accent px-4 py-2 text-sm font-semibold text-accent hover:bg-accent/5 disabled:opacity-60"
                   >
                     {loading === "fork" ? <Loader2 size={15} className="animate-spin" /> : <GitFork size={15} />}
                     {loading === "fork" ? "Forking…" : "Fork to my account"}
@@ -255,7 +255,7 @@ const RepoConnect = ({ projectId, current, integration, onConnected, onCancel })
                   type="button"
                   onClick={connectPublic}
                   disabled={!pubBranch || pubBusy}
-                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#185fa5] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0f4d89] disabled:opacity-60"
+                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-60"
                 >
                   {loading === "save" ? <Loader2 size={15} className="animate-spin" /> : <GitBranch size={15} />}
                   {found.repo.canPush ? "Connect" : "Connect read-only"}
@@ -263,21 +263,21 @@ const RepoConnect = ({ projectId, current, integration, onConnected, onCancel })
               </div>
             </div>
           ) : (
-            <p className="text-xs text-slate-500">Paste a link such as https://github.com/expressjs/express or type owner/repository, then press Find.</p>
+            <p className="text-xs text-dim">Paste a link such as https://github.com/expressjs/express or type owner/repository, then press Find.</p>
           )}
         </div>
       ) : null}
 
       {ghOk && mode === "mine" ? (
         <div className="grid gap-3 md:grid-cols-[2fr_1fr_auto] md:items-end">
-          <label className="flex flex-col gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500" htmlFor="repo-select">
+          <label className="flex flex-col gap-1.5 text-xs font-semibold uppercase tracking-wide text-dim" htmlFor="repo-select">
             Repository
             <select
               id="repo-select"
               value={repoKey}
               onChange={(e) => setRepoKey(e.target.value)}
               disabled={!repos}
-              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal normal-case tracking-normal text-slate-800"
+              className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm font-normal normal-case tracking-normal text-fg"
             >
               <option value="">{repos ? "Choose a repository…" : "Loading repositories…"}</option>
               {(repos || []).map((r) => (
@@ -289,14 +289,14 @@ const RepoConnect = ({ projectId, current, integration, onConnected, onCancel })
               ))}
             </select>
           </label>
-          <label className="flex flex-col gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500" htmlFor="branch-select">
+          <label className="flex flex-col gap-1.5 text-xs font-semibold uppercase tracking-wide text-dim" htmlFor="branch-select">
             Branch
             <select
               id="branch-select"
               value={branch}
               onChange={(e) => setBranch(e.target.value)}
               disabled={!branches.length}
-              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal normal-case tracking-normal text-slate-800"
+              className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm font-normal normal-case tracking-normal text-fg"
             >
               {branches.map((b) => (
                 <option key={b.name} value={b.name}>
@@ -307,7 +307,7 @@ const RepoConnect = ({ projectId, current, integration, onConnected, onCancel })
           </label>
           <div className="flex gap-2">
             {onCancel ? (
-              <button type="button" onClick={onCancel} className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50">
+              <button type="button" onClick={onCancel} className="rounded-lg border border-line px-4 py-2 text-sm font-medium text-fg-3 hover:bg-subtle">
                 Cancel
               </button>
             ) : null}
@@ -315,7 +315,7 @@ const RepoConnect = ({ projectId, current, integration, onConnected, onCancel })
               type="button"
               onClick={save}
               disabled={!repoKey || !branch || !!loading}
-              className="inline-flex items-center gap-2 rounded-lg bg-[#185fa5] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0f4d89] disabled:opacity-60"
+              className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-60"
             >
               {loading ? <Loader2 size={15} className="animate-spin" /> : <GitBranch size={15} />}
               Connect
@@ -324,7 +324,7 @@ const RepoConnect = ({ projectId, current, integration, onConnected, onCancel })
         </div>
       ) : null}
       {!ghOk ? (
-        <p className="flex items-center gap-2 rounded-md bg-slate-50 px-3 py-2 text-sm text-slate-600">
+        <p className="flex items-center gap-2 rounded-md bg-subtle px-3 py-2 text-sm text-fg-3">
           <Lock size={14} /> Add GITHUB_TOKEN to server/.env (scopes: repo, workflow) and restart the server.
         </p>
       ) : null}

@@ -66,13 +66,13 @@ const AiEditPanel = ({ diagramKey, onPropose, onAccept, onClose, Preview }) => {
           rows={2}
           maxLength={1000}
           placeholder={EXAMPLES[diagramKey]?.[0] ? `e.g. ${EXAMPLES[diagramKey][0]}` : "e.g. add a component…"}
-          className="min-w-0 flex-1 resize-y rounded-md border border-violet-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-violet-300"
+          className="min-w-0 flex-1 resize-y rounded-md border border-violet-200 bg-surface px-3 py-2 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-violet-300"
         />
         <button
           type="button"
           onClick={propose}
           disabled={instruction.trim().length < 4 || !!busy}
-          className="inline-flex shrink-0 items-center justify-center gap-1.5 self-start rounded-md bg-violet-600 px-3 py-2 text-xs font-semibold text-white hover:bg-violet-700 disabled:opacity-50"
+          className="inline-flex shrink-0 items-center justify-center gap-1.5 self-start rounded-md bg-violet-600 px-3 py-2 text-xs font-semibold text-on-accent hover:bg-violet-700 disabled:opacity-50"
         >
           {busy === "propose" ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />}
           {proposal ? "Propose again" : "Propose change"}
@@ -85,7 +85,7 @@ const AiEditPanel = ({ diagramKey, onPropose, onAccept, onClose, Preview }) => {
               key={ex}
               type="button"
               onClick={() => setInstruction(ex)}
-              className="rounded-full border border-violet-200 bg-white px-2.5 py-0.5 text-[11px] text-violet-700 hover:bg-violet-100"
+              className="rounded-full border border-violet-200 bg-surface px-2.5 py-0.5 text-[11px] text-violet-700 hover:bg-violet-100"
             >
               {ex}
             </button>
@@ -102,11 +102,11 @@ const AiEditPanel = ({ diagramKey, onPropose, onAccept, onClose, Preview }) => {
       ) : null}
 
       {proposal ? (
-        <div className="flex flex-col gap-3 rounded-lg border border-violet-200 bg-white p-3">
+        <div className="flex flex-col gap-3 rounded-lg border border-violet-200 bg-surface p-3">
           <div className="flex flex-wrap items-start gap-4">
             <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Proposed changes to {proposal.targetLabel.toLowerCase()}</p>
-              <ul className="mt-1 flex flex-col gap-1 text-sm text-slate-700">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-dim">Proposed changes to {proposal.targetLabel.toLowerCase()}</p>
+              <ul className="mt-1 flex flex-col gap-1 text-sm text-fg-2">
                 {proposal.changes.map((c, i) => (
                   <li key={i} className="flex gap-2">
                     <Check size={14} className="mt-0.5 shrink-0 text-emerald-600" /> {c}
@@ -116,11 +116,11 @@ const AiEditPanel = ({ diagramKey, onPropose, onAccept, onClose, Preview }) => {
             </div>
             {cov ? (
               <div className="flex flex-col items-end gap-1 text-xs">
-                <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Requirement coverage</span>
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-dim">Requirement coverage</span>
                 <span className="inline-flex items-center gap-1.5 text-sm font-semibold">
-                  <span className="text-slate-500">{cov.before}%</span>
-                  <ArrowRight size={13} className="text-slate-400" />
-                  <span className={cov.after > cov.before ? "text-emerald-600" : cov.after < cov.before ? "text-red-600" : "text-slate-700"}>{cov.after}%</span>
+                  <span className="text-dim">{cov.before}%</span>
+                  <ArrowRight size={13} className="text-faint" />
+                  <span className={cov.after > cov.before ? "text-emerald-600" : cov.after < cov.before ? "text-red-600" : "text-fg-2"}>{cov.after}%</span>
                 </span>
                 {cov.gained.length ? <span className="text-emerald-700">Now covers {cov.gained.join(", ")}</span> : null}
                 {cov.lost.length ? <span className="text-red-600">No longer covers {cov.lost.join(", ")}</span> : null}
@@ -146,9 +146,9 @@ const AiEditPanel = ({ diagramKey, onPropose, onAccept, onClose, Preview }) => {
               ["Before", proposal.before],
               ["After", proposal.after],
             ].map(([label, code]) => (
-              <div key={label} className={`min-w-0 rounded-lg border p-2 ${label === "After" ? "border-violet-300" : "border-slate-200"}`}>
-                <p className={`mb-1 text-xs font-semibold ${label === "After" ? "text-violet-700" : "text-slate-500"}`}>{label}</p>
-                {code ? <Preview code={code} fit /> : <p className="p-4 text-xs text-slate-400">No diagram</p>}
+              <div key={label} className={`min-w-0 rounded-lg border p-2 ${label === "After" ? "border-violet-300" : "border-line"}`}>
+                <p className={`mb-1 text-xs font-semibold ${label === "After" ? "text-violet-700" : "text-dim"}`}>{label}</p>
+                {code ? <Preview code={code} fit /> : <p className="p-4 text-xs text-faint">No diagram</p>}
               </div>
             ))}
           </div>
@@ -157,7 +157,7 @@ const AiEditPanel = ({ diagramKey, onPropose, onAccept, onClose, Preview }) => {
               type="button"
               onClick={accept}
               disabled={!!busy}
-              className="inline-flex items-center gap-1.5 rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-on-accent hover:bg-emerald-700 disabled:opacity-50"
             >
               {busy === "accept" ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />} Accept change
             </button>
@@ -165,11 +165,11 @@ const AiEditPanel = ({ diagramKey, onPropose, onAccept, onClose, Preview }) => {
               type="button"
               onClick={() => setProposal(null)}
               disabled={!!busy}
-              className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-md border border-line px-3 py-1.5 text-xs font-medium text-fg-3 hover:bg-subtle disabled:opacity-50"
             >
               <RotateCcw size={12} /> Discard
             </button>
-            <span className="text-[11px] text-slate-500">Nothing is saved until you accept.</span>
+            <span className="text-[11px] text-dim">Nothing is saved until you accept.</span>
           </div>
         </div>
       ) : null}

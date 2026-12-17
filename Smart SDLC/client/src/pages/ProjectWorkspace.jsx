@@ -41,7 +41,7 @@ const ProjectWorkspace = () => {
 
   if (error && !project) {
     return (
-      <div className="min-h-screen bg-[#f3f4f6]">
+      <div className="min-h-screen bg-canvas">
         <AppHeader crumbs={[{ label: "Projects", to: "/" }]} />
         <div className="mx-auto mt-10 flex max-w-xl items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           <AlertTriangle size={16} className="mt-0.5 shrink-0" />
@@ -53,9 +53,9 @@ const ProjectWorkspace = () => {
 
   if (!project) {
     return (
-      <div className="min-h-screen bg-[#f3f4f6]">
+      <div className="min-h-screen bg-canvas">
         <AppHeader crumbs={[{ label: "Projects", to: "/" }]} />
-        <div className="flex items-center justify-center gap-2 p-10 text-sm text-slate-500">
+        <div className="flex items-center justify-center gap-2 p-10 text-sm text-dim">
           <Loader2 size={16} className="animate-spin" /> Loading project…
         </div>
       </div>
@@ -70,12 +70,13 @@ const ProjectWorkspace = () => {
   const meta = PHASES.find((p) => p.key === phase);
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#f3f4f6]">
-      <AppHeader crumbs={[{ label: "Projects", to: "/" }, { label: project.name }]} right={<ExportMenu projectId={project.id} />} />
-      <div className="flex flex-1 flex-col">
-        <div className="min-w-0 flex-1">
-          <LifecyclePipeline project={project} active={phase} />
+    <div className="flex min-h-screen flex-col bg-canvas">
+      <AppHeader crumbs={[{ label: "Projects", to: "/" }, { label: project.name }]} project={project} right={<ExportMenu projectId={project.id} />} />
+      <div className="flex flex-1 flex-col lg:flex-row">
+        <LifecyclePipeline project={project} active={phase} />
+        <div className="min-w-0 flex-1" style={meta ? { "--phase": `var(--c-ph-${meta.key})` } : { "--phase": "var(--c-ph-overview)" }}>
           <NextStep project={project} phase={phase} />
+          <div key={phase} className="animate-rise-in">
           {phase === "overview" ? (
             <OverviewPhase project={project} />
           ) : phase === "requirements" ? (
@@ -93,6 +94,7 @@ const ProjectWorkspace = () => {
           ) : (
             <PhasePlaceholder project={project} meta={meta} />
           )}
+          </div>
         </div>
       </div>
     </div>

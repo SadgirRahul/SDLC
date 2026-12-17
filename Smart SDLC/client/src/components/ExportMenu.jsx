@@ -52,15 +52,15 @@ const ExportMenu = ({ projectId }) => {
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-haspopup="menu"
-        className="inline-flex items-center gap-1.5 rounded-md border border-white/20 bg-white/10 px-3 py-1.5 text-sm font-medium text-white hover:bg-white/20"
+        className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-sm font-medium text-fg-2 transition hover:border-line-strong hover:text-fg"
       >
         {busy ? <Loader2 size={15} className="animate-spin" /> : <FileDown size={15} />}
         <span className="hidden sm:inline">{busy ? "Creating…" : "Documents"}</span>
         <ChevronDown size={14} className={`transition ${open ? "rotate-180" : ""}`} />
       </button>
       {open ? (
-        <div role="menu" className="absolute right-0 z-50 mt-2 w-[340px] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl">
-          <p className="border-b border-slate-100 px-4 py-2.5 text-xs text-slate-500">Generated from the latest approved version of each phase.</p>
+        <div role="menu" className="absolute right-0 z-50 mt-2 w-[340px] overflow-hidden rounded-xl border border-line bg-surface shadow-2xl">
+          <p className="border-b border-line-soft px-4 py-2.5 text-xs text-dim">Generated from the latest approved version of each phase.</p>
           {ITEMS.map(({ kind, label, hint, Icon }) => (
             <button
               key={kind}
@@ -68,19 +68,19 @@ const ExportMenu = ({ projectId }) => {
               role="menuitem"
               disabled={!!busy}
               onClick={() => run(kind)}
-              className={`flex w-full items-start gap-3 px-4 py-2.5 text-left hover:bg-slate-50 disabled:cursor-wait ${kind === "all" ? "bg-[#185fa5]/5" : ""}`}
+              className={`flex w-full items-start gap-3 px-4 py-2.5 text-left hover:bg-subtle disabled:cursor-wait ${kind === "all" ? "bg-accent/5" : ""}`}
             >
-              <span className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md ${kind === "all" ? "bg-[#185fa5] text-white" : "bg-slate-100 text-slate-600"}`}>
+              <span className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md ${kind === "all" ? "bg-accent text-on-accent" : "bg-muted text-fg-3"}`}>
                 {busy?.kind === kind ? <Loader2 size={15} className="animate-spin" /> : <Icon size={15} />}
               </span>
               <span className="min-w-0">
-                <span className="block text-sm font-semibold text-slate-900">{label}</span>
-                <span className="block text-xs text-slate-500">{busy?.kind === kind ? busy.message : hint}</span>
+                <span className="block text-sm font-semibold text-fg">{label}</span>
+                <span className="block text-xs text-dim">{busy?.kind === kind ? busy.message : hint}</span>
               </span>
             </button>
           ))}
           {error ? (
-            <p className="flex items-start gap-1.5 border-t border-slate-100 px-4 py-2 text-xs text-red-700" role="alert">
+            <p className="flex items-start gap-1.5 border-t border-line-soft px-4 py-2 text-xs text-red-700" role="alert">
               <AlertTriangle size={13} className="mt-0.5 shrink-0" /> {error}
             </p>
           ) : null}

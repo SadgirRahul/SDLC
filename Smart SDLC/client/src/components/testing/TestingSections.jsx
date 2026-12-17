@@ -5,10 +5,10 @@ import ReqChips from "../design/ReqChips";
 import TestGrid, { PassRing } from "../visual/TestGrid";
 
 const Card = ({ title, right, children }) => (
-  <section className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+  <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4 shadow-sm sm:p-5">
     {title || right ? (
       <div className="flex flex-wrap items-center gap-2">
-        {title ? <h3 className="text-sm font-semibold text-slate-900">{title}</h3> : null}
+        {title ? <h3 className="text-sm font-semibold text-fg">{title}</h3> : null}
         {right ? <div className="ml-auto flex flex-wrap items-center gap-2">{right}</div> : null}
       </div>
     ) : null}
@@ -17,9 +17,9 @@ const Card = ({ title, right, children }) => (
 );
 
 const Table = ({ head, children }) => (
-  <div className="overflow-x-auto rounded-lg border border-slate-200">
+  <div className="overflow-x-auto rounded-lg border border-line">
     <table className="w-full min-w-[680px] border-collapse text-left text-sm">
-      <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
+      <thead className="bg-subtle text-[11px] uppercase tracking-wide text-dim">
         <tr>
           {head.map((h) => (
             <th key={h} className="px-3 py-2 font-semibold">
@@ -28,16 +28,16 @@ const Table = ({ head, children }) => (
           ))}
         </tr>
       </thead>
-      <tbody className="divide-y divide-slate-100 align-top">{children}</tbody>
+      <tbody className="divide-y divide-line-soft align-top">{children}</tbody>
     </table>
   </div>
 );
 
-const Stat = ({ label, value, tone = "text-slate-900", hint }) => (
-  <div className="flex flex-col rounded-lg border border-slate-200 bg-white px-4 py-3">
-    <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">{label}</span>
+const Stat = ({ label, value, tone = "text-fg", hint }) => (
+  <div className="flex flex-col rounded-lg border border-line bg-surface px-4 py-3">
+    <span className="text-[11px] font-semibold uppercase tracking-wide text-faint">{label}</span>
     <span className={`text-2xl font-bold tabular-nums ${tone}`}>{value}</span>
-    {hint ? <span className="text-xs text-slate-500">{hint}</span> : null}
+    {hint ? <span className="text-xs text-dim">{hint}</span> : null}
   </div>
 );
 
@@ -45,13 +45,13 @@ export const RESULT_STYLE = {
   passed: { label: "Passed", style: "bg-emerald-50 text-emerald-700 border-emerald-200", Icon: CheckCircle2 },
   failed: { label: "Failed", style: "bg-red-50 text-red-700 border-red-200", Icon: XCircle },
   error: { label: "Could not run", style: "bg-red-50 text-red-700 border-red-200", Icon: AlertTriangle },
-  skipped: { label: "Skipped", style: "bg-slate-50 text-slate-600 border-slate-200", Icon: MinusCircle },
+  skipped: { label: "Skipped", style: "bg-subtle text-fg-3 border-line", Icon: MinusCircle },
 };
 
 const VERDICT = {
-  "code-bug": { label: "Bug in the code", style: "bg-red-600 text-white" },
+  "code-bug": { label: "Bug in the code", style: "bg-red-600 text-on-accent" },
   "test-bug": { label: "Problem in the test", style: "bg-amber-100 text-amber-800 border border-amber-200" },
-  environment: { label: "Environment", style: "bg-slate-100 text-slate-700 border border-slate-200" },
+  environment: { label: "Environment", style: "bg-muted text-fg-2 border border-line" },
 };
 
 const ResultBadge = ({ status }) => {
@@ -77,25 +77,25 @@ export const OverviewTab = ({ ctx }) => {
         <Stat
           label="Pass rate"
           value={s ? `${s.passRate}%` : "—"}
-          tone={!s ? "text-slate-400" : s.passRate === 100 ? "text-emerald-600" : s.passRate >= 70 ? "text-amber-600" : "text-red-600"}
+          tone={!s ? "text-faint" : s.passRate === 100 ? "text-emerald-600" : s.passRate >= 70 ? "text-amber-600" : "text-red-600"}
           hint={s ? `${s.passed} passed · ${s.failed + s.errors} failed` : "Not run yet"}
         />
         <Stat
           label="Requirements tested"
           value={cov ? `${cov.tested}/${cov.total}` : "—"}
-          tone={cov ? "text-slate-900" : "text-slate-400"}
+          tone={cov ? "text-fg" : "text-faint"}
           hint={cov ? `${cov.failing} failing · ${cov.manual} manual · ${cov.untested} untested` : "Not run yet"}
         />
       </div>
 
       {ctx.set.results?.length ? (
-        <section className="grid gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 lg:grid-cols-[170px_1fr]">
+        <section className="grid gap-4 rounded-xl border border-line bg-surface p-4 shadow-sm sm:p-5 lg:grid-cols-[170px_1fr]">
           <div className="flex flex-col items-center justify-center gap-1">
             <PassRing passed={s?.passed || 0} total={s?.executed || 0} />
           </div>
           <div className="flex min-w-0 flex-col gap-2">
-            <h3 className="text-sm font-semibold text-slate-900">Every test, by requirement</h3>
-            <p className="-mt-1 text-[11px] text-slate-500">One square per automated test. Click a square to see its result.</p>
+            <h3 className="text-sm font-semibold text-fg">Every test, by requirement</h3>
+            <p className="-mt-1 text-[11px] text-dim">One square per automated test. Click a square to see its result.</p>
             <TestGrid results={ctx.set.results} lookup={ctx.lookup} onSelect={() => ctx.setTab("results")} />
           </div>
         </section>
@@ -114,22 +114,22 @@ export const OverviewTab = ({ ctx }) => {
               </button>
             ))}
           </div>
-          <p className="text-xs text-slate-500">Assessed by the AI from the failure message, the test code and the source under test.</p>
+          <p className="text-xs text-dim">Assessed by the AI from the failure message, the test code and the source under test.</p>
         </Card>
       ) : null}
 
       {ctx.set.run?.workflowUrl ? (
         <Card title="Latest GitHub Actions run">
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-            <a href={ctx.set.run.workflowUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[#185fa5] no-underline hover:underline">
+            <a href={ctx.set.run.workflowUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-accent no-underline hover:underline">
               Open run on GitHub <ExternalLink size={12} />
             </a>
             {ctx.set.run.commitUrl ? (
-              <a href={ctx.set.run.commitUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-mono text-xs text-[#185fa5] no-underline hover:underline">
+              <a href={ctx.set.run.commitUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-mono text-xs text-accent no-underline hover:underline">
                 {ctx.set.run.branch} @ {ctx.set.run.commitSha.slice(0, 7)} <ExternalLink size={11} />
               </a>
             ) : null}
-            <span className="text-xs text-slate-500">Run {ctx.set.run.runCount} · workflow {ctx.set.run.conclusion || ctx.set.run.status}</span>
+            <span className="text-xs text-dim">Run {ctx.set.run.runCount} · workflow {ctx.set.run.conclusion || ctx.set.run.status}</span>
           </div>
         </Card>
       ) : null}
@@ -150,11 +150,11 @@ export const OverviewTab = ({ ctx }) => {
 };
 
 // ─── Acceptance cases ──────────────────────────────────────────────────
-const CASE_EDGE = { high: "border-l-red-500", medium: "border-l-amber-400", low: "border-l-slate-400" };
+const CASE_EDGE = { high: "border-l-red-500", medium: "border-l-amber-400", low: "border-l-ghost" };
 const REQ_STATUS = {
   passing: { label: "Tests passing", style: "bg-emerald-50 text-emerald-700 ring-emerald-200", dot: "bg-emerald-500" },
   failing: { label: "Tests failing", style: "bg-red-50 text-red-700 ring-red-200", dot: "bg-red-500" },
-  untested: { label: "No automated test", style: "bg-slate-100 text-slate-600 ring-slate-200", dot: "bg-slate-400" },
+  untested: { label: "No automated test", style: "bg-muted text-fg-3 ring-line", dot: "bg-ghost" },
   manual: { label: "Manual check", style: "bg-sky-50 text-sky-700 ring-sky-200", dot: "bg-sky-500" },
 };
 
@@ -166,8 +166,8 @@ const caseStatus = (c, rows) => {
 };
 
 const Gwt = ({ label, text, clamp }) => (
-  <p className={`text-xs leading-5 text-slate-600 ${clamp ? "line-clamp-2" : ""}`}>
-    <span className="mr-1 font-semibold uppercase text-[10px] tracking-wide text-slate-400">{label}</span>
+  <p className={`text-xs leading-5 text-fg-3 ${clamp ? "line-clamp-2" : ""}`}>
+    <span className="mr-1 font-semibold uppercase text-[10px] tracking-wide text-faint">{label}</span>
     {text}
   </p>
 );
@@ -178,26 +178,26 @@ const CaseCard = ({ c, status, lookup, onOpen }) => {
     <button
       type="button"
       onClick={() => onOpen(c)}
-      className={`flex h-full flex-col gap-2 rounded-xl border border-l-4 border-slate-200 bg-white p-3.5 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-[#185fa5] ${
+      className={`flex h-full flex-col gap-2 rounded-xl border border-l-4 border-line bg-surface p-3.5 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
         CASE_EDGE[c.priority] || CASE_EDGE.low
       }`}
     >
       <span className="flex items-center gap-2">
-        <span className="font-mono text-xs font-bold text-slate-500">{c.id}</span>
+        <span className="font-mono text-xs font-bold text-dim">{c.id}</span>
         <ReqChips ids={c.requirementIds} lookup={lookup} />
-        <span className="ml-auto inline-flex items-center gap-1 text-[11px] font-medium text-slate-500" title={c.automatable ? "Covered by generated code tests" : "Checked by hand"}>
+        <span className="ml-auto inline-flex items-center gap-1 text-[11px] font-medium text-dim" title={c.automatable ? "Covered by generated code tests" : "Checked by hand"}>
           {c.automatable ? <Bot size={12} className="text-emerald-600" /> : <Hand size={12} className="text-sky-600" />}
           {c.automatable ? "Auto" : "Manual"}
         </span>
       </span>
-      <span className="line-clamp-2 text-sm font-semibold leading-5 text-slate-900">{c.title}</span>
+      <span className="line-clamp-2 text-sm font-semibold leading-5 text-fg">{c.title}</span>
       <span className="flex flex-col gap-0.5">
         <Gwt label="Given" text={c.given} clamp />
         <Gwt label="When" text={c.when} clamp />
         <Gwt label="Then" text={c.then} clamp />
       </span>
       <span className="mt-auto flex items-center gap-2 pt-1">
-        <span className="text-[11px] capitalize text-slate-400">{c.priority} priority</span>
+        <span className="text-[11px] capitalize text-faint">{c.priority} priority</span>
         {st ? (
           <span className={`ml-auto inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ${st.style}`}>
             <span className={`h-1.5 w-1.5 rounded-full ${st.dot}`} /> {st.label}
@@ -218,50 +218,50 @@ const CaseDetails = ({ c, status, rows, results, lookup, onClose, onEdit }) => {
   const tests = (c.requirementIds || []).flatMap((id) => (rows.get(id)?.tests || []).map((k) => byKey.get(k) || { fullName: k.split("::").pop(), status: "skipped" }));
   const st = REQ_STATUS[status];
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/40 p-4 sm:p-10" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <section role="dialog" aria-modal="true" aria-label={`${c.id} details`} className={`w-full max-w-2xl rounded-xl border-l-4 bg-white shadow-2xl ${CASE_EDGE[c.priority] || CASE_EDGE.low}`}>
-        <header className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-5 py-3">
-          <span className="font-mono text-sm font-bold text-slate-600">{c.id}</span>
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 p-4 sm:p-10" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <section role="dialog" aria-modal="true" aria-label={`${c.id} details`} className={`w-full max-w-2xl rounded-xl border-l-4 bg-surface shadow-2xl ${CASE_EDGE[c.priority] || CASE_EDGE.low}`}>
+        <header className="flex flex-wrap items-center gap-2 border-b border-line-soft px-5 py-3">
+          <span className="font-mono text-sm font-bold text-fg-3">{c.id}</span>
           <ReqChips ids={c.requirementIds} lookup={lookup} />
-          <span className="text-[11px] capitalize text-slate-400">{c.priority} priority · {c.type}</span>
+          <span className="text-[11px] capitalize text-faint">{c.priority} priority · {c.type}</span>
           {onEdit ? (
-            <button type="button" onClick={onEdit} className="ml-auto inline-flex items-center gap-1 rounded-md border border-[#185fa5]/30 bg-[#185fa5]/5 px-2 py-1 text-xs font-semibold text-[#185fa5] hover:bg-[#185fa5]/10">
+            <button type="button" onClick={onEdit} className="ml-auto inline-flex items-center gap-1 rounded-md border border-accent/30 bg-accent/5 px-2 py-1 text-xs font-semibold text-accent hover:bg-accent/10">
               <Pencil size={12} /> Edit
             </button>
           ) : null}
-          <button type="button" onClick={onClose} className={`${onEdit ? "" : "ml-auto "}rounded p-1 text-slate-500 hover:bg-slate-100`} aria-label="Close">
+          <button type="button" onClick={onClose} className={`${onEdit ? "" : "ml-auto "}rounded p-1 text-dim hover:bg-muted`} aria-label="Close">
             <X size={16} />
           </button>
         </header>
         <div className="flex flex-col gap-4 px-5 py-4">
-          <h2 className="text-base font-semibold text-slate-900">{c.title}</h2>
-          <div className="flex flex-col gap-1.5 rounded-lg bg-slate-50 p-3">
+          <h2 className="text-base font-semibold text-fg">{c.title}</h2>
+          <div className="flex flex-col gap-1.5 rounded-lg bg-subtle p-3">
             {c.preconditions ? <Gwt label="Pre" text={c.preconditions} /> : null}
             <Gwt label="Given" text={c.given} />
             <Gwt label="When" text={c.when} />
             <Gwt label="Then" text={c.then} />
           </div>
           <div className="flex flex-col gap-2">
-            <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+            <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-faint">
               {c.automatable ? "Automated tests for this requirement" : "How it is verified"}
               {st ? <span className={`rounded-full px-2 py-0.5 text-[10px] normal-case ring-1 ${st.style}`}>{st.label}</span> : null}
             </p>
             {!c.automatable ? (
-              <p className="text-sm text-slate-600">Manual case: checked by a person, for example on the deployed system or its configuration.</p>
+              <p className="text-sm text-fg-3">Manual case: checked by a person, for example on the deployed system or its configuration.</p>
             ) : tests.length ? (
               <ul className="flex max-h-64 flex-col gap-1 overflow-y-auto">
                 {tests.map((t, i) => (
                   <li key={i} className="flex items-start gap-2 text-xs">
                     <ResultBadge status={t.status} />
                     <span className="min-w-0">
-                      <span className="text-slate-700">{t.title || t.fullName}</span>
+                      <span className="text-fg-2">{t.title || t.fullName}</span>
                       {t.failureMessage ? <span className="block truncate font-mono text-[11px] text-red-600">{t.failureMessage.split("\n")[0]}</span> : null}
                     </span>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="text-sm text-slate-500">No automated test has run for this requirement yet.</p>
+              <p className="text-sm text-dim">No automated test has run for this requirement yet.</p>
             )}
           </div>
         </div>
@@ -311,30 +311,30 @@ export const CasesTab = ({ ctx }) => {
   const count = (fn) => withStatus.filter(fn).length;
   const chip = (active) =>
     `inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition ${
-      active ? "border-[#185fa5] bg-[#185fa5] text-white" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+      active ? "border-accent bg-accent text-on-accent" : "border-line bg-surface text-fg-3 hover:bg-subtle"
     }`;
   const active = q || req || kind || statusFilter;
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-3">
+      <div className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-3">
         <div className="flex flex-wrap items-center gap-2">
           <label className="relative min-w-[200px] flex-1">
             <span className="sr-only">Search test cases</span>
-            <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-faint" />
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search test cases…"
-              className="w-full rounded-md border border-slate-300 py-1.5 pl-8 pr-2 text-sm focus:border-[#185fa5] focus:outline-none focus:ring-2 focus:ring-[#185fa5]/20"
+              className="w-full rounded-md border border-line-strong py-1.5 pl-8 pr-2 text-sm focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
             />
           </label>
           <select
             value={req}
             onChange={(e) => setReq(e.target.value)}
             aria-label="Filter by requirement"
-            className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-700 focus:border-[#185fa5] focus:outline-none"
+            className="rounded-md border border-line-strong bg-surface px-2 py-1.5 text-xs text-fg-2 focus:border-accent focus:outline-none"
           >
             <option value="">All requirements</option>
             {reqIds.map((id) => (
@@ -353,7 +353,7 @@ export const CasesTab = ({ ctx }) => {
           </button>
           {rows.size ? (
             <>
-              <span className="mx-1 h-4 w-px bg-slate-200" aria-hidden="true" />
+              <span className="mx-1 h-4 w-px bg-line" aria-hidden="true" />
               {["failing", "passing", "untested"].map((k) => (
                 <button key={k} type="button" aria-pressed={statusFilter === k} className={chip(statusFilter === k)} onClick={() => setStatusFilter(statusFilter === k ? "" : k)}>
                   <span className={`h-1.5 w-1.5 rounded-full ${REQ_STATUS[k].dot}`} /> {REQ_STATUS[k].label} ({count(({ status }) => status === k)})
@@ -361,7 +361,7 @@ export const CasesTab = ({ ctx }) => {
               ))}
             </>
           ) : null}
-          <span className="ml-auto text-[11px] text-slate-500">{active ? `${shown.length} of ${cases.length} shown` : `${cases.length} test cases`}</span>
+          <span className="ml-auto text-[11px] text-dim">{active ? `${shown.length} of ${cases.length} shown` : `${cases.length} test cases`}</span>
           {active ? (
             <button
               type="button"
@@ -371,14 +371,14 @@ export const CasesTab = ({ ctx }) => {
                 setKind("");
                 setStatusFilter("");
               }}
-              className="text-[11px] font-medium text-[#185fa5] hover:underline"
+              className="text-[11px] font-medium text-accent hover:underline"
             >
               Clear
             </button>
           ) : null}
         </div>
       </div>
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-dim">
         Plain-language acceptance scenarios for each approved requirement. Manual cases cover things code tests can't check, such as TLS or uptime.
         Click a card for the full scenario and the automated tests behind it.
       </p>
@@ -393,15 +393,15 @@ export const CasesTab = ({ ctx }) => {
               onClick={() =>
                 beginEdit({ id: nextCaseId(cases), requirementIds: [], title: "", type: "functional", priority: "medium", preconditions: "", given: "", when: "", then: "", automatable: true })
               }
-              className="flex min-h-[180px] flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-slate-300 text-sm font-medium text-slate-500 transition hover:border-[#185fa5] hover:bg-[#185fa5]/5 hover:text-[#185fa5]"
+              className="flex min-h-[180px] flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-line-strong text-sm font-medium text-dim transition hover:border-accent hover:bg-accent/5 hover:text-accent"
             >
               <Plus size={20} /> Add test case
-              <span className="font-mono text-xs text-slate-400">{nextCaseId(cases)}</span>
+              <span className="font-mono text-xs text-faint">{nextCaseId(cases)}</span>
             </button>
           ) : null}
         </div>
       ) : (
-        <p className="rounded-lg border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">No test cases match the current filters.</p>
+        <p className="rounded-lg border border-dashed border-line-strong p-6 text-center text-sm text-dim">No test cases match the current filters.</p>
       )}
       {open ? (
         <CaseDetails
@@ -456,17 +456,17 @@ const CodeFile = ({ file, ctx, defaultOpen, editableFile = true }) => {
     }
   };
   return (
-    <article className="rounded-lg border border-slate-200 bg-white">
+    <article className="rounded-lg border border-line bg-surface">
       <button type="button" onClick={() => setOpen((o) => !o)} className="flex w-full flex-wrap items-center gap-2 px-4 py-3 text-left" aria-expanded={open}>
-        {open ? <ChevronDown size={15} className="text-slate-400" /> : <ChevronRight size={15} className="text-slate-400" />}
-        <FileCode2 size={15} className="text-[#185fa5]" />
-        <span className="font-mono text-sm text-slate-900">{file.path}</span>
+        {open ? <ChevronDown size={15} className="text-faint" /> : <ChevronRight size={15} className="text-faint" />}
+        <FileCode2 size={15} className="text-accent" />
+        <span className="font-mono text-sm text-fg">{file.path}</span>
         {file.valid === false ? (
           <span className="rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-700">Rejected: not run</span>
         ) : file.valid ? (
           <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">Checks passed</span>
         ) : null}
-        <span className="text-xs text-slate-500">{file.tests?.length ?? 0} tests</span>
+        <span className="text-xs text-dim">{file.tests?.length ?? 0} tests</span>
         {failures && !changedSinceRun ? <span className="text-xs font-medium text-red-600">{failures} failing</span> : null}
         {edit ? (
           <span
@@ -482,12 +482,12 @@ const CodeFile = ({ file, ctx, defaultOpen, editableFile = true }) => {
         </span>
       </button>
       {canEdit ? (
-        <div className="flex flex-wrap gap-1.5 border-t border-slate-100 px-4 py-2">
+        <div className="flex flex-wrap gap-1.5 border-t border-line-soft px-4 py-2">
           <button
             type="button"
             disabled={busy}
             onClick={() => (mode === "ai" ? setMode(null) : begin("ai"))}
-            className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold ${mode === "ai" ? "bg-violet-600 text-white" : "border border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100"}`}
+            className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold ${mode === "ai" ? "bg-violet-600 text-on-accent" : "border border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100"}`}
           >
             <Sparkles size={12} /> Fix with AI
           </button>
@@ -495,17 +495,17 @@ const CodeFile = ({ file, ctx, defaultOpen, editableFile = true }) => {
             type="button"
             disabled={busy}
             onClick={() => (mode === "edit" ? setMode(null) : begin("edit"))}
-            className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold ${mode === "edit" ? "bg-[#185fa5] text-white" : "border border-[#185fa5]/30 bg-[#185fa5]/5 text-[#185fa5] hover:bg-[#185fa5]/10"}`}
+            className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold ${mode === "edit" ? "bg-accent text-on-accent" : "border border-accent/30 bg-accent/5 text-accent hover:bg-accent/10"}`}
           >
             <Pencil size={12} /> Edit code
           </button>
-          {!ctx.editable ? <span className="self-center text-[11px] text-slate-500">Opens a revision draft of the approved run.</span> : null}
+          {!ctx.editable ? <span className="self-center text-[11px] text-dim">Opens a revision draft of the approved run.</span> : null}
         </div>
       ) : null}
       {open ? (
-        <div className="flex flex-col gap-2 border-t border-slate-100 px-4 py-3">
+        <div className="flex flex-col gap-2 border-t border-line-soft px-4 py-3">
           {file.targets?.length ? (
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-dim">
               Tests: <span className="font-mono">{file.targets.join(", ")}</span>
             </p>
           ) : null}
@@ -532,7 +532,7 @@ const CodeFile = ({ file, ctx, defaultOpen, editableFile = true }) => {
           {mode === "edit" && ctx.editable ? (
             <CodeEditor file={file} onSave={(content) => ctx.onSaveFile(file.path, content, "manual")} onClose={() => setMode(null)} />
           ) : (
-            <pre className="max-h-[520px] overflow-auto rounded-md bg-slate-900 p-3 font-mono text-xs leading-5 text-slate-100">{file.content}</pre>
+            <pre className="max-h-[520px] overflow-auto rounded-md bg-canvas p-3 font-mono text-xs leading-5 text-fg">{file.content}</pre>
           )}
         </div>
       ) : null}
@@ -544,7 +544,7 @@ export const CodeTab = ({ ctx }) => {
   const files = ctx.set.testFiles || [];
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-dim">
         Generated test files. Before anything is pushed, each file is parsed (never executed here) and checked: imports must exist, the code
         under test must not be mocked, and every API call must hit a real route.
       </p>
@@ -569,10 +569,10 @@ export const ResultsTab = ({ ctx }) => {
   const analyses = useMemo(() => new Map((ctx.set.analyses || []).map((a) => [a.testId, a])), [ctx.set.analyses]);
   const [filter, setFilter] = useState("failed");
   const shown = results.filter((t) => filter === "all" || (filter === "failed" ? t.status === "failed" || t.status === "error" : t.status === filter));
-  if (!results.length) return <Card><p className="text-sm text-slate-500">The tests have not been run on GitHub yet.</p></Card>;
+  if (!results.length) return <Card><p className="text-sm text-dim">The tests have not been run on GitHub yet.</p></Card>;
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm">
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface px-4 py-3 text-sm">
         {[
           ["failed", `Failed (${results.filter((t) => t.status === "failed" || t.status === "error").length})`],
           ["passed", `Passed (${results.filter((t) => t.status === "passed").length})`],
@@ -582,7 +582,7 @@ export const ResultsTab = ({ ctx }) => {
             key={k}
             type="button"
             onClick={() => setFilter(k)}
-            className={`rounded-md px-3 py-1.5 font-medium ${filter === k ? "bg-[#185fa5] text-white" : "text-slate-600 hover:bg-slate-100"}`}
+            className={`rounded-md px-3 py-1.5 font-medium ${filter === k ? "bg-accent text-on-accent" : "text-fg-3 hover:bg-muted"}`}
           >
             {label}
           </button>
@@ -591,13 +591,13 @@ export const ResultsTab = ({ ctx }) => {
       {shown.map((t) => {
         const a = analyses.get(t.id);
         return (
-          <article key={t.id} className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white px-4 py-3">
+          <article key={t.id} className="flex flex-col gap-2 rounded-lg border border-line bg-surface px-4 py-3">
             <div className="flex flex-wrap items-center gap-2">
               <ResultBadge status={t.status} />
-              <span className="min-w-0 flex-1 text-sm font-medium text-slate-900">{t.fullName}</span>
+              <span className="min-w-0 flex-1 text-sm font-medium text-fg">{t.fullName}</span>
               <ReqChips ids={t.requirementIds} lookup={ctx.lookup} />
             </div>
-            <span className="font-mono text-xs text-slate-500">
+            <span className="font-mono text-xs text-dim">
               {t.file}
               {t.line ? `:${t.line}` : ""} · {t.durationMs} ms
             </span>
@@ -605,21 +605,21 @@ export const ResultsTab = ({ ctx }) => {
               <pre className="max-h-48 overflow-auto rounded-md bg-red-50 p-3 font-mono text-xs leading-5 text-red-900">{t.failureMessage}</pre>
             ) : null}
             {a ? (
-              <div className="flex flex-col gap-1.5 rounded-md border border-slate-200 bg-slate-50 p-3 text-sm">
+              <div className="flex flex-col gap-1.5 rounded-md border border-line bg-subtle p-3 text-sm">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className={`rounded px-2 py-0.5 text-[11px] font-bold uppercase ${VERDICT[a.verdict]?.style}`}>{VERDICT[a.verdict]?.label}</span>
                   <span className="inline-flex items-center gap-1 text-xs text-violet-700">
                     <Bot size={12} /> AI analysis
                   </span>
                   {a.relatedFindingId ? (
-                    <span className="text-xs text-slate-500">
+                    <span className="text-xs text-dim">
                       Confirms code review finding <span className="font-mono">{a.relatedFindingId}</span>
                     </span>
                   ) : null}
                 </div>
-                <p className="text-slate-700">{a.explanation}</p>
+                <p className="text-fg-2">{a.explanation}</p>
                 {a.fix ? (
-                  <p className="text-slate-700">
+                  <p className="text-fg-2">
                     <span className="font-semibold">Fix: </span>
                     {a.fix}
                   </p>
@@ -635,7 +635,7 @@ export const ResultsTab = ({ ctx }) => {
                         /* shown in the page banner */
                       }
                     }}
-                    className="inline-flex items-center gap-1 self-start rounded-md border border-violet-200 bg-white px-2.5 py-1 text-xs font-semibold text-violet-700 hover:bg-violet-50"
+                    className="inline-flex items-center gap-1 self-start rounded-md border border-violet-200 bg-surface px-2.5 py-1 text-xs font-semibold text-violet-700 hover:bg-violet-50"
                   >
                     <Sparkles size={12} /> Fix this test with AI
                   </button>
@@ -645,7 +645,7 @@ export const ResultsTab = ({ ctx }) => {
           </article>
         );
       })}
-      {!shown.length ? <Card><p className="text-sm text-slate-500">No tests in this view.</p></Card> : null}
+      {!shown.length ? <Card><p className="text-sm text-dim">No tests in this view.</p></Card> : null}
     </div>
   );
 };
@@ -655,15 +655,15 @@ const COVERAGE = {
   passing: { label: "Passing", style: "bg-emerald-50 text-emerald-700 border-emerald-200", Icon: CheckCircle2 },
   failing: { label: "Failing", style: "bg-red-50 text-red-700 border-red-200", Icon: XCircle },
   manual: { label: "Manual check", style: "bg-sky-50 text-sky-700 border-sky-200", Icon: Hand },
-  untested: { label: "No automated test", style: "bg-slate-50 text-slate-600 border-slate-200", Icon: CircleDashed },
+  untested: { label: "No automated test", style: "bg-subtle text-fg-3 border-line", Icon: CircleDashed },
 };
 
 export const CoverageTab = ({ ctx }) => {
   const cov = ctx.set.coverage;
-  if (!cov) return <Card><p className="text-sm text-slate-500">Coverage is calculated after the tests run on GitHub.</p></Card>;
+  if (!cov) return <Card><p className="text-sm text-dim">Coverage is calculated after the tests run on GitHub.</p></Card>;
   return (
     <Card title="Requirement → test traceability">
-      <p className="-mt-1 text-xs text-slate-500">
+      <p className="-mt-1 text-xs text-dim">
         Each approved requirement with its acceptance cases and automated test results. A requirement is "failing" if any of its tests failed.
       </p>
       <Table head={["Requirement", "Description", "Status", "Cases", "Tests"]}>
@@ -673,15 +673,15 @@ export const CoverageTab = ({ ctx }) => {
             <tr key={r.id}>
               <td className="whitespace-nowrap px-3 py-2">
                 <ReqChips ids={[r.id]} lookup={ctx.lookup} />
-                <span className="mt-1 block text-[11px] text-slate-400">{r.priority}</span>
+                <span className="mt-1 block text-[11px] text-faint">{r.priority}</span>
               </td>
-              <td className="px-3 py-2 text-slate-700">{r.description}</td>
+              <td className="px-3 py-2 text-fg-2">{r.description}</td>
               <td className="px-3 py-2">
                 <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium ${st.style}`}>
                   <st.Icon size={12} /> {st.label}
                 </span>
               </td>
-              <td className="px-3 py-2 font-mono text-xs text-slate-500">{r.cases.join(", ") || "—"}</td>
+              <td className="px-3 py-2 font-mono text-xs text-dim">{r.cases.join(", ") || "—"}</td>
               <td className="px-3 py-2 text-xs">
                 {r.tests.length ? (
                   <span>
@@ -689,7 +689,7 @@ export const CoverageTab = ({ ctx }) => {
                     {r.failed ? <span className="font-semibold text-red-600"> · {r.failed} failed</span> : null}
                   </span>
                 ) : (
-                  <span className="text-slate-400">—</span>
+                  <span className="text-faint">—</span>
                 )}
               </td>
             </tr>

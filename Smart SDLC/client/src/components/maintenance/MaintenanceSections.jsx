@@ -42,19 +42,19 @@ import {
 import ReqChips from "../design/ReqChips";
 
 const PRIORITY_STYLE = {
-  P1: "bg-red-600 text-white",
-  P2: "bg-orange-500 text-white",
+  P1: "bg-red-600 text-on-accent",
+  P2: "bg-orange-500 text-on-accent",
   P3: "bg-amber-300 text-amber-950",
-  P4: "bg-slate-200 text-slate-700",
+  P4: "bg-line text-fg-2",
 };
-const PRIORITY_COLOR = { P1: "#dc2626", P2: "#f97316", P3: "#f59e0b", P4: "#94a3b8" };
+const PRIORITY_COLOR = { P1: "#ef4444", P2: "#fb923c", P3: "#fbbf24", P4: "#94a3b8" };
 const TYPE_META = {
-  bug: { label: "Bug", Icon: Bug, color: "#ef4444" },
-  security: { label: "Security", Icon: ShieldAlert, color: "#7c3aed" },
-  performance: { label: "Performance", Icon: Gauge, color: "#0ea5e9" },
-  feature: { label: "Feature", Icon: Lightbulb, color: "#10b981" },
-  question: { label: "Question", Icon: HelpCircle, color: "#64748b" },
-  untriaged: { label: "Not triaged", Icon: HelpCircle, color: "#cbd5e1" },
+  bug: { label: "Bug", Icon: Bug, color: "#f87171" },
+  security: { label: "Security", Icon: ShieldAlert, color: "#a78bfa" },
+  performance: { label: "Performance", Icon: Gauge, color: "#38bdf8" },
+  feature: { label: "Feature", Icon: Lightbulb, color: "#34d399" },
+  question: { label: "Question", Icon: HelpCircle, color: "#8b93a7" },
+  untriaged: { label: "Not triaged", Icon: HelpCircle, color: "#7a8296" },
 };
 const SOURCE_META = {
   github: { label: "GitHub", Icon: ExternalLink },
@@ -62,7 +62,7 @@ const SOURCE_META = {
   finding: { label: "Code review", Icon: FileCode2 },
   test: { label: "Failing test", Icon: FlaskConical },
 };
-const SEVERITY_STYLE = { critical: "text-red-700", high: "text-orange-700", medium: "text-amber-700", low: "text-slate-500" };
+const SEVERITY_STYLE = { critical: "text-red-700", high: "text-orange-700", medium: "text-amber-700", low: "text-dim" };
 
 const COLUMNS = [
   { key: "open", label: "Open", tone: "border-t-red-400" },
@@ -73,10 +73,10 @@ const NEXT = { open: "in_progress", in_progress: "resolved" };
 const PREV = { in_progress: "open", resolved: "in_progress" };
 
 const Card = ({ title, right, children, className = "" }) => (
-  <section className={`flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 ${className}`}>
+  <section className={`flex flex-col gap-3 rounded-xl border border-line bg-surface p-4 shadow-sm sm:p-5 ${className}`}>
     {title || right ? (
       <div className="flex flex-wrap items-center gap-2">
-        {title ? <h3 className="text-sm font-semibold text-slate-900">{title}</h3> : null}
+        {title ? <h3 className="text-sm font-semibold text-fg">{title}</h3> : null}
         {right ? <div className="ml-auto flex flex-wrap items-center gap-2">{right}</div> : null}
       </div>
     ) : null}
@@ -100,36 +100,36 @@ const IssueCard = ({ issue, ctx }) => {
     }
   };
   return (
-    <article className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white p-3 shadow-sm transition hover:shadow-md" style={{ borderLeft: `4px solid ${PRIORITY_COLOR[issue.priority]}` }}>
+    <article className="flex flex-col gap-2 rounded-lg border border-line bg-surface p-3 shadow-sm transition hover:shadow-md" style={{ borderLeft: `4px solid ${PRIORITY_COLOR[issue.priority]}` }}>
       <div className="flex items-start gap-2">
         <span className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] font-bold ${PRIORITY_STYLE[issue.priority]}`} title={`Priority ${issue.priority}, impact ${issue.impact}/10`}>
           {issue.priority}
         </span>
-        <button type="button" onClick={() => setOpen((o) => !o)} className="min-w-0 flex-1 text-left text-sm font-medium leading-5 text-slate-900 hover:text-[#185fa5]" aria-expanded={open}>
+        <button type="button" onClick={() => setOpen((o) => !o)} className="min-w-0 flex-1 text-left text-sm font-medium leading-5 text-fg hover:text-accent" aria-expanded={open}>
           {issue.title}
         </button>
       </div>
       <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-        <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium text-white" style={{ background: type.color }}>
+        <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium text-on-accent" style={{ background: type.color }}>
           <type.Icon size={11} /> {type.label}
         </span>
         {t.status === "done" ? <span className={`font-semibold uppercase ${SEVERITY_STYLE[t.severity]}`}>{t.severity}</span> : null}
-        {t.status === "done" && t.effort ? <span className="text-slate-500">· {t.effort} effort</span> : null}
+        {t.status === "done" && t.effort ? <span className="text-dim">· {t.effort} effort</span> : null}
         {issue.duplicate ? (
           <span className="rounded-full border border-fuchsia-200 bg-fuchsia-50 px-1.5 py-0.5 font-medium text-fuchsia-700" title={`Similar to ${issue.duplicate.ids.length - 1} other issue(s)`}>
             <Copy size={10} className="mr-0.5 inline" />
             {issue.duplicate.groupId}
           </span>
         ) : null}
-        <span className="ml-auto inline-flex items-center gap-1 text-slate-400" title={`Source: ${src?.label}`}>
+        <span className="ml-auto inline-flex items-center gap-1 text-faint" title={`Source: ${src?.label}`}>
           <src.Icon size={11} /> {issue.number ? `#${issue.number}` : src?.label}
         </span>
       </div>
       {t.requirementIds?.length ? <ReqChips ids={t.requirementIds} lookup={ctx.lookup} /> : null}
       {open ? (
-        <div className="flex flex-col gap-2 border-t border-slate-100 pt-2 text-xs text-slate-600">
+        <div className="flex flex-col gap-2 border-t border-line-soft pt-2 text-xs text-fg-3">
           {issue.resolution ? <p className="rounded-md bg-emerald-50 px-2 py-1.5 font-medium text-emerald-800">✓ {issue.resolution}</p> : null}
-          {t.summary ? <p className="text-slate-800">{t.summary}</p> : null}
+          {t.summary ? <p className="text-fg">{t.summary}</p> : null}
           {issue.body ? <p className="max-h-32 overflow-auto whitespace-pre-wrap">{issue.body}</p> : null}
           {t.suggestedFix ? (
             <p className="rounded-md bg-emerald-50 px-2 py-1.5 text-emerald-900">
@@ -137,41 +137,41 @@ const IssueCard = ({ issue, ctx }) => {
               {t.suggestedFix}
             </p>
           ) : null}
-          {t.files?.length ? <p className="font-mono text-[11px] text-slate-500">{t.files.join(", ")}</p> : null}
+          {t.files?.length ? <p className="font-mono text-[11px] text-dim">{t.files.join(", ")}</p> : null}
           {t.status === "failed" ? <p className="text-red-600">Triage failed: {t.error}</p> : null}
           <div className="flex flex-wrap items-center gap-2">
             {issue.url ? (
-              <a href={issue.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[#185fa5] no-underline hover:underline">
+              <a href={issue.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-accent no-underline hover:underline">
                 Open on GitHub <ExternalLink size={10} />
               </a>
             ) : null}
-            <span className="text-slate-400">Impact {issue.impact}/10{issue.reporter ? ` · ${issue.reporter}` : ""}</span>
+            <span className="text-faint">Impact {issue.impact}/10{issue.reporter ? ` · ${issue.reporter}` : ""}</span>
             {issue.source === "manual" ? (
-              <button type="button" onClick={() => ctx.onDelete(issue.id)} className="ml-auto inline-flex items-center gap-1 text-slate-400 hover:text-red-600">
+              <button type="button" onClick={() => ctx.onDelete(issue.id)} className="ml-auto inline-flex items-center gap-1 text-faint hover:text-red-600">
                 <Trash2 size={11} /> Delete
               </button>
             ) : null}
           </div>
         </div>
       ) : null}
-      <div className="flex items-center gap-1 border-t border-slate-100 pt-2">
+      <div className="flex items-center gap-1 border-t border-line-soft pt-2">
         {PREV[issue.state] ? (
-          <button type="button" disabled={busy} onClick={() => move(PREV[issue.state])} className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700" title="Move back">
+          <button type="button" disabled={busy} onClick={() => move(PREV[issue.state])} className="rounded p-1 text-faint hover:bg-muted hover:text-fg-2" title="Move back">
             <ArrowLeft size={13} />
           </button>
         ) : null}
-        {busy ? <Loader2 size={13} className="animate-spin text-slate-400" /> : null}
+        {busy ? <Loader2 size={13} className="animate-spin text-faint" /> : null}
         {NEXT[issue.state] ? (
           <button
             type="button"
             disabled={busy}
             onClick={() => move(NEXT[issue.state])}
-            className="ml-auto inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-semibold text-[#185fa5] hover:bg-blue-50"
+            className="ml-auto inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-semibold text-accent hover:bg-blue-50"
           >
             {issue.state === "open" ? "Start" : "Resolve"} <ArrowRight size={12} />
           </button>
         ) : (
-          <button type="button" disabled={busy} onClick={() => move("closed")} className="ml-auto inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium text-slate-500 hover:bg-slate-100">
+          <button type="button" disabled={busy} onClick={() => move("closed")} className="ml-auto inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium text-dim hover:bg-muted">
             <CheckCircle2 size={12} /> Close
           </button>
         )}
@@ -186,9 +186,9 @@ export const BoardTab = ({ ctx }) => {
     return (
       <Card>
         <div className="flex flex-col items-center gap-2 py-8 text-center">
-          <Bug size={28} className="text-slate-300" />
-          <p className="text-sm font-medium text-slate-700">No issues tracked yet</p>
-          <p className="max-w-md text-xs text-slate-500">
+          <Bug size={28} className="text-ghost" />
+          <p className="text-sm font-medium text-fg-2">No issues tracked yet</p>
+          <p className="max-w-md text-xs text-dim">
             Import the open problems the earlier phases found, import GitHub Issues, or report one yourself using the buttons above.
           </p>
         </div>
@@ -202,20 +202,20 @@ export const BoardTab = ({ ctx }) => {
         {COLUMNS.map((col) => {
           const list = issues.filter((i) => i.state === col.key);
           return (
-            <section key={col.key} className={`flex min-h-[200px] flex-col gap-2 rounded-xl border border-t-4 border-slate-200 bg-slate-50/70 p-3 ${col.tone}`}>
-              <h3 className="flex items-center gap-2 px-1 text-sm font-semibold text-slate-700">
+            <section key={col.key} className={`flex min-h-[200px] flex-col gap-2 rounded-xl border border-t-4 border-line bg-subtle/70 p-3 ${col.tone}`}>
+              <h3 className="flex items-center gap-2 px-1 text-sm font-semibold text-fg-2">
                 {col.label}
-                <span className="rounded-full bg-white px-2 text-xs font-medium text-slate-500 shadow-sm">{list.length}</span>
+                <span className="rounded-full bg-surface px-2 text-xs font-medium text-dim shadow-sm">{list.length}</span>
               </h3>
               {list.map((i) => (
                 <IssueCard key={i.id} issue={i} ctx={ctx} />
               ))}
-              {!list.length ? <p className="px-1 py-4 text-center text-xs text-slate-400">Nothing here</p> : null}
+              {!list.length ? <p className="px-1 py-4 text-center text-xs text-faint">Nothing here</p> : null}
             </section>
           );
         })}
       </div>
-      {closed ? <p className="text-xs text-slate-400">{closed} closed issue(s) hidden from the board.</p> : null}
+      {closed ? <p className="text-xs text-faint">{closed} closed issue(s) hidden from the board.</p> : null}
     </div>
   );
 };
@@ -225,9 +225,9 @@ const MatrixTooltip = ({ active, payload }) => {
   if (!active || !payload?.length) return null;
   const p = payload[0].payload;
   return (
-    <div className="max-w-xs rounded-md border border-slate-200 bg-white px-3 py-2 text-xs shadow-md">
-      <p className="font-semibold text-slate-900">{p.title}</p>
-      <p className="text-slate-500">
+    <div className="max-w-xs rounded-md border border-line bg-surface px-3 py-2 text-xs shadow-md">
+      <p className="font-semibold text-fg">{p.title}</p>
+      <p className="text-dim">
         {p.priority} · impact {p.impact}/10 · effort {["", "small", "medium", "large"][Math.round(p.effort)]}
       </p>
     </div>
@@ -249,7 +249,7 @@ const jitter = (points) => {
 
 export const InsightsTab = ({ ctx }) => {
   const ins = ctx.data.insights;
-  if (!ins?.total) return <Card><p className="text-sm text-slate-500">Insights appear once issues are tracked.</p></Card>;
+  if (!ins?.total) return <Card><p className="text-sm text-dim">Insights appear once issues are tracked.</p></Card>;
   const typeData = Object.entries(ins.byType).map(([k, v]) => ({ name: TYPE_META[k]?.label || k, value: v, color: TYPE_META[k]?.color || "#94a3b8" }));
   const priorityData = ["P1", "P2", "P3", "P4"].map((p) => ({ name: p, value: ins.byPriority[p] || 0, color: PRIORITY_COLOR[p] }));
   const matrix = jitter(ins.matrix);
@@ -261,28 +261,28 @@ export const InsightsTab = ({ ctx }) => {
           ["Open", (ins.byState.open || 0) + (ins.byState.in_progress || 0), "text-red-600"],
           ["Resolved", ins.byState.resolved || 0, "text-emerald-600"],
           ["Duplicate groups", ins.duplicateGroups, "text-fuchsia-600"],
-          ["Waiting for triage", ins.untriaged, ins.untriaged ? "text-amber-600" : "text-slate-400"],
+          ["Waiting for triage", ins.untriaged, ins.untriaged ? "text-amber-600" : "text-faint"],
         ].map(([label, value, tone]) => (
-          <div key={label} className="rounded-lg border border-slate-200 bg-white px-4 py-3">
-            <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">{label}</span>
+          <div key={label} className="rounded-lg border border-line bg-surface px-4 py-3">
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-faint">{label}</span>
             <p className={`text-2xl font-bold tabular-nums ${tone}`}>{value}</p>
           </div>
         ))}
       </div>
 
-      <Card title="What to fix first: impact vs. effort" right={<span className="text-xs text-slate-500">Each dot is an open, triaged issue</span>}>
+      <Card title="What to fix first: impact vs. effort" right={<span className="text-xs text-dim">Each dot is an open, triaged issue</span>}>
         {matrix.length ? (
           <>
             <div className="h-[340px] w-full">
               <ResponsiveContainer>
                 <ScatterChart margin={{ top: 10, right: 20, bottom: 30, left: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <ReferenceArea x1={0.5} x2={1.5} y1={5} y2={10.5} fill="#10b981" fillOpacity={0.08} label={{ value: "Quick wins", position: "insideTopLeft", fill: "#047857", fontSize: 12 }} />
-                  <ReferenceArea x1={1.5} x2={3.5} y1={5} y2={10.5} fill="#3b82f6" fillOpacity={0.06} label={{ value: "Major work", position: "insideTopRight", fill: "#1d4ed8", fontSize: 12 }} />
-                  <ReferenceArea x1={0.5} x2={1.5} y1={0} y2={5} fill="#94a3b8" fillOpacity={0.05} label={{ value: "Fill-ins", position: "insideBottomLeft", fill: "#64748b", fontSize: 12 }} />
-                  <ReferenceArea x1={1.5} x2={3.5} y1={0} y2={5} fill="#f59e0b" fillOpacity={0.06} label={{ value: "Reconsider", position: "insideBottomRight", fill: "#b45309", fontSize: 12 }} />
-                  <XAxis type="number" dataKey="effort" domain={[0.5, 3.5]} ticks={[1, 2, 3]} tickFormatter={(v) => ["", "Small", "Medium", "Large"][v]} label={{ value: "Effort", position: "bottom", offset: 10, fill: "#64748b", fontSize: 12 }} tick={{ fontSize: 12, fill: "#475569" }} />
-                  <YAxis type="number" dataKey="impact" domain={[0, 10.5]} ticks={[0, 2, 4, 6, 8, 10]} label={{ value: "Impact", angle: -90, position: "insideLeft", fill: "#64748b", fontSize: 12 }} tick={{ fontSize: 12, fill: "#475569" }} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#232836" />
+                  <ReferenceArea x1={0.5} x2={1.5} y1={5} y2={10.5} fill="#34d399" fillOpacity={0.08} label={{ value: "Quick wins", position: "insideTopLeft", fill: "#6ee7b7", fontSize: 12 }} />
+                  <ReferenceArea x1={1.5} x2={3.5} y1={5} y2={10.5} fill="#3b82f6" fillOpacity={0.06} label={{ value: "Major work", position: "insideTopRight", fill: "#7dd3fc", fontSize: 12 }} />
+                  <ReferenceArea x1={0.5} x2={1.5} y1={0} y2={5} fill="#94a3b8" fillOpacity={0.05} label={{ value: "Fill-ins", position: "insideBottomLeft", fill: "#8b93a7", fontSize: 12 }} />
+                  <ReferenceArea x1={1.5} x2={3.5} y1={0} y2={5} fill="#fbbf24" fillOpacity={0.06} label={{ value: "Reconsider", position: "insideBottomRight", fill: "#fcd34d", fontSize: 12 }} />
+                  <XAxis type="number" dataKey="effort" domain={[0.5, 3.5]} ticks={[1, 2, 3]} tickFormatter={(v) => ["", "Small", "Medium", "Large"][v]} label={{ value: "Effort", position: "bottom", offset: 10, fill: "#8b93a7", fontSize: 12 }} tick={{ fontSize: 12, fill: "#8b93a7" }} />
+                  <YAxis type="number" dataKey="impact" domain={[0, 10.5]} ticks={[0, 2, 4, 6, 8, 10]} label={{ value: "Impact", angle: -90, position: "insideLeft", fill: "#8b93a7", fontSize: 12 }} tick={{ fontSize: 12, fill: "#8b93a7" }} />
                   <ZAxis range={[160, 160]} />
                   <Tooltip content={<MatrixTooltip />} cursor={{ strokeDasharray: "3 3" }} />
                   <Scatter data={matrix}>
@@ -293,7 +293,7 @@ export const InsightsTab = ({ ctx }) => {
                 </ScatterChart>
               </ResponsiveContainer>
             </div>
-            <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
+            <div className="flex flex-wrap items-center gap-3 text-xs text-dim">
               {["P1", "P2", "P3", "P4"].map((p) => (
                 <span key={p} className="inline-flex items-center gap-1">
                   <span className="h-2.5 w-2.5 rounded-full" style={{ background: PRIORITY_COLOR[p] }} /> {p}
@@ -303,7 +303,7 @@ export const InsightsTab = ({ ctx }) => {
             </div>
           </>
         ) : (
-          <p className="text-sm text-slate-500">Triage the issues to place them on the chart.</p>
+          <p className="text-sm text-dim">Triage the issues to place them on the chart.</p>
         )}
       </Card>
 
@@ -327,9 +327,9 @@ export const InsightsTab = ({ ctx }) => {
           <div className="h-[240px]">
             <ResponsiveContainer>
               <BarChart data={priorityData} margin={{ top: 10, right: 10, bottom: 0, left: -20 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-                <XAxis dataKey="name" tick={{ fontSize: 12, fill: "#475569" }} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: "#475569" }} />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#232836" />
+                <XAxis dataKey="name" tick={{ fontSize: 12, fill: "#8b93a7" }} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: "#8b93a7" }} />
                 <Tooltip />
                 <Bar dataKey="value" name="Issues" radius={[4, 4, 0, 0]}>
                   {priorityData.map((d) => (
@@ -342,23 +342,23 @@ export const InsightsTab = ({ ctx }) => {
         </Card>
       </div>
 
-      <Card title="Which requirements have the most problems" right={<span className="text-xs text-slate-500">From the requirement each issue was linked to during triage</span>}>
+      <Card title="Which requirements have the most problems" right={<span className="text-xs text-dim">From the requirement each issue was linked to during triage</span>}>
         {ins.perRequirement.length ? (
           <div style={{ height: Math.max(160, ins.perRequirement.length * 34 + 40) }}>
             <ResponsiveContainer>
               <BarChart data={ins.perRequirement} layout="vertical" margin={{ top: 0, right: 20, bottom: 0, left: 10 }}>
-                <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e2e8f0" />
-                <XAxis type="number" allowDecimals={false} tick={{ fontSize: 12, fill: "#475569" }} />
-                <YAxis type="category" dataKey="id" width={56} tick={{ fontSize: 12, fill: "#334155", fontFamily: "monospace" }} />
+                <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#232836" />
+                <XAxis type="number" allowDecimals={false} tick={{ fontSize: 12, fill: "#8b93a7" }} />
+                <YAxis type="category" dataKey="id" width={56} tick={{ fontSize: 12, fill: "#a3abbb", fontFamily: "monospace" }} />
                 <Tooltip formatter={(v, n) => [v, n]} labelFormatter={(id) => `${id}: ${ins.perRequirement.find((r) => r.id === id)?.description || ""}`} />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Bar dataKey="open" name="Open" stackId="a" fill="#ef4444" radius={[0, 0, 0, 0]} />
-                <Bar dataKey="resolved" name="Resolved" stackId="a" fill="#10b981" radius={[0, 4, 4, 0]} />
+                <Bar dataKey="open" name="Open" stackId="a" fill="#f87171" radius={[0, 0, 0, 0]} />
+                <Bar dataKey="resolved" name="Resolved" stackId="a" fill="#34d399" radius={[0, 4, 4, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         ) : (
-          <p className="text-sm text-slate-500">No issues are linked to requirements yet.</p>
+          <p className="text-sm text-dim">No issues are linked to requirements yet.</p>
         )}
       </Card>
     </div>
@@ -371,7 +371,7 @@ const KIND = {
   improvement: { label: "Improvement", style: "bg-sky-50 text-sky-700 border-sky-200" },
   "new-requirement": { label: "New requirement", style: "bg-emerald-50 text-emerald-700 border-emerald-200" },
 };
-const IMPACT = { high: "text-red-600", medium: "text-amber-600", low: "text-slate-500" };
+const IMPACT = { high: "text-red-600", medium: "text-amber-600", low: "text-dim" };
 
 const RecommendationCard = ({ rec, ctx }) => {
   const [busy, setBusy] = useState(false);
@@ -390,24 +390,24 @@ const RecommendationCard = ({ rec, ctx }) => {
     }
   };
   return (
-    <article className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+    <article className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-4 shadow-sm">
       <div className="flex flex-wrap items-start gap-2">
         <span className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${KIND[rec.kind]?.style}`}>{KIND[rec.kind]?.label}</span>
         <span className={`text-[11px] font-semibold uppercase ${IMPACT[rec.impact]}`}>{rec.impact} impact</span>
-        <span className="ml-auto font-mono text-[11px] text-slate-400">{rec.id}</span>
+        <span className="ml-auto font-mono text-[11px] text-faint">{rec.id}</span>
       </div>
-      <h4 className="text-sm font-semibold text-slate-900">{rec.title}</h4>
-      <p className="text-sm leading-6 text-slate-600">{rec.rationale}</p>
+      <h4 className="text-sm font-semibold text-fg">{rec.title}</h4>
+      <p className="text-sm leading-6 text-fg-3">{rec.rationale}</p>
       <div className="flex flex-wrap items-center gap-2">
         <ReqChips ids={rec.relatedRequirementIds || []} lookup={ctx.lookup} />
         {issueTitles.length ? (
-          <button type="button" onClick={() => setOpen((o) => !o)} className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-800">
+          <button type="button" onClick={() => setOpen((o) => !o)} className="inline-flex items-center gap-1 text-xs text-dim hover:text-fg">
             {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />} {issueTitles.length} related issue(s)
           </button>
         ) : null}
       </div>
       {open ? (
-        <ul className="list-disc pl-5 text-xs text-slate-600">
+        <ul className="list-disc pl-5 text-xs text-fg-3">
           {issueTitles.map((i) => (
             <li key={i.id}>{i.title}</li>
           ))}
@@ -418,12 +418,12 @@ const RecommendationCard = ({ rec, ctx }) => {
           <span className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700">
             Proposed {rec.proposedRequirement.type} requirement · {rec.proposedRequirement.priority} · {rec.proposedRequirement.category}
           </span>
-          <p className="text-sm text-slate-800">{rec.proposedRequirement.description}</p>
+          <p className="text-sm text-fg">{rec.proposedRequirement.description}</p>
           {rec.sent ? (
             <p className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-emerald-800">
               <CheckCircle2 size={13} /> Added as <span className="font-mono">{rec.sent.requirementId}</span> to the requirements draft
               {rec.sent.basedOnVersion ? ` (based on v${rec.sent.basedOnVersion})` : ""}.
-              <Link to={`/projects/${ctx.projectId}/requirements`} className="text-[#185fa5] no-underline hover:underline">
+              <Link to={`/projects/${ctx.projectId}/requirements`} className="text-accent no-underline hover:underline">
                 Review it in Requirements →
               </Link>
             </p>
@@ -433,11 +433,11 @@ const RecommendationCard = ({ rec, ctx }) => {
                 type="button"
                 onClick={send}
                 disabled={busy}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-on-accent hover:bg-emerald-700 disabled:opacity-60"
               >
                 {busy ? <Loader2 size={12} className="animate-spin" /> : <PlusCircle size={12} />} Add to requirements
               </button>
-              <span className="text-[11px] text-slate-500">Goes into the next requirements draft; you review and approve it there.</span>
+              <span className="text-[11px] text-dim">Goes into the next requirements draft; you review and approve it there.</span>
             </div>
           )}
           {error ? <p className="text-xs text-red-600">{error}</p> : null}
@@ -452,16 +452,16 @@ export const RecommendationsTab = ({ ctx }) => {
   const sent = recs.filter((r) => r.sent).length;
   return (
     <div className="flex flex-col gap-4">
-      <section className="flex flex-wrap items-center gap-4 rounded-xl border border-slate-200 bg-gradient-to-r from-[#0f2040] to-[#185fa5] px-5 py-4 text-white">
-        <Sparkles size={22} className="shrink-0 text-sky-200" />
+      <section className="flex flex-wrap items-center gap-4 rounded-xl border border-phase-maintenance/30 bg-phase-maintenance/10 px-5 py-4 text-fg">
+        <Sparkles size={22} className="shrink-0 text-phase-maintenance" />
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold">Close the loop</p>
-          <p className="text-xs text-sky-100">
+          <p className="text-xs text-fg-3">
             Recommendations are based on the tracked issues and the gaps the earlier phases found. Proposed requirements go back into Phase 1 as
             a new draft, so the next iteration starts from what was learned.
           </p>
         </div>
-        {recs.length ? <span className="text-xs text-sky-100">{sent}/{recs.filter((r) => r.proposedRequirement).length} proposed requirements added</span> : null}
+        {recs.length ? <span className="text-xs text-fg-3">{sent}/{recs.filter((r) => r.proposedRequirement).length} proposed requirements added</span> : null}
       </section>
       {recs.length ? (
         <div className="grid gap-4 lg:grid-cols-2">
@@ -472,13 +472,13 @@ export const RecommendationsTab = ({ ctx }) => {
       ) : (
         <Card>
           <div className="flex flex-col items-center gap-2 py-6 text-center">
-            <Bot size={26} className="text-slate-300" />
-            <p className="text-sm text-slate-600">No recommendations yet. Use "Recommend improvements" above.</p>
+            <Bot size={26} className="text-ghost" />
+            <p className="text-sm text-fg-3">No recommendations yet. Use "Recommend improvements" above.</p>
           </div>
         </Card>
       )}
       {ctx.data.recommendationsGeneratedAt ? (
-        <p className="text-xs text-slate-400">Generated {new Date(ctx.data.recommendationsGeneratedAt).toLocaleString()} by the AI.</p>
+        <p className="text-xs text-faint">Generated {new Date(ctx.data.recommendationsGeneratedAt).toLocaleString()} by the AI.</p>
       ) : null}
     </div>
   );

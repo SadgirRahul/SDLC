@@ -1,7 +1,7 @@
 /* ─── Page wrapper ─────────────────────────────────────────── */
 .home-page {
   min-height: 100vh;
-  background: #f3f4f6;
+  background: rgb(var(--c-canvas));
   display: flex;
   flex-direction: column;
 }
@@ -11,18 +11,18 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: #fde8e8;
-  color: #c0392b;
+  background: rgba(239,68,68,0.12);
+  color: #fca5a5;
   padding: 12px 28px;
   font-size: 0.9rem;
-  border-bottom: 2px solid #f5b7b1;
+  border-bottom: 2px solid #7f1d1d;
   max-width: 100%;
 }
 
 .error-close {
   background: none;
   border: none;
-  color: #c0392b;
+  color: #fca5a5;
   font-size: 1rem;
   cursor: pointer;
   padding: 0 4px;
@@ -59,9 +59,9 @@
 
 /* ─── Panel card ────────────────────────────────────────────── */
 .panel {
-  background: #ffffff;
+  background: rgb(var(--c-surface));
   border-radius: 16px;
-  box-shadow: 0 2px 16px rgba(0, 0, 0, 0.07);
+  box-shadow: 0 2px 16px rgba(0,0,0,0.4);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -72,14 +72,14 @@
   align-items: center;
   justify-content: space-between;
   padding: 18px 24px 14px;
-  border-bottom: 2px solid #f0f4f8;
+  border-bottom: 2px solid rgb(var(--c-line-soft));
   gap: 12px;
 }
 
 .panel-header h2 {
   margin: 0;
   font-size: 1.05rem;
-  color: #1a1a2e;
+  color: rgb(var(--c-fg));
   font-weight: 700;
   display: flex;
   align-items: center;
@@ -101,10 +101,10 @@
 /* ─── Reset button ──────────────────────────────────────────── */
 .reset-btn {
   padding: 5px 14px;
-  border: 1.5px solid #d1d5db;
+  border: 1.5px solid rgb(var(--c-line-strong));
   border-radius: 8px;
   background: transparent;
-  color: #6b7280;
+  color: rgb(var(--c-dim));
   font-size: 0.82rem;
   font-weight: 600;
   cursor: pointer;
@@ -112,8 +112,8 @@
 }
 
 .reset-btn:hover {
-  border-color: #1a73e8;
-  color: #1a73e8;
+  border-color: rgb(var(--c-accent));
+  color: rgb(var(--c-accent));
 }
 
 /* ─── Status badge ──────────────────────────────────────────── */
@@ -127,13 +127,13 @@
 }
 
 .status-loading {
-  background: #fff8e1;
-  color: #d68910;
+  background: rgba(245,158,11,0.12);
+  color: #fcd34d;
 }
 
 .status-success {
-  background: #e8f8f5;
-  color: #1e8449;
+  background: rgba(16,185,129,0.12);
+  color: #6ee7b7;
 }
 
 .duplicates-header-badge {
@@ -141,9 +141,9 @@
   font-weight: 700;
   padding: 2px 9px;
   border-radius: 20px;
-  background: #fff7ed;
-  color: #9a3412;
-  border: 1px solid #fdba74;
+  background: rgba(251,146,60,0.12);
+  color: #fdba74;
+  border: 1px solid #c2410c;
 }
 
 @media (max-width: 1160px) {
@@ -158,5 +158,5 @@
   margin: 0;
   padding: 8px 24px 14px;
   font-size: 0.8rem;
-  color: #9ca3af;
+  color: rgb(var(--c-faint));
 }

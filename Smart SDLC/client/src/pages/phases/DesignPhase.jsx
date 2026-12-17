@@ -80,10 +80,10 @@ const formatTime = (iso) =>
 
 const StepIcon = ({ status }) => {
   if (status === "done") return <CheckCircle2 size={16} className="text-emerald-600" />;
-  if (status === "running") return <Loader2 size={16} className="animate-spin text-[#185fa5]" />;
+  if (status === "running") return <Loader2 size={16} className="animate-spin text-accent" />;
   if (status === "failed") return <XCircle size={16} className="text-red-600" />;
-  if (status === "skipped") return <XCircle size={16} className="text-slate-400" />;
-  return <Circle size={16} className="text-slate-300" />;
+  if (status === "skipped") return <XCircle size={16} className="text-faint" />;
+  return <Circle size={16} className="text-ghost" />;
 };
 
 const Elapsed = ({ since }) => {
@@ -101,23 +101,23 @@ const Elapsed = ({ since }) => {
 };
 
 const GenerationProgress = ({ generation }) => (
-  <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+  <section className="rounded-xl border border-line bg-surface p-5 shadow-sm">
     <div className="flex flex-wrap items-center gap-2">
-      <Loader2 size={18} className="animate-spin text-[#185fa5]" />
-      <h2 className="text-sm font-semibold text-slate-900">Generating the design</h2>
-      <span className="ml-auto text-xs text-slate-500">
+      <Loader2 size={18} className="animate-spin text-accent" />
+      <h2 className="text-sm font-semibold text-fg">Generating the design</h2>
+      <span className="ml-auto text-xs text-dim">
         Elapsed {generation.startedAt ? <Elapsed since={generation.startedAt} /> : "0:00"} · usually 2–4 minutes
       </span>
     </div>
-    <p className="mt-1 text-xs text-slate-500">
+    <p className="mt-1 text-xs text-dim">
       Steps without dependencies run in parallel. You can leave this page; generation continues on the server.
     </p>
     <ol className="mt-4 flex flex-col gap-2">
       {generation.steps.map((s) => (
         <li key={s.key} className="flex items-center gap-3 text-sm">
           <StepIcon status={s.status} />
-          <span className={s.status === "pending" ? "text-slate-400" : "text-slate-800"}>{s.label}</span>
-          {s.durationMs ? <span className="text-xs text-slate-400">{Math.round(s.durationMs / 1000)}s</span> : null}
+          <span className={s.status === "pending" ? "text-faint" : "text-fg"}>{s.label}</span>
+          {s.durationMs ? <span className="text-xs text-faint">{Math.round(s.durationMs / 1000)}s</span> : null}
           {s.error ? <span className="truncate text-xs text-red-600">{s.error}</span> : null}
         </li>
       ))}
@@ -244,7 +244,7 @@ const DesignPhase = ({ project, onProjectChange }) => {
           }}
           disabled={!!busy}
           title={editable ? "Edit this section by hand" : `Design v${current?.version} is approved: this opens a revision draft to edit`}
-          className="inline-flex items-center gap-1 rounded-md border border-[#185fa5]/30 bg-[#185fa5]/5 px-2 py-1 text-xs font-semibold text-[#185fa5] hover:bg-[#185fa5]/10 disabled:opacity-50"
+          className="inline-flex items-center gap-1 rounded-md border border-accent/30 bg-accent/5 px-2 py-1 text-xs font-semibold text-accent hover:bg-accent/10 disabled:opacity-50"
         >
           <Pencil size={12} /> Edit
         </button>
@@ -269,7 +269,7 @@ const DesignPhase = ({ project, onProjectChange }) => {
           onClick={() => handleRegenerate(section)}
           disabled={!!busy}
           title="Ask the AI to redo this section. Hand edits to its diagrams are replaced."
-          className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+          className="inline-flex items-center gap-1 rounded-md border border-line px-2 py-1 text-xs font-medium text-fg-3 hover:bg-subtle disabled:opacity-50"
         >
           {busy === `regen-${section}` ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} />} Regenerate
         </button>
@@ -278,7 +278,7 @@ const DesignPhase = ({ project, onProjectChange }) => {
 
   if (!data && !loadError) {
     return (
-      <div className="flex items-center gap-2 p-10 text-sm text-slate-500">
+      <div className="flex items-center gap-2 p-10 text-sm text-dim">
         <Loader2 size={16} className="animate-spin" /> Loading design…
       </div>
     );
@@ -290,7 +290,7 @@ const DesignPhase = ({ project, onProjectChange }) => {
   const ActiveTab = TABS.find((t) => t.key === tab)?.Component || OverviewTab;
 
   const badge = historic
-    ? { text: historic.status === "approved" ? `v${historic.version} (read-only)` : "Old draft (read-only)", tone: "border-slate-200 bg-slate-50 text-slate-600" }
+    ? { text: historic.status === "approved" ? `v${historic.version} (read-only)` : "Old draft (read-only)", tone: "border-line bg-subtle text-fg-3" }
     : running
       ? { text: "Generating…", tone: "border-sky-200 bg-sky-50 text-sky-700" }
       : isDraft
@@ -302,7 +302,7 @@ const DesignPhase = ({ project, onProjectChange }) => {
   return (
     <div className="flex flex-col">
       {/* Toolbar */}
-      <div className="sticky top-[115px] z-20 grid grid-cols-1 items-center gap-2 border-b md:grid-cols-[1fr_auto_1fr] md:gap-3 border-slate-200 bg-white/95 px-4 py-3 shadow-sm backdrop-blur sm:px-8">
+      <div className="ph-bar grid grid-cols-1 items-center gap-2 px-4 py-3 md:grid-cols-[1fr_auto_1fr] md:gap-3 sm:px-8">
         <div className="flex items-center gap-2">
           {badge ? <span className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${badge.tone}`}>{badge.text}</span> : null}
         </div>
@@ -315,9 +315,7 @@ const DesignPhase = ({ project, onProjectChange }) => {
                 role="tab"
                 aria-selected={tab === t.key}
                 onClick={() => setTab(t.key)}
-                className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${
-                  tab === t.key ? "bg-[#185fa5] text-white" : "text-slate-600 hover:bg-slate-100"
-                }`}
+                className="ph-tab"
               >
                 {t.label}
               </button>
@@ -331,19 +329,19 @@ const DesignPhase = ({ project, onProjectChange }) => {
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-6 sm:px-8">
         {!current ? (
           /* Empty state: nothing generated yet */
-          <section className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+          <section className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-6 shadow-sm">
             <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#185fa5] text-white">
+              <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent text-on-accent">
                 <Sparkles size={20} />
               </span>
               <div>
-                <h2 className="text-base font-semibold text-slate-900">Generate the system design</h2>
-                <p className="text-sm text-slate-500">
+                <h2 className="text-base font-semibold text-fg">Generate the system design</h2>
+                <p className="text-sm text-dim">
                   Input: <strong>requirements v{latestReq?.version}</strong> (the latest approved version).
                 </p>
               </div>
             </div>
-            <ul className="grid gap-1.5 text-sm text-slate-700 md:grid-cols-2">
+            <ul className="grid gap-1.5 text-sm text-fg-2 md:grid-cols-2">
               {OUTPUTS.map((o) => (
                 <li key={o} className="flex gap-2">
                   <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-600" /> {o}
@@ -355,12 +353,12 @@ const DesignPhase = ({ project, onProjectChange }) => {
                 type="button"
                 onClick={handleGenerate}
                 disabled={!!busy}
-                className="inline-flex items-center gap-2 rounded-lg bg-[#185fa5] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#0f4d89] disabled:opacity-60"
+                className="inline-flex items-center gap-2 rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-60"
               >
                 {busy === "generate" ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
                 Generate design
               </button>
-              <span className="text-xs text-slate-500">Takes about 2–4 minutes. Every diagram can be edited afterwards.</span>
+              <span className="text-xs text-dim">Takes about 2–4 minutes. Every diagram can be edited afterwards.</span>
             </div>
           </section>
         ) : running ? (
@@ -368,26 +366,26 @@ const DesignPhase = ({ project, onProjectChange }) => {
         ) : (
           <>
             {/* Version bar */}
-            <section className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
+            <section className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl border border-line bg-surface px-5 py-4 shadow-sm">
               <div className="flex flex-col">
-                <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Built from</span>
-                <span className="text-sm font-medium text-slate-800">
-                  <Link to={`/projects/${projectId}/requirements`} className="text-[#185fa5] no-underline hover:underline">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-faint">Built from</span>
+                <span className="text-sm font-medium text-fg">
+                  <Link to={`/projects/${projectId}/requirements`} className="text-accent no-underline hover:underline">
                     Requirements v{current.requirementsVersion}
                   </Link>
                 </span>
               </div>
               <div className="flex flex-col">
-                <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Coverage</span>
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-faint">Coverage</span>
                 <span className={`text-sm font-semibold ${current.coverage?.percent === 100 ? "text-emerald-700" : "text-amber-700"}`}>
                   {current.coverage?.percent ?? "—"}%
                 </span>
               </div>
               <div className="flex flex-col">
-                <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-faint">
                   {current.status === "approved" ? "Approved" : "Updated"}
                 </span>
-                <span className="text-sm text-slate-700">{formatTime(current.approvedAt || current.updatedAt)}</span>
+                <span className="text-sm text-fg-2">{formatTime(current.approvedAt || current.updatedAt)}</span>
               </div>
 
               <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -395,7 +393,7 @@ const DesignPhase = ({ project, onProjectChange }) => {
                   <button
                     type="button"
                     onClick={() => setHistoric(null)}
-                    className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                    className="rounded-lg border border-line px-3 py-2 text-sm font-semibold text-fg-2 hover:bg-subtle"
                   >
                     Back to current version
                   </button>
@@ -406,7 +404,7 @@ const DesignPhase = ({ project, onProjectChange }) => {
                         type="button"
                         onClick={() => act("discard", () => discardDesignDraft(projectId))}
                         disabled={!!busy}
-                        className="rounded-lg px-3 py-2 text-xs font-medium text-slate-500 hover:bg-slate-100 disabled:opacity-60"
+                        className="rounded-lg px-3 py-2 text-xs font-medium text-dim hover:bg-muted disabled:opacity-60"
                       >
                         Discard draft
                       </button>
@@ -415,7 +413,7 @@ const DesignPhase = ({ project, onProjectChange }) => {
                       type="button"
                       onClick={handleGenerate}
                       disabled={!!busy}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-2 text-sm font-medium text-fg-2 hover:bg-subtle disabled:opacity-60"
                     >
                       <RefreshCw size={14} /> Regenerate all
                     </button>
@@ -432,7 +430,7 @@ const DesignPhase = ({ project, onProjectChange }) => {
                               ? `No changes since v${current.basedOnVersion}`
                               : "Freeze this design. Development then uses it as input."
                       }
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-on-accent hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-line-strong disabled:text-fg-3"
                     >
                       {busy === "approve" ? <Loader2 size={14} className="animate-spin" /> : <CheckSquare size={14} />}
                       {current.unchanged ? `No changes since v${current.basedOnVersion}` : `Approve design v${latestApprovedVersion + 1}`}
@@ -443,13 +441,13 @@ const DesignPhase = ({ project, onProjectChange }) => {
                     type="button"
                     onClick={() => act("revise", () => reviseDesign(projectId))}
                     disabled={!!busy}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#185fa5] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0f4d89] disabled:opacity-60"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-60"
                   >
                     <GitBranch size={14} /> Start revision
                   </button>
                 )}
                 {data?.history?.length > 1 ? (
-                  <label className="flex items-center gap-1.5 text-xs text-slate-500">
+                  <label className="flex items-center gap-1.5 text-xs text-dim">
                     <History size={13} />
                     <select
                       aria-label="Open a design version"
@@ -463,7 +461,7 @@ const DesignPhase = ({ project, onProjectChange }) => {
                           setError(apiErrorMessage(err, "Could not open that version."));
                         }
                       }}
-                      className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700"
+                      className="rounded-md border border-line bg-surface px-2 py-1 text-xs text-fg-2"
                     >
                       <option value="">Current</option>
                       {data.history.map((h) => (
@@ -491,7 +489,7 @@ const DesignPhase = ({ project, onProjectChange }) => {
                     type="button"
                     onClick={handleGenerate}
                     disabled={!!busy}
-                    className="ml-auto inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-60"
+                    className="ml-auto inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-on-accent hover:bg-amber-700 disabled:opacity-60"
                   >
                     <RefreshCw size={12} /> Generate from v{current.latestRequirementsVersion}
                   </button>
@@ -512,7 +510,7 @@ const DesignPhase = ({ project, onProjectChange }) => {
                     type="button"
                     onClick={() => handleRegenerate("failed")}
                     disabled={!!busy}
-                    className="ml-auto inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-60"
+                    className="ml-auto inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-on-accent hover:bg-red-700 disabled:opacity-60"
                   >
                     <RefreshCw size={12} /> Retry failed sections
                   </button>
@@ -521,7 +519,7 @@ const DesignPhase = ({ project, onProjectChange }) => {
             ) : null}
 
             {!editable && !running ? (
-              <p className="flex items-center gap-1.5 text-xs text-slate-500">
+              <p className="flex items-center gap-1.5 text-xs text-dim">
                 <Lock size={12} /> {historic ? "Viewing an older version." : "Approved designs are locked. Ask AI, Edit or Edit code opens a revision draft for you (or use Start revision)."}
               </p>
             ) : null}

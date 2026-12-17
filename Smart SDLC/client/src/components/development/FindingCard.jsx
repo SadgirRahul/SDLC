@@ -3,11 +3,11 @@ import { Bot, Check, ChevronDown, ChevronRight, ExternalLink, Loader2, RotateCcw
 import ReqChips from "../design/ReqChips";
 
 export const SEVERITY_STYLE = {
-  critical: "bg-red-600 text-white",
+  critical: "bg-red-600 text-on-accent",
   high: "bg-red-100 text-red-800 border border-red-200",
   medium: "bg-amber-100 text-amber-800 border border-amber-200",
-  low: "bg-slate-100 text-slate-700 border border-slate-200",
-  info: "bg-slate-50 text-slate-500 border border-slate-200",
+  low: "bg-muted text-fg-2 border border-line",
+  info: "bg-subtle text-dim border border-line",
 };
 
 export const SourceBadge = ({ finding }) => {
@@ -61,52 +61,52 @@ const FindingCard = ({ finding, githubUrl, lookup, editable, onUpdate, defaultOp
   };
 
   return (
-    <article className={`rounded-lg border bg-white ${closed ? "border-slate-200 opacity-70" : "border-slate-200 shadow-sm"}`}>
+    <article className={`rounded-lg border bg-surface ${closed ? "border-line opacity-70" : "border-line shadow-sm"}`}>
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
         className="flex w-full flex-wrap items-center gap-2 px-4 py-3 text-left"
         aria-expanded={open}
       >
-        {open ? <ChevronDown size={15} className="text-slate-400" /> : <ChevronRight size={15} className="text-slate-400" />}
+        {open ? <ChevronDown size={15} className="text-faint" /> : <ChevronRight size={15} className="text-faint" />}
         <span className={`rounded px-2 py-0.5 text-[11px] font-bold uppercase ${SEVERITY_STYLE[f.severity]}`}>{f.severity}</span>
-        <span className={`min-w-0 flex-1 text-sm font-medium ${closed ? "text-slate-500 line-through" : "text-slate-900"}`}>{f.title}</span>
-        {closed ? <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-600">{STATE_LABEL[f.state]}</span> : null}
+        <span className={`min-w-0 flex-1 text-sm font-medium ${closed ? "text-dim line-through" : "text-fg"}`}>{f.title}</span>
+        {closed ? <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-fg-3">{STATE_LABEL[f.state]}</span> : null}
         <SourceBadge finding={f} />
-        <span className="font-mono text-xs text-slate-500">
+        <span className="font-mono text-xs text-dim">
           {f.file}
           {f.line ? `:${f.line}` : ""}
         </span>
       </button>
 
       {open ? (
-        <div className="flex flex-col gap-3 border-t border-slate-100 px-4 py-3 text-sm">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+        <div className="flex flex-col gap-3 border-t border-line-soft px-4 py-3 text-sm">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-dim">
             <span className="capitalize">{f.category}</span>
             {f.ruleId && f.source !== "ai" ? <span className="font-mono">rule {f.ruleId}</span> : null}
             {f.cwe ? <span>{f.cwe}</span> : null}
             {githubUrl ? (
-              <a href={githubUrl(f.file, f.line)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[#185fa5] no-underline hover:underline">
+              <a href={githubUrl(f.file, f.line)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-accent no-underline hover:underline">
                 View on GitHub <ExternalLink size={11} />
               </a>
             ) : null}
             <ReqChips ids={f.requirementIds} lookup={lookup} />
           </div>
 
-          {f.explanation ? <p className="leading-6 text-slate-700">{f.explanation}</p> : null}
+          {f.explanation ? <p className="leading-6 text-fg-2">{f.explanation}</p> : null}
           {f.message && f.message !== f.title && (!f.explanation || f.source !== "ai") ? (
-            <p className="text-slate-600">
-              <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">{f.tool}: </span>
+            <p className="text-fg-3">
+              <span className="text-xs font-semibold uppercase tracking-wide text-faint">{f.tool}: </span>
               {f.message}
             </p>
           ) : null}
           {f.snippet ? (
-            <pre className="overflow-x-auto rounded-md bg-slate-900 p-3 font-mono text-xs leading-5 text-slate-100">{f.snippet}</pre>
+            <pre className="overflow-x-auto rounded-md bg-canvas p-3 font-mono text-xs leading-5 text-fg">{f.snippet}</pre>
           ) : null}
 
           {f.fix ? (
             <div className="flex flex-col gap-1.5">
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-dim">
                 <Wrench size={12} /> Suggested fix
               </span>
               <div className="grid gap-2 lg:grid-cols-2">
@@ -121,16 +121,16 @@ const FindingCard = ({ finding, githubUrl, lookup, editable, onUpdate, defaultOp
               </div>
             </div>
           ) : f.suggestion ? (
-            <p className="text-slate-700">
+            <p className="text-fg-2">
               <span className="font-semibold">Suggestion: </span>
               {f.suggestion}
             </p>
           ) : null}
 
-          {f.note ? <p className="rounded-md bg-slate-50 px-3 py-2 text-xs text-slate-600">Note: {f.note}</p> : null}
+          {f.note ? <p className="rounded-md bg-subtle px-3 py-2 text-xs text-fg-3">Note: {f.note}</p> : null}
 
           {editable ? (
-            <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+            <div className="flex flex-wrap items-center gap-2 border-t border-line-soft pt-3">
               {f.state === "open" ? (
                 <>
                   <button
@@ -145,7 +145,7 @@ const FindingCard = ({ finding, githubUrl, lookup, editable, onUpdate, defaultOp
                     type="button"
                     disabled={busy}
                     onClick={() => setDismissing((d) => !d)}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-line px-3 py-1.5 text-xs font-semibold text-fg-3 hover:bg-subtle disabled:opacity-50"
                   >
                     <X size={12} /> Not an issue…
                   </button>
@@ -155,12 +155,12 @@ const FindingCard = ({ finding, githubUrl, lookup, editable, onUpdate, defaultOp
                   type="button"
                   disabled={busy}
                   onClick={() => update({ state: "open" })}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-line px-3 py-1.5 text-xs font-semibold text-fg-3 hover:bg-subtle disabled:opacity-50"
                 >
                   <RotateCcw size={12} /> Reopen
                 </button>
               )}
-              {busy ? <Loader2 size={14} className="animate-spin text-slate-400" /> : null}
+              {busy ? <Loader2 size={14} className="animate-spin text-faint" /> : null}
               {dismissing ? (
                 <div className="flex w-full flex-wrap items-center gap-2">
                   <label htmlFor={`reason-${f.id}`} className="sr-only">
@@ -171,13 +171,13 @@ const FindingCard = ({ finding, githubUrl, lookup, editable, onUpdate, defaultOp
                     value={reason}
                     onChange={(e) => setReason(e.target.value)}
                     placeholder="Why is this not an issue? (required)"
-                    className="min-w-[240px] flex-1 rounded-md border border-slate-300 px-3 py-1.5 text-xs"
+                    className="min-w-[240px] flex-1 rounded-md border border-line-strong px-3 py-1.5 text-xs"
                   />
                   <button
                     type="button"
                     disabled={busy || !reason.trim()}
                     onClick={() => update({ state: "dismissed", note: reason.trim() })}
-                    className="rounded-md bg-slate-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+                    className="rounded-md bg-muted px-3 py-1.5 text-xs font-semibold text-fg hover:bg-line-strong disabled:opacity-50"
                   >
                     Save
                   </button>

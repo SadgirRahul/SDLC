@@ -37,7 +37,7 @@ const Details = ({ detail, tone }) => {
         {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />} {open ? "Hide details" : "Show details"}
       </button>
       {open ? (
-        <pre className="mt-1 max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-md border border-red-200 bg-white/70 p-2 font-mono text-[11px] leading-4 text-slate-700">
+        <pre className="mt-1 max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-md border border-red-200 bg-surface/70 p-2 font-mono text-[11px] leading-4 text-fg-2">
           {detail}
         </pre>
       ) : null}

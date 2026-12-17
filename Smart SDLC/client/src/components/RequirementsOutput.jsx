@@ -41,7 +41,7 @@ const QualityScoreCard = ({ scorecard }) => {
               <div className="quality-breakdown-track">
                 <div className="quality-breakdown-fill" style={{ width: `${value}%` }} />
               </div>
-              {item.hint ? <p className="mt-0.5 text-[11px] text-slate-500">{item.hint}</p> : null}
+              {item.hint ? <p className="mt-0.5 text-[11px] text-dim">{item.hint}</p> : null}
             </div>
           );
         })}
@@ -173,7 +173,7 @@ const buildScorecard = (baseScorecard, functional, nonFunctional) => {
 
 const chipCls = (active) =>
   `rounded-full border px-2.5 py-1 text-xs font-medium transition ${
-    active ? "border-[#185fa5] bg-[#185fa5] text-white" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+    active ? "border-accent bg-accent text-on-accent" : "border-line bg-surface text-fg-3 hover:bg-subtle"
   }`;
 
 /** One compact panel: search, category, sort, type, priority and needs-review. */
@@ -198,19 +198,19 @@ const CompactFilters = ({
 }) => {
   const active = search || selectedTypes.length || selectedPriorities.length || category || ambiguousOnly;
   const select =
-    "rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-700 focus:border-[#185fa5] focus:outline-none focus:ring-2 focus:ring-[#185fa5]/20";
+    "rounded-md border border-line-strong bg-surface px-2 py-1.5 text-xs text-fg-2 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20";
   return (
-    <div className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-3" role="region" aria-label="Search and filters">
+    <div className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-3" role="region" aria-label="Search and filters">
       <div className="flex flex-wrap items-center gap-2">
         <label className="relative min-w-[180px] flex-1">
           <span className="sr-only">Search requirements</span>
-          <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-faint" />
           <input
             type="search"
             value={search}
             onChange={(e) => onSearch(e.target.value)}
             placeholder="Search ID, text or category…"
-            className="w-full rounded-md border border-slate-300 py-1.5 pl-8 pr-2 text-sm focus:border-[#185fa5] focus:outline-none focus:ring-2 focus:ring-[#185fa5]/20"
+            className="w-full rounded-md border border-line-strong py-1.5 pl-8 pr-2 text-sm focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
           />
         </label>
         <select value={category} onChange={(e) => onCategory(e.target.value)} className={select} aria-label="Filter by category">
@@ -232,7 +232,7 @@ const CompactFilters = ({
             {p}
           </button>
         ))}
-        <span className="mx-1 h-4 w-px bg-slate-200" aria-hidden="true" />
+        <span className="mx-1 h-4 w-px bg-line" aria-hidden="true" />
         <button
           type="button"
           aria-pressed={ambiguousOnly}
@@ -242,9 +242,9 @@ const CompactFilters = ({
         >
           <AlertTriangle size={11} /> Needs review ({ambiguousCount})
         </button>
-        <span className="ml-auto text-[11px] text-slate-500">{active ? `${shown} of ${total} shown` : `${total} requirements`}</span>
+        <span className="ml-auto text-[11px] text-dim">{active ? `${shown} of ${total} shown` : `${total} requirements`}</span>
         {active ? (
-          <button type="button" onClick={onClear} className="inline-flex items-center gap-0.5 text-[11px] font-medium text-[#185fa5] hover:underline">
+          <button type="button" onClick={onClear} className="inline-flex items-center gap-0.5 text-[11px] font-medium text-accent hover:underline">
             <X size={11} /> Clear
           </button>
         ) : null}
@@ -491,26 +491,26 @@ const RequirementsOutput = ({ requirements, isLoading, view = "list", onRequirem
         onDismissGroup={handleDismissDuplicateGroup}
         onMergeGroup={onRequirementsChange ? handleMergeDuplicateGroup : undefined}
       />
-      <section className="rounded-xl border border-slate-200 bg-white">
+      <section className="rounded-xl border border-line bg-surface">
         <button
           type="button"
           onClick={toggleInsights}
           aria-expanded={showInsights}
           className="flex w-full items-center gap-2 px-4 py-2.5 text-left"
         >
-          <span className="text-sm font-semibold text-slate-900">Quality &amp; insights</span>
+          <span className="text-sm font-semibold text-fg">Quality &amp; insights</span>
           {qualityScorecard ? (
-            <span className="rounded-full bg-[#185fa5]/10 px-2 py-0.5 text-xs font-semibold text-[#185fa5]">
+            <span className="rounded-full bg-accent/10 px-2 py-0.5 text-xs font-semibold text-accent">
               {qualityScorecard.overall}% complete
             </span>
           ) : null}
-          <span className="ml-auto inline-flex items-center gap-1 text-xs text-slate-500">
+          <span className="ml-auto inline-flex items-center gap-1 text-xs text-dim">
             {showInsights ? "Hide" : "Show"}
             <ChevronDown size={14} className={`transition ${showInsights ? "rotate-180" : ""}`} />
           </span>
         </button>
         {showInsights ? (
-          <div className="flex flex-col gap-4 border-t border-slate-100 p-4">
+          <div className="flex flex-col gap-4 border-t border-line-soft p-4">
             <QualityScoreCard scorecard={qualityScorecard} />
             {insights}
           </div>

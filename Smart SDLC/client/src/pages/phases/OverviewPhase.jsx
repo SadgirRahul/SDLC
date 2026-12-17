@@ -9,17 +9,17 @@ import ReqChips from "../../components/design/ReqChips";
 const API_BASE_URL = import.meta.env.VITE_API_URL ?? "http://localhost:5000";
 
 const COLORS = {
-  High: "#dc2626",
-  Medium: "#f59e0b",
-  Low: "#64748b",
-  Implemented: "#10b981",
-  Partial: "#f59e0b",
-  Missing: "#ef4444",
-  "Not assessed": "#cbd5e1",
-  Passing: "#059669",
-  Failing: "#dc2626",
-  "Manual check": "#0ea5e9",
-  "No test": "#94a3b8",
+  High: "#f87171",
+  Medium: "#fbbf24",
+  Low: "#94a3b8",
+  Implemented: "#34d399",
+  Partial: "#fbbf24",
+  Missing: "#f87171",
+  "Not assessed": "#4b5468",
+  Passing: "#34d399",
+  Failing: "#f87171",
+  "Manual check": "#38bdf8",
+  "No test": "#64748b",
 };
 
 const CODE_LABEL = { implemented: "Implemented", partial: "Partial", missing: "Missing", unknown: "Not assessed" };
@@ -57,7 +57,7 @@ const sankeyData = (rows) => {
 };
 
 const SankeyNode = ({ x, y, width, height, payload }) => {
-  const color = COLORS[payload.name] || "#94a3b8";
+  const color = COLORS[payload.name] || "#64748b";
   const right = payload.stage === 2;
   return (
     <g>
@@ -68,7 +68,7 @@ const SankeyNode = ({ x, y, width, height, payload }) => {
         textAnchor={right ? "end" : "start"}
         dominantBaseline="middle"
         fontSize={12}
-        fill="#1e293b"
+        fill="#e6e8ee"
         fontWeight={600}
       >
         {payload.name} ({payload.value})
@@ -78,10 +78,10 @@ const SankeyNode = ({ x, y, width, height, payload }) => {
 };
 
 const CELL = {
-  good: "bg-emerald-500 text-white",
+  good: "bg-emerald-500 text-on-accent",
   warn: "bg-amber-400 text-amber-950",
-  bad: "bg-red-500 text-white",
-  none: "bg-slate-100 text-slate-400",
+  bad: "bg-red-500 text-on-accent",
+  none: "bg-muted text-faint",
 };
 
 const cells = (r) => [
@@ -162,14 +162,14 @@ const Chain = ({ row, rows, onSelect, projectId, versions }) => {
     { phase: "maintenance", label: "Issues", Icon: Wrench, tone: row.issues.open ? "warn" : "good", lines: [`${row.issues.open} open · ${row.issues.total} total`, ...(row.issues.titles || []).slice(0, 3)] },
   ];
   return (
-    <section id="trace-chain" className="flex flex-col gap-3 rounded-xl border-2 border-[#185fa5]/30 bg-white p-4 shadow-sm">
+    <section id="trace-chain" className="flex flex-col gap-3 rounded-xl border-2 border-accent/30 bg-surface p-4 shadow-sm">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="text-sm font-semibold text-slate-900">Follow one requirement</h2>
+        <h2 className="text-sm font-semibold text-fg">Follow one requirement</h2>
         <select
           aria-label="Choose a requirement"
           value={row.id}
           onChange={(e) => onSelect(e.target.value)}
-          className="max-w-full rounded-md border border-slate-300 bg-white px-2 py-1 text-sm text-slate-800"
+          className="max-w-full rounded-md border border-line-strong bg-surface px-2 py-1 text-sm text-fg"
         >
           {rows.map((r) => (
             <option key={r.id} value={r.id}>
@@ -179,10 +179,10 @@ const Chain = ({ row, rows, onSelect, projectId, versions }) => {
           ))}
         </select>
         <span className="ml-auto flex items-center gap-1">
-          <button type="button" disabled={idx <= 0} onClick={() => onSelect(rows[idx - 1].id)} className="rounded-md border border-slate-200 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40">
+          <button type="button" disabled={idx <= 0} onClick={() => onSelect(rows[idx - 1].id)} className="rounded-md border border-line px-2 py-1 text-xs font-medium text-fg-2 hover:bg-subtle disabled:opacity-40">
             ← Previous
           </button>
-          <button type="button" disabled={idx >= rows.length - 1} onClick={() => onSelect(rows[idx + 1].id)} className="rounded-md border border-slate-200 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40">
+          <button type="button" disabled={idx >= rows.length - 1} onClick={() => onSelect(rows[idx + 1].id)} className="rounded-md border border-line px-2 py-1 text-xs font-medium text-fg-2 hover:bg-subtle disabled:opacity-40">
             Next →
           </button>
         </span>
@@ -192,21 +192,21 @@ const Chain = ({ row, rows, onSelect, projectId, versions }) => {
       </p>
       <ol className="grid gap-2 md:grid-cols-3 xl:grid-cols-6">
         {steps.map((step, i, list) => (
-          <li key={step.label} className="relative flex flex-col gap-1.5 rounded-lg border border-slate-200 p-3">
-            <Link to={`/projects/${projectId}/${step.phase}`} className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500 no-underline hover:text-[#185fa5]">
+          <li key={step.label} className="relative flex flex-col gap-1.5 rounded-lg border border-line p-3">
+            <Link to={`/projects/${projectId}/${step.phase}`} className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-dim no-underline hover:text-accent">
               <span className={`flex h-6 w-6 items-center justify-center rounded-full ${CELL[step.tone]}`}>
                 <step.Icon size={13} />
               </span>
               {step.label}
-              {step.version ? <span className="font-normal normal-case text-slate-400">v{step.version}</span> : null}
+              {step.version ? <span className="font-normal normal-case text-faint">v{step.version}</span> : null}
             </Link>
             <span className={`self-start rounded px-1.5 py-0.5 text-[10px] font-semibold ${CELL[step.tone]}`}>{STATUS_WORD[step.tone]}</span>
             {step.lines.map((l, n) => (
-              <span key={n} className="break-words text-xs text-slate-700">
+              <span key={n} className="break-words text-xs text-fg-2">
                 {l}
               </span>
             ))}
-            {i < list.length - 1 ? <ArrowRight size={14} className="absolute -right-2.5 top-4 z-10 hidden text-slate-300 xl:block" /> : null}
+            {i < list.length - 1 ? <ArrowRight size={14} className="absolute -right-2.5 top-4 z-10 hidden text-ghost xl:block" /> : null}
           </li>
         ))}
       </ol>
@@ -235,7 +235,7 @@ const OverviewPhase = ({ project }) => {
   if (error) return <p className="m-8 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>;
   if (!data) {
     return (
-      <div className="flex items-center gap-2 p-10 text-sm text-slate-500">
+      <div className="flex items-center gap-2 p-10 text-sm text-dim">
         <Loader2 size={16} className="animate-spin" /> Loading traceability…
       </div>
     );
@@ -249,12 +249,12 @@ const OverviewPhase = ({ project }) => {
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-6 sm:px-8">
       <div className="flex items-center gap-3">
-        <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-[#185fa5] to-[#1d9e75] text-white">
+        <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-accent to-emerald-500 text-on-accent">
           <Network size={20} />
         </span>
         <div>
-          <h1 className="text-lg font-bold text-slate-900">Lifecycle overview</h1>
-          <p className="text-sm text-slate-500">
+          <h1 className="text-lg font-bold text-fg">Lifecycle overview</h1>
+          <p className="text-sm text-dim">
             Every requirement traced through design, code, tests, release and maintenance (requirements v{data.versions.requirements}
             {data.versions.design ? `, design v${data.versions.design}` : ""}
             {data.versions.development ? `, review v${data.versions.development}` : ""}
@@ -266,7 +266,7 @@ const OverviewPhase = ({ project }) => {
       {row ? <Chain row={row} rows={data.rows} onSelect={setSelected} projectId={project.id} versions={data.versions} /> : null}
 
       <div className="grid gap-4 lg:grid-cols-[260px_1fr]">
-        <section className="flex flex-col items-center gap-2 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <section className="flex flex-col items-center gap-2 rounded-xl border border-line bg-surface p-4 shadow-sm">
           <Gauge value={tracedPct} label="Fully traced" sublabel="designed, built and passing tests" size={230} />
           <div className="grid w-full grid-cols-3 gap-2 text-center">
             {[
@@ -274,44 +274,44 @@ const OverviewPhase = ({ project }) => {
               ["warn", "At risk", "text-amber-600"],
               ["bad", "Broken", "text-red-600"],
             ].map(([k, label, tone]) => (
-              <div key={k} className="rounded-lg bg-slate-50 py-2">
+              <div key={k} className="rounded-lg bg-subtle py-2">
                 <p className={`text-xl font-bold tabular-nums ${tone}`}>{health[k]}</p>
-                <p className="text-[10px] uppercase tracking-wide text-slate-500">{label}</p>
+                <p className="text-[10px] uppercase tracking-wide text-dim">{label}</p>
               </div>
             ))}
           </div>
           {data.readiness ? (
-            <Link to={`/projects/${project.id}/deployment`} className={`mt-1 inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-bold no-underline ${data.readiness.decision === "go" ? "bg-emerald-600 text-white" : data.readiness.decision === "no-go" ? "bg-red-600 text-white" : "bg-amber-500 text-white"}`}>
+            <Link to={`/projects/${project.id}/deployment`} className={`mt-1 inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-bold no-underline ${data.readiness.decision === "go" ? "bg-emerald-600 text-on-accent" : data.readiness.decision === "no-go" ? "bg-red-600 text-on-accent" : "bg-amber-500 text-on-accent"}`}>
               {data.readiness.decision === "no-go" ? <XCircle size={13} /> : <CheckCircle2 size={13} />}
               {data.readiness.decision.toUpperCase().replace(/-/g, " ")} · {data.readiness.score}/100
             </Link>
           ) : null}
         </section>
 
-        <section className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <section className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-4 shadow-sm">
           <div className="flex flex-wrap items-baseline gap-2">
-            <h2 className="text-sm font-semibold text-slate-900">Requirement flow</h2>
-            <span className="text-xs text-slate-500">priority → implementation → tests (width = number of requirements)</span>
+            <h2 className="text-sm font-semibold text-fg">Requirement flow</h2>
+            <span className="text-xs text-dim">priority → implementation → tests (width = number of requirements)</span>
           </div>
           <div className="h-[300px] w-full">
             {sankey?.links.length ? (
               <ResponsiveContainer>
-                <Sankey data={sankey} node={<SankeyNode />} nodePadding={18} nodeWidth={14} margin={{ top: 10, right: 130, bottom: 10, left: 10 }} link={{ stroke: "#94a3b8", strokeOpacity: 0.35 }}>
+                <Sankey data={sankey} node={<SankeyNode />} nodePadding={18} nodeWidth={14} margin={{ top: 10, right: 130, bottom: 10, left: 10 }} link={{ stroke: "#64748b", strokeOpacity: 0.35 }}>
                   <Tooltip />
                 </Sankey>
               </ResponsiveContainer>
             ) : (
-              <p className="text-sm text-slate-500">Not enough data yet.</p>
+              <p className="text-sm text-dim">Not enough data yet.</p>
             )}
           </div>
         </section>
       </div>
 
-      <section className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4 shadow-sm">
         <div className="flex flex-wrap items-baseline gap-2">
-          <h2 className="text-sm font-semibold text-slate-900">Traceability heatmap</h2>
-          <span className="text-xs text-slate-500">Click a requirement to follow it through the lifecycle</span>
-          <span className="ml-auto flex items-center gap-3 text-[11px] text-slate-500">
+          <h2 className="text-sm font-semibold text-fg">Traceability heatmap</h2>
+          <span className="text-xs text-dim">Click a requirement to follow it through the lifecycle</span>
+          <span className="ml-auto flex items-center gap-3 text-[11px] text-dim">
             {[
               ["good", "OK"],
               ["warn", "Attention"],
@@ -328,10 +328,10 @@ const OverviewPhase = ({ project }) => {
           <table className="w-full min-w-[720px] border-separate border-spacing-1 text-xs">
             <thead>
               <tr>
-                <th className="w-24 text-left font-semibold uppercase tracking-wide text-slate-400">Req.</th>
-                <th className="text-left font-semibold uppercase tracking-wide text-slate-400">Description</th>
+                <th className="w-24 text-left font-semibold uppercase tracking-wide text-faint">Req.</th>
+                <th className="text-left font-semibold uppercase tracking-wide text-faint">Description</th>
                 {COLUMNS.map((c) => (
-                  <th key={c.key} className="w-20 font-semibold uppercase tracking-wide text-slate-400" title={c.hint}>
+                  <th key={c.key} className="w-20 font-semibold uppercase tracking-wide text-faint" title={c.hint}>
                     <span className="inline-flex items-center gap-1">
                       <c.Icon size={11} /> {c.label}
                     </span>
@@ -341,12 +341,12 @@ const OverviewPhase = ({ project }) => {
             </thead>
             <tbody>
               {data.rows.map((r) => (
-                <tr key={r.id} onClick={() => { setSelected(r.id); document.getElementById("trace-chain")?.scrollIntoView({ behavior: "smooth", block: "center" }); }} className={`cursor-pointer ${selected === r.id ? "outline outline-2 outline-[#185fa5]" : ""}`}>
-                  <td className="rounded-l-md bg-slate-50 px-2 py-1.5">
+                <tr key={r.id} onClick={() => { setSelected(r.id); document.getElementById("trace-chain")?.scrollIntoView({ behavior: "smooth", block: "center" }); }} className={`cursor-pointer ${selected === r.id ? "outline outline-2 outline-accent" : ""}`}>
+                  <td className="rounded-l-md bg-subtle px-2 py-1.5">
                     <span className={`mr-1 inline-block h-2 w-2 rounded-full ${r.health === "good" ? "bg-emerald-500" : r.health === "warn" ? "bg-amber-400" : "bg-red-500"}`} />
-                    <span className="font-mono font-semibold text-slate-700">{r.id}</span>
+                    <span className="font-mono font-semibold text-fg-2">{r.id}</span>
                   </td>
-                  <td className="max-w-0 truncate bg-slate-50 px-2 py-1.5 text-slate-600" title={r.description}>
+                  <td className="max-w-0 truncate bg-subtle px-2 py-1.5 text-fg-3" title={r.description}>
                     {r.description}
                   </td>
                   {cells(r).map((c) => (

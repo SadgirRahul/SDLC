@@ -30,29 +30,29 @@ const PhasePlaceholder = ({ project, meta }) => {
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-6 px-4 py-8 sm:px-8">
       <div className="flex items-center gap-3">
-        <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#185fa5] text-white">
+        <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent text-on-accent">
           <Icon size={20} />
         </span>
         <div>
-          <h1 className="text-xl font-bold text-slate-900">{meta.label}</h1>
-          <p className="text-sm text-slate-500">
+          <h1 className="text-xl font-bold text-fg">{meta.label}</h1>
+          <p className="text-sm text-dim">
             Reads: {meta.input} · Produces: {meta.output}
           </p>
         </div>
       </div>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-800">
+      <section className="rounded-xl border border-line bg-surface p-5 shadow-sm">
+        <h2 className="flex items-center gap-2 text-sm font-semibold text-fg">
           <CheckCircle2 size={16} className="text-emerald-600" />
           Input ready from the Requirements phase
         </h2>
         {loading ? (
-          <p className="mt-3 flex items-center gap-2 text-sm text-slate-500">
+          <p className="mt-3 flex items-center gap-2 text-sm text-dim">
             <Loader2 size={14} className="animate-spin" /> Loading approved requirements…
           </p>
         ) : approved ? (
           <>
-            <p className="mt-2 text-sm text-slate-600">
+            <p className="mt-2 text-sm text-fg-3">
               This phase will use <strong>requirements v{approved.version}</strong>, approved{" "}
               {new Date(approved.approvedAt).toLocaleString()}: {fr.length} functional and {nfr.length} non-functional
               requirements.
@@ -61,27 +61,27 @@ const PhasePlaceholder = ({ project, meta }) => {
               {[...fr, ...nfr].slice(0, 8).map((r) => (
                 <li key={r.id} className="flex gap-2">
                   <span className="shrink-0 rounded bg-blue-50 px-1.5 font-mono text-xs leading-5 text-blue-700">{r.id}</span>
-                  <span className="text-slate-700">{r.description}</span>
+                  <span className="text-fg-2">{r.description}</span>
                 </li>
               ))}
             </ul>
             {fr.length + nfr.length > 8 ? (
-              <p className="mt-2 text-xs text-slate-400">and {fr.length + nfr.length - 8} more</p>
+              <p className="mt-2 text-xs text-faint">and {fr.length + nfr.length - 8} more</p>
             ) : null}
           </>
         ) : (
-          <p className="mt-2 text-sm text-slate-500">No approved requirements found.</p>
+          <p className="mt-2 text-sm text-dim">No approved requirements found.</p>
         )}
       </section>
 
-      <section className="rounded-xl border border-dashed border-slate-300 bg-white/60 p-5">
-        <h2 className="text-sm font-semibold text-slate-800">{meta.label} generation is the next build step</h2>
-        <p className="mt-1 text-sm text-slate-500">
+      <section className="rounded-xl border border-dashed border-line-strong bg-surface/60 p-5">
+        <h2 className="text-sm font-semibold text-fg">{meta.label} generation is the next build step</h2>
+        <p className="mt-1 text-sm text-dim">
           This phase is unlocked because its input is approved. Its AI tools are not built yet.
         </p>
         <Link
           to={`/projects/${project.id}/requirements`}
-          className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-[#185fa5] no-underline hover:underline"
+          className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-accent no-underline hover:underline"
         >
           Back to Requirements <ArrowRight size={14} />
         </Link>

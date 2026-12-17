@@ -134,7 +134,7 @@ const MaintenancePhase = ({ project, onProjectChange }) => {
 
   if (!data && !loadError) {
     return (
-      <div className="flex items-center gap-2 p-10 text-sm text-slate-500">
+      <div className="flex items-center gap-2 p-10 text-sm text-dim">
         <Loader2 size={16} className="animate-spin" /> Loading maintenance…
       </div>
     );
@@ -144,14 +144,14 @@ const MaintenancePhase = ({ project, onProjectChange }) => {
   const inputs = data?.inputs || {};
   const phaseProblems = (inputs.development?.openFindings || 0) + (inputs.testing?.codeBugs || 0);
   const ActiveTab = TABS.find((t) => t.key === tab)?.Component || BoardTab;
-  const btn = "inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50";
+  const btn = "inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-2 text-sm font-medium text-fg-2 hover:bg-subtle disabled:opacity-50";
 
   return (
     <div className="flex flex-col">
-      <div className="sticky top-[115px] z-20 grid grid-cols-1 items-center gap-2 border-b md:grid-cols-[1fr_auto_1fr] md:gap-3 border-slate-200 bg-white/95 px-4 py-3 shadow-sm backdrop-blur sm:px-8">
+      <div className="ph-bar grid grid-cols-1 items-center gap-2 px-4 py-3 md:grid-cols-[1fr_auto_1fr] md:gap-3 sm:px-8">
         <div className="flex items-center gap-2">
           {ins.total ? (
-            <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-medium text-slate-600">
+            <span className="rounded-full border border-line bg-subtle px-2.5 py-0.5 text-xs font-medium text-fg-3">
               {(ins.byState?.open || 0) + (ins.byState?.in_progress || 0)} open · {ins.byState?.resolved || 0} resolved
             </span>
           ) : null}
@@ -164,11 +164,11 @@ const MaintenancePhase = ({ project, onProjectChange }) => {
               role="tab"
               aria-selected={tab === t.key}
               onClick={() => setTab(t.key)}
-              className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${tab === t.key ? "bg-[#185fa5] text-white" : "text-slate-600 hover:bg-slate-100"}`}
+              className="ph-tab"
             >
               {t.label}
               {t.key === "recommendations" && data?.recommendations?.length ? (
-                <span className={`ml-1.5 rounded-full px-1.5 text-[11px] ${tab === t.key ? "bg-white/20" : "bg-slate-100"}`}>{data.recommendations.length}</span>
+                <span className="ml-1.5 rounded-full bg-muted px-1.5 font-mono text-[11px] text-fg-2">{data.recommendations.length}</span>
               ) : null}
             </button>
           ))}
@@ -188,7 +188,7 @@ const MaintenancePhase = ({ project, onProjectChange }) => {
       ) : null}
 
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-6 sm:px-8">
-        <section className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+        <section className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface px-4 py-3 shadow-sm">
           <button
             type="button"
             className={btn}
@@ -211,12 +211,12 @@ const MaintenancePhase = ({ project, onProjectChange }) => {
           <button type="button" className={btn} onClick={() => setAdding((a) => !a)}>
             <Plus size={14} /> Report issue
           </button>
-          <span className="mx-1 hidden h-6 w-px bg-slate-200 sm:block" />
+          <span className="mx-1 hidden h-6 w-px bg-line sm:block" />
           <button
             type="button"
             disabled={!!busy || running || !ins.untriaged}
             onClick={() => act("triage", () => triageIssues(projectId))}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#185fa5] px-3 py-2 text-sm font-semibold text-white hover:bg-[#0f4d89] disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-50"
             title={ins.untriaged ? "AI classifies, links and prioritises the issues" : "Every issue is already triaged"}
           >
             <Bot size={14} /> Triage with AI{ins.untriaged ? ` (${ins.untriaged})` : ""}
@@ -225,7 +225,7 @@ const MaintenancePhase = ({ project, onProjectChange }) => {
             type="button"
             disabled={!!busy || running || !ins.total}
             onClick={() => act("recommend", () => recommendImprovements(projectId), () => setTab("recommendations"))}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-on-accent hover:bg-emerald-700 disabled:opacity-50"
           >
             <Sparkles size={14} /> Recommend improvements
           </button>
@@ -237,7 +237,7 @@ const MaintenancePhase = ({ project, onProjectChange }) => {
 
         {adding ? (
           <form
-            className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+            className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4 shadow-sm"
             onSubmit={async (e) => {
               e.preventDefault();
               const ok = await act("create", () => createIssue(projectId, { title: title.trim(), body: body.trim() }));
@@ -249,22 +249,22 @@ const MaintenancePhase = ({ project, onProjectChange }) => {
               }
             }}
           >
-            <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+            <h3 className="flex items-center gap-2 text-sm font-semibold text-fg">
               <Bug size={15} className="text-red-500" /> Report an issue
             </h3>
-            <label htmlFor="issue-title" className="flex flex-col gap-1 text-xs font-medium text-slate-600">
+            <label htmlFor="issue-title" className="flex flex-col gap-1 text-xs font-medium text-fg-3">
               Title
-              <input id="issue-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={300} placeholder="e.g. Checkout charges less than the cart total" className="rounded-md border border-slate-300 px-3 py-2 text-sm font-normal text-slate-800" />
+              <input id="issue-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={300} placeholder="e.g. Checkout charges less than the cart total" className="rounded-md border border-line-strong px-3 py-2 text-sm font-normal text-fg" />
             </label>
-            <label htmlFor="issue-body" className="flex flex-col gap-1 text-xs font-medium text-slate-600">
+            <label htmlFor="issue-body" className="flex flex-col gap-1 text-xs font-medium text-fg-3">
               What happened? (steps, expected vs. actual)
-              <textarea id="issue-body" value={body} onChange={(e) => setBody(e.target.value)} rows={3} className="rounded-md border border-slate-300 px-3 py-2 text-sm font-normal text-slate-800" />
+              <textarea id="issue-body" value={body} onChange={(e) => setBody(e.target.value)} rows={3} className="rounded-md border border-line-strong px-3 py-2 text-sm font-normal text-fg" />
             </label>
             <div className="flex gap-2">
-              <button type="submit" disabled={busy === "create" || title.trim().length < 5} className="inline-flex items-center gap-1.5 rounded-lg bg-[#185fa5] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0f4d89] disabled:opacity-50">
+              <button type="submit" disabled={busy === "create" || title.trim().length < 5} className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-50">
                 {busy === "create" ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />} Add issue
               </button>
-              <button type="button" onClick={() => setAdding(false)} className="rounded-lg border border-slate-200 px-4 py-2 text-sm text-slate-600 hover:bg-slate-50">
+              <button type="button" onClick={() => setAdding(false)} className="rounded-lg border border-line px-4 py-2 text-sm text-fg-3 hover:bg-subtle">
                 Cancel
               </button>
             </div>
@@ -272,7 +272,7 @@ const MaintenancePhase = ({ project, onProjectChange }) => {
         ) : null}
 
         {inputs.deployment?.decision ? (
-          <p className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+          <p className="flex flex-wrap items-center gap-2 text-xs text-dim">
             <Download size={12} /> Continues from deployment v{inputs.deployment.version} ({inputs.deployment.decision.toUpperCase()} {inputs.deployment.score}/100), code review v
             {inputs.development?.version} and tests v{inputs.testing?.version}.
           </p>

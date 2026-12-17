@@ -145,7 +145,7 @@ const TestingPhase = ({ project, onProjectChange }) => {
 
   if (!data && !loadError) {
     return (
-      <div className="flex items-center gap-2 p-10 text-sm text-slate-500">
+      <div className="flex items-center gap-2 p-10 text-sm text-dim">
         <Loader2 size={16} className="animate-spin" /> Loading testing…
       </div>
     );
@@ -159,7 +159,7 @@ const TestingPhase = ({ project, onProjectChange }) => {
   const latestApprovedVersion = data?.approved?.version || 0;
 
   const badge = historic
-    ? { text: historic.status === "approved" ? `v${historic.version} (read-only)` : "Old run (read-only)", tone: "border-slate-200 bg-slate-50 text-slate-600" }
+    ? { text: historic.status === "approved" ? `v${historic.version} (read-only)` : "Old run (read-only)", tone: "border-line bg-subtle text-fg-3" }
     : generating
       ? { text: "Writing tests…", tone: "border-sky-200 bg-sky-50 text-sky-700" }
       : runningCi
@@ -172,7 +172,7 @@ const TestingPhase = ({ project, onProjectChange }) => {
 
   return (
     <div className="flex flex-col">
-      <div className="sticky top-[115px] z-20 grid grid-cols-1 items-center gap-2 border-b md:grid-cols-[1fr_auto_1fr] md:gap-3 border-slate-200 bg-white/95 px-4 py-3 shadow-sm backdrop-blur sm:px-8">
+      <div className="ph-bar grid grid-cols-1 items-center gap-2 px-4 py-3 md:grid-cols-[1fr_auto_1fr] md:gap-3 sm:px-8">
         <div className="flex items-center gap-2">
           {badge ? <span className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${badge.tone}`}>{badge.text}</span> : null}
         </div>
@@ -185,7 +185,7 @@ const TestingPhase = ({ project, onProjectChange }) => {
                 role="tab"
                 aria-selected={tab === t.key}
                 onClick={() => setTab(t.key)}
-                className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${tab === t.key ? "bg-[#185fa5] text-white" : "text-slate-600 hover:bg-slate-100"}`}
+                className="ph-tab"
               >
                 {t.label}
               </button>
@@ -198,20 +198,20 @@ const TestingPhase = ({ project, onProjectChange }) => {
 
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-6 sm:px-8">
         {!current ? (
-          <section className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+          <section className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-6 shadow-sm">
             <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#185fa5] text-white">
+              <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent text-on-accent">
                 <Sparkles size={20} />
               </span>
               <div>
-                <h2 className="text-base font-semibold text-slate-900">Generate tests</h2>
-                <p className="text-sm text-slate-500">
+                <h2 className="text-base font-semibold text-fg">Generate tests</h2>
+                <p className="text-sm text-dim">
                   From requirements v{inputs.requirements?.version}, design v{inputs.design?.version} and code review v{inputs.development?.version} (commit{" "}
                   <span className="font-mono">{inputs.development?.commit?.sha?.slice(0, 7)}</span>).
                 </p>
               </div>
             </div>
-            <ol className="grid gap-1.5 text-sm text-slate-700 md:grid-cols-2">
+            <ol className="grid gap-1.5 text-sm text-fg-2 md:grid-cols-2">
               <li>1. Acceptance test cases (Given / When / Then) for every requirement</li>
               <li>2. Executable tests targeting the code linked to requirements and review findings</li>
               <li>3. Local checks: syntax, imports, no mocking of the code under test, real routes only</li>
@@ -222,12 +222,12 @@ const TestingPhase = ({ project, onProjectChange }) => {
                 type="button"
                 onClick={() => act("generate", () => generateTests(projectId))}
                 disabled={!!busy}
-                className="inline-flex items-center gap-2 rounded-lg bg-[#185fa5] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#0f4d89] disabled:opacity-60"
+                className="inline-flex items-center gap-2 rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-60"
               >
                 {busy === "generate" ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
                 Generate tests
               </button>
-              <span className="text-xs text-slate-500">Nothing is pushed to GitHub at this step.</span>
+              <span className="text-xs text-dim">Nothing is pushed to GitHub at this step.</span>
             </div>
           </section>
         ) : generating ? (
@@ -236,40 +236,40 @@ const TestingPhase = ({ project, onProjectChange }) => {
           <>
             {runningCi ? <GenerationProgress title={`Running tests on GitHub (${TEST_BRANCH})`} generation={current.run} estimate="1–3 minutes" /> : null}
 
-            <section className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
+            <section className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl border border-line bg-surface px-5 py-4 shadow-sm">
               <div className="flex flex-col">
-                <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Tests the commit</span>
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-faint">Tests the commit</span>
                 <span className="text-sm">
                   <span className="font-mono">{current.commit?.sha?.slice(0, 7)}</span>{" "}
-                  <span className="text-slate-500">
+                  <span className="text-dim">
                     {current.repository?.owner}/{current.repository?.name}
                   </span>
                 </span>
               </div>
               <div className="flex flex-col">
-                <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Built from</span>
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-faint">Built from</span>
                 <span className="text-sm">
-                  <Link to={`/projects/${projectId}/requirements`} className="text-[#185fa5] no-underline hover:underline">
+                  <Link to={`/projects/${projectId}/requirements`} className="text-accent no-underline hover:underline">
                     Req v{current.requirementsVersion}
                   </Link>
                   {" · "}
-                  <Link to={`/projects/${projectId}/design`} className="text-[#185fa5] no-underline hover:underline">
+                  <Link to={`/projects/${projectId}/design`} className="text-accent no-underline hover:underline">
                     Design v{current.designVersion}
                   </Link>
                   {" · "}
-                  <Link to={`/projects/${projectId}/development`} className="text-[#185fa5] no-underline hover:underline">
+                  <Link to={`/projects/${projectId}/development`} className="text-accent no-underline hover:underline">
                     Review v{current.developmentVersion}
                   </Link>
                 </span>
               </div>
               <div className="flex flex-col">
-                <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Last run</span>
-                <span className="text-sm text-slate-700">{current.run?.finishedAt ? formatTime(current.run.finishedAt) : "Not run yet"}</span>
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-faint">Last run</span>
+                <span className="text-sm text-fg-2">{current.run?.finishedAt ? formatTime(current.run.finishedAt) : "Not run yet"}</span>
               </div>
 
               <div className="ml-auto flex flex-wrap items-center gap-2">
                 {historic ? (
-                  <button type="button" onClick={() => setHistoric(null)} className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                  <button type="button" onClick={() => setHistoric(null)} className="rounded-lg border border-line px-3 py-2 text-sm font-semibold text-fg-2 hover:bg-subtle">
                     Back to current
                   </button>
                 ) : (
@@ -279,7 +279,7 @@ const TestingPhase = ({ project, onProjectChange }) => {
                         type="button"
                         onClick={() => act("discard", () => discardTestingDraft(projectId))}
                         disabled={!!busy || busyJob}
-                        className="rounded-lg px-3 py-2 text-xs font-medium text-slate-500 hover:bg-slate-100 disabled:opacity-60"
+                        className="rounded-lg px-3 py-2 text-xs font-medium text-dim hover:bg-muted disabled:opacity-60"
                       >
                         Discard draft
                       </button>
@@ -288,7 +288,7 @@ const TestingPhase = ({ project, onProjectChange }) => {
                       type="button"
                       onClick={() => act("generate", () => generateTests(projectId))}
                       disabled={!!busy || busyJob}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-2 text-sm font-medium text-fg-2 hover:bg-subtle disabled:opacity-60"
                     >
                       <RefreshCw size={14} /> Regenerate tests
                     </button>
@@ -297,7 +297,7 @@ const TestingPhase = ({ project, onProjectChange }) => {
                         type="button"
                         onClick={() => setConfirmRun(true)}
                         disabled={!canRun || !!busy}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#185fa5] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0f4d89] disabled:opacity-50"
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-50"
                       >
                         {runningCi ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />}
                         {current.results?.length ? "Run again on GitHub" : "Run on GitHub"}
@@ -317,7 +317,7 @@ const TestingPhase = ({ project, onProjectChange }) => {
                                 ? "Same tests and results as the approved version"
                                 : "Freeze this test run. Deployment then uses it as input."
                         }
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600"
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-on-accent hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-line-strong disabled:text-fg-3"
                       >
                         {busy === "approve" ? <Loader2 size={14} className="animate-spin" /> : <CheckSquare size={14} />}
                         Approve tests v{latestApprovedVersion + 1}
@@ -326,7 +326,7 @@ const TestingPhase = ({ project, onProjectChange }) => {
                   </>
                 )}
                 {data?.history?.length > 1 ? (
-                  <label className="flex items-center gap-1.5 text-xs text-slate-500">
+                  <label className="flex items-center gap-1.5 text-xs text-dim">
                     <History size={13} />
                     <select
                       aria-label="Open a test version"
@@ -340,7 +340,7 @@ const TestingPhase = ({ project, onProjectChange }) => {
                           setError(apiErrorMessage(err, "Could not open that version."));
                         }
                       }}
-                      className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700"
+                      className="rounded-md border border-line bg-surface px-2 py-1 text-xs text-fg-2"
                     >
                       <option value="">Current</option>
                       {data.history.map((h) => (
@@ -356,7 +356,7 @@ const TestingPhase = ({ project, onProjectChange }) => {
             </section>
 
             {confirmRun ? (
-              <section className="flex flex-col gap-3 rounded-xl border border-sky-300 bg-sky-50 px-5 py-4 text-sm text-slate-800" role="alertdialog" aria-label="Confirm run on GitHub">
+              <section className="flex flex-col gap-3 rounded-xl border border-sky-300 bg-sky-50 px-5 py-4 text-sm text-fg" role="alertdialog" aria-label="Confirm run on GitHub">
                 <p className="flex items-start gap-2">
                   <GitBranch size={16} className="mt-0.5 shrink-0 text-sky-700" />
                   <span>
@@ -377,11 +377,11 @@ const TestingPhase = ({ project, onProjectChange }) => {
                       setConfirmRun(false);
                       act("run", () => runTestsOnGithub(projectId));
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#185fa5] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0f4d89]"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:bg-accent-hover"
                   >
                     <Play size={14} /> Push and run
                   </button>
-                  <button type="button" onClick={() => setConfirmRun(false)} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+                  <button type="button" onClick={() => setConfirmRun(false)} className="rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-fg-2 hover:bg-subtle">
                     Cancel
                   </button>
                 </div>
@@ -398,7 +398,7 @@ const TestingPhase = ({ project, onProjectChange }) => {
               <FailedSteps steps={[...failedGen, ...failedRun]} />
             ) : null}
             {!isDraft ? (
-              <p className="flex items-center gap-1.5 text-xs text-slate-500">
+              <p className="flex items-center gap-1.5 text-xs text-dim">
                 <Lock size={12} />{" "}
                 {historic
                   ? "Viewing an older version."
@@ -416,7 +416,7 @@ const TestingPhase = ({ project, onProjectChange }) => {
                   <button
                     type="button"
                     onClick={() => setConfirmRun(true)}
-                    className="inline-flex items-center gap-1.5 rounded-md bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700"
+                    className="inline-flex items-center gap-1.5 rounded-md bg-amber-600 px-3 py-1.5 text-xs font-semibold text-on-accent hover:bg-amber-700"
                   >
                     <Play size={12} /> Run on GitHub
                   </button>

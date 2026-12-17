@@ -3,7 +3,7 @@
 }
 
 .app-header {
-  background: linear-gradient(135deg, #1a1a2e, #16213e);
+  background: linear-gradient(135deg, rgb(var(--c-subtle)), rgb(var(--c-subtle)));
   color: white;
   padding: 24px 32px;
   text-align: center;

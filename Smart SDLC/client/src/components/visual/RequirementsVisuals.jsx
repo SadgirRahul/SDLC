@@ -1,13 +1,13 @@
 import React from "react";
 import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip, Treemap } from "recharts";
 
-const PRIORITY_COLOR = { High: "#dc2626", Medium: "#f59e0b", Low: "#64748b" };
-const PALETTE = ["#185fa5", "#1d9e75", "#7c3aed", "#0ea5e9", "#f59e0b", "#ec4899", "#14b8a6", "#6366f1", "#84cc16", "#f97316"];
+const PRIORITY_COLOR = { High: "#f87171", Medium: "#fbbf24", Low: "#94a3b8" };
+import { C, CATEGORY as PALETTE } from "../../theme";
 
 const Panel = ({ title, hint, children }) => (
-  <section className="flex min-w-0 flex-col gap-1 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-    <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
-    {hint ? <p className="text-[11px] text-slate-500">{hint}</p> : null}
+  <section className="flex min-w-0 flex-col gap-1 rounded-xl border border-line bg-surface p-4 shadow-sm">
+    <h3 className="text-sm font-semibold text-fg">{title}</h3>
+    {hint ? <p className="text-[11px] text-dim">{hint}</p> : null}
     {children}
   </section>
 );
@@ -16,7 +16,7 @@ const TreeCell = ({ x, y, width, height, name, size, index }) => {
   if (width <= 0 || height <= 0) return null;
   return (
     <g>
-      <rect x={x} y={y} width={width} height={height} fill={PALETTE[index % PALETTE.length]} stroke="#fff" strokeWidth={2} rx={4} />
+      <rect x={x} y={y} width={width} height={height} fill={PALETTE[index % PALETTE.length]} stroke={C.surface} strokeWidth={2} rx={4} />
       {width > 60 && height > 28 ? (
         <>
           <text x={x + 6} y={y + 16} fontSize={11} fill="#fff" fontWeight={600}>
@@ -57,11 +57,11 @@ const RequirementsVisuals = ({ requirements }) => {
             </PieChart>
           </ResponsiveContainer>
           <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-            <span className="text-2xl font-bold text-slate-900">{all.length}</span>
-            <span className="text-[10px] uppercase tracking-wide text-slate-500">requirements</span>
+            <span className="text-2xl font-bold text-fg">{all.length}</span>
+            <span className="text-[10px] uppercase tracking-wide text-dim">requirements</span>
           </div>
         </div>
-        <div className="flex justify-center gap-3 text-[11px] text-slate-600">
+        <div className="flex justify-center gap-3 text-[11px] text-fg-3">
           {priority.map((d) => (
             <span key={d.name} className="inline-flex items-center gap-1">
               <span className="h-2.5 w-2.5 rounded-full" style={{ background: PRIORITY_COLOR[d.name] }} /> {d.name} {d.value}

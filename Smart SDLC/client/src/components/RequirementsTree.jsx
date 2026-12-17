@@ -5,12 +5,12 @@ import { ArrowDownFromLine, ArrowRightFromLine, ChevronsDownUp, ChevronsUpDown, 
 
 const API_BASE_URL = import.meta.env.VITE_API_URL ?? "http://localhost:5000";
 
-const PRIORITY = { High: "#dc2626", Medium: "#f59e0b", Low: "#64748b" };
+const PRIORITY = { High: "#f87171", Medium: "#fbbf24", Low: "#94a3b8" };
 const BRANCH = {
-  functional: { fill: "#185fa5", soft: "#e6f1fb", text: "#0c447c", label: "Functional" },
-  nonFunctional: { fill: "#1d9e75", soft: "#e1f5ee", text: "#085041", label: "Non-functional" },
+  functional: { fill: "#38bdf8", soft: "#16202e", text: "#7dd3fc", label: "Functional" },
+  nonFunctional: { fill: "#34d399", soft: "#0f2a22", text: "#6ee7b7", label: "Non-functional" },
 };
-const HEALTH = { good: "#10b981", warn: "#f59e0b", bad: "#ef4444", none: "#cbd5e1" };
+const HEALTH = { good: "#34d399", warn: "#fbbf24", bad: "#f87171", none: "#2e3546" };
 const HEALTH_LABEL = { good: "On track", warn: "At risk", bad: "Broken", none: "Not traced yet" };
 
 const LEAF_W = 270;
@@ -317,7 +317,7 @@ const RequirementsTree = ({ requirements, projectId, projectName }) => {
     setSelected({ kind: "group", id: attrs.id, title: nodeDatum.name, sub: attrs.kind === "category" ? BRANCH[attrs.branch].label : null, items });
   };
 
-  const leafColour = (r) => (colourBy === "health" ? HEALTH[trace?.get(r.id)?.health || "none"] : PRIORITY[r.priority] || "#64748b");
+  const leafColour = (r) => (colourBy === "health" ? HEALTH[trace?.get(r.id)?.health || "none"] : PRIORITY[r.priority] || "#94a3b8");
 
   const renderNode = ({ nodeDatum }) => {
     const a = nodeDatum.attributes || {};
@@ -331,16 +331,16 @@ const RequirementsTree = ({ requirements, projectId, projectName }) => {
         return (
           <g onClick={() => selectNode(a, nodeDatum)} style={{ cursor: "pointer", opacity: q && !hit ? 0.25 : 1, stroke: "none" }}>
             <title>{`${r.id} · ${r.priority}\n${r.description}`}</title>
-            <rect x={-DOWN_W / 2} y={-14} width={DOWN_W} height={DOWN_H} rx={10} fill="#fff" stroke={isSel ? "#0f172a" : q && hit ? "#f59e0b" : "#e2e8f0"} strokeWidth={isSel || (q && hit) ? 2.5 : 1.2} />
+            <rect x={-DOWN_W / 2} y={-14} width={DOWN_W} height={DOWN_H} rx={10} fill="#12151c" stroke={isSel ? "#38bdf8" : q && hit ? "#fbbf24" : "#2e3546"} strokeWidth={isSel || (q && hit) ? 2.5 : 1.2} />
             <rect x={-DOWN_W / 2} y={-14} width={DOWN_W} height={5} rx={2.5} fill={leafColour(r)} />
             <text x={-DOWN_W / 2 + 10} y={6} style={{ fontSize: 11.5, fontWeight: 700, fill: BRANCH[a.branch].text, fontFamily: "ui-monospace, monospace" }}>
               {r.id}
             </text>
-            <text x={DOWN_W / 2 - 10} y={6} textAnchor="end" style={{ fontSize: 9.5, fontWeight: 700, fill: PRIORITY[r.priority] || "#64748b" }}>
+            <text x={DOWN_W / 2 - 10} y={6} textAnchor="end" style={{ fontSize: 9.5, fontWeight: 700, fill: PRIORITY[r.priority] || "#94a3b8" }}>
               {String(r.priority || "").toUpperCase()}
             </text>
             {lines.map((ln, k) => (
-              <text key={k} x={-DOWN_W / 2 + 10} y={23 + k * 14} style={{ fontSize: 10.5, fill: "#334155" }}>
+              <text key={k} x={-DOWN_W / 2 + 10} y={23 + k * 14} style={{ fontSize: 10.5, fill: "#c4cad6" }}>
                 {ln}
               </text>
             ))}
@@ -348,7 +348,7 @@ const RequirementsTree = ({ requirements, projectId, projectName }) => {
               <g key={c.key} transform={`translate(${DOWN_W / 2 - 50 + i * 18}, ${DOWN_H - 26})`}>
                 <title>{`${c.label}: ${HEALTH_LABEL[c.tone] || c.tone}`}</title>
                 <circle r={7} fill={HEALTH[c.tone]} />
-                <text textAnchor="middle" dy="0.35em" style={{ fontSize: 8, fontWeight: 700, fill: "#fff" }}>
+                <text textAnchor="middle" dy="0.35em" style={{ fontSize: 8, fontWeight: 700, fill: c.tone === "none" ? "#8b93a7" : "#0b0d12" }}>
                   {c.key}
                 </text>
               </g>
@@ -359,22 +359,22 @@ const RequirementsTree = ({ requirements, projectId, projectName }) => {
       return (
         <g onClick={() => selectNode(a, nodeDatum)} style={{ cursor: "pointer", opacity: q && !hit ? 0.25 : 1, stroke: "none" }}>
           <title>{`${r.id} · ${r.priority}\n${r.description}`}</title>
-          <rect x={0} y={-LEAF_H / 2} width={LEAF_W} height={LEAF_H} rx={10} fill="#fff" stroke={isSel ? "#0f172a" : q && hit ? "#f59e0b" : "#e2e8f0"} strokeWidth={isSel || (q && hit) ? 2.5 : 1.2} />
+          <rect x={0} y={-LEAF_H / 2} width={LEAF_W} height={LEAF_H} rx={10} fill="#12151c" stroke={isSel ? "#38bdf8" : q && hit ? "#fbbf24" : "#2e3546"} strokeWidth={isSel || (q && hit) ? 2.5 : 1.2} />
           <rect x={0} y={-LEAF_H / 2} width={6} height={LEAF_H} rx={3} fill={leafColour(r)} />
           <text x={16} y={-8} style={{ fontSize: 12, fontWeight: 700, fill: BRANCH[a.branch].text, fontFamily: "ui-monospace, monospace" }}>
             {r.id}
           </text>
-          <text x={16 + String(r.id).length * 8 + 6} y={-8} style={{ fontSize: 10, fontWeight: 600, fill: PRIORITY[r.priority] || "#64748b" }}>
+          <text x={16 + String(r.id).length * 8 + 6} y={-8} style={{ fontSize: 10, fontWeight: 600, fill: PRIORITY[r.priority] || "#94a3b8" }}>
             {String(r.priority || "").toUpperCase()}
           </text>
-          <text x={16} y={12} style={{ fontSize: 11.5, fill: "#334155" }}>
+          <text x={16} y={12} style={{ fontSize: 11.5, fill: "#c4cad6" }}>
             {snippet(r.description, 38)}
           </text>
           {checkpoints(row).map((c, i) => (
             <g key={c.key} transform={`translate(${LEAF_W - 62 + i * 19}, -10)`}>
               <title>{`${c.label}: ${HEALTH_LABEL[c.tone] || c.tone}`}</title>
               <circle r={7.5} fill={HEALTH[c.tone]} />
-              <text textAnchor="middle" dy="0.35em" style={{ fontSize: 8.5, fontWeight: 700, fill: "#fff" }}>
+              <text textAnchor="middle" dy="0.35em" style={{ fontSize: 8.5, fontWeight: 700, fill: c.tone === "none" ? "#8b93a7" : "#0b0d12" }}>
                 {c.key}
               </text>
             </g>
@@ -393,12 +393,12 @@ const RequirementsTree = ({ requirements, projectId, projectName }) => {
       ? Math.min(DOWN_PILL_MAX, Math.max(100, longest * 7.4 + 54))
       : Math.min(isRoot ? ROOT_HALF * 2 : 200, Math.max(isRoot ? 150 : 110, label.length * (isRoot ? 8.6 : 7.6) + 54));
     const h = isRoot ? 46 : isBranch ? 40 : lines.length > 1 ? 44 : 34;
-    const fill = isRoot ? "#0f2040" : isBranch ? b.fill : b.soft;
-    const color = isRoot || isBranch ? "#fff" : b.text;
+    const fill = isRoot ? "#1d222d" : isBranch ? b.fill : b.soft;
+    const color = isRoot ? "#e6e8ee" : isBranch ? "#0b0d12" : b.text;
     return (
       <g onClick={() => selectNode(a, nodeDatum)} style={{ cursor: "pointer", stroke: "none" }}>
         <title>{a.kind === "category" ? `${nodeDatum.name}: click to ${a.collapsed ? "expand" : "collapse"}` : nodeDatum.name}</title>
-        <rect x={-w / 2} y={-h / 2} width={w} height={h} rx={h / 2} fill={fill} stroke={isSel ? "#0f172a" : a.kind === "category" ? b.fill : "none"} strokeWidth={isSel ? 2.5 : 1.2} />
+        <rect x={-w / 2} y={-h / 2} width={w} height={h} rx={h / 2} fill={fill} stroke={isSel ? "#38bdf8" : a.kind === "category" ? b.fill : "none"} strokeWidth={isSel ? 2.5 : 1.2} />
         {lines.map((ln, k) => (
           <text
             key={k}
@@ -411,8 +411,8 @@ const RequirementsTree = ({ requirements, projectId, projectName }) => {
           </text>
         ))}
         <g transform={`translate(${w / 2 - 18}, 0)`}>
-          <circle r={11} fill={isRoot || isBranch ? "rgba(255,255,255,0.22)" : a.collapsed ? b.fill : "#fff"} stroke={a.kind === "category" ? b.fill : "none"} />
-          <text textAnchor="middle" dy="0.35em" style={{ fontSize: 10, fontWeight: 700, fill: isRoot || isBranch || a.collapsed ? "#fff" : b.text }}>
+          <circle r={11} fill={isRoot || isBranch ? "rgba(255,255,255,0.22)" : a.collapsed ? b.fill : "#12151c"} stroke={a.kind === "category" ? b.fill : "none"} />
+          <text textAnchor="middle" dy="0.35em" style={{ fontSize: 10, fontWeight: 700, fill: isRoot ? "#e6e8ee" : isBranch || a.collapsed ? "#0b0d12" : b.text }}>
             {a.collapsed ? `+${a.count}` : a.count}
           </text>
         </g>
@@ -420,31 +420,31 @@ const RequirementsTree = ({ requirements, projectId, projectName }) => {
     );
   };
 
-  if (!fr.length && !nfr.length) return <p className="p-6 text-sm text-slate-500">No requirements to show yet.</p>;
+  if (!fr.length && !nfr.length) return <p className="p-6 text-sm text-dim">No requirements to show yet.</p>;
 
   const selRow = selected?.kind === "leaf" ? trace?.get(selected.id) : null;
-  const btn = "inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50";
+  const btn = "inline-flex items-center gap-1 rounded-md border border-line bg-surface px-2 py-1 text-xs font-medium text-fg-3 hover:bg-subtle";
 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <label className="relative min-w-[200px] flex-1">
           <span className="sr-only">Search requirements</span>
-          <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-faint" />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search ID, text or category…"
-            className="w-full rounded-md border border-slate-300 py-1.5 pl-8 pr-7 text-sm focus:border-[#185fa5] focus:outline-none focus:ring-2 focus:ring-[#185fa5]/20"
+            className="w-full rounded-md border border-line-strong py-1.5 pl-8 pr-7 text-sm focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
           />
           {query ? (
-            <button type="button" onClick={() => setQuery("")} className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600" aria-label="Clear search">
+            <button type="button" onClick={() => setQuery("")} className="absolute right-2 top-1/2 -translate-y-1/2 text-faint hover:text-fg-3" aria-label="Clear search">
               <X size={13} />
             </button>
           ) : null}
         </label>
-        {q ? <span className="text-xs text-slate-500">{matchCount} match{matchCount === 1 ? "" : "es"}</span> : null}
-        <div className="flex rounded-md border border-slate-200 bg-white p-0.5 text-xs" role="group" aria-label="Tree layout">
+        {q ? <span className="text-xs text-dim">{matchCount} match{matchCount === 1 ? "" : "es"}</span> : null}
+        <div className="flex rounded-md border border-line bg-surface p-0.5 text-xs" role="group" aria-label="Tree layout">
           {[
             ["down", "Top-down", ArrowDownFromLine],
             ["right", "Left-right", ArrowRightFromLine],
@@ -454,13 +454,13 @@ const RequirementsTree = ({ requirements, projectId, projectName }) => {
               type="button"
               aria-pressed={layout === k}
               onClick={() => chooseLayout(k)}
-              className={`inline-flex items-center gap-1 rounded px-2.5 py-1 font-medium ${layout === k ? "bg-[#185fa5] text-white" : "text-slate-600 hover:bg-slate-100"}`}
+              className={`inline-flex items-center gap-1 rounded px-2.5 py-1 font-medium ${layout === k ? "bg-accent text-on-accent" : "text-fg-3 hover:bg-muted"}`}
             >
               <Icon size={12} /> {l}
             </button>
           ))}
         </div>
-        <div className="flex rounded-md border border-slate-200 bg-white p-0.5 text-xs" role="group" aria-label="Colour requirements by">
+        <div className="flex rounded-md border border-line bg-surface p-0.5 text-xs" role="group" aria-label="Colour requirements by">
           {[
             ["priority", "Priority"],
             ["health", "Lifecycle health"],
@@ -472,7 +472,7 @@ const RequirementsTree = ({ requirements, projectId, projectName }) => {
               disabled={k === "health" && !trace}
               title={k === "health" && !trace ? "Available once requirements are approved" : ""}
               onClick={() => setColourBy(k)}
-              className={`rounded px-2.5 py-1 font-medium disabled:opacity-40 ${colourBy === k ? "bg-[#185fa5] text-white" : "text-slate-600 hover:bg-slate-100"}`}
+              className={`rounded px-2.5 py-1 font-medium disabled:opacity-40 ${colourBy === k ? "bg-accent text-on-accent" : "text-fg-3 hover:bg-muted"}`}
             >
               {l}
             </button>
@@ -501,7 +501,7 @@ const RequirementsTree = ({ requirements, projectId, projectName }) => {
         <div
           ref={wrapRef}
           style={down ? { height: `min(${canvasHeight}px, calc(100vh - 230px))` } : undefined}
-          className={`relative overflow-hidden rounded-xl border border-slate-200 bg-[radial-gradient(#e2e8f0_1px,transparent_1px)] [background-size:18px_18px] ${
+          className={`relative overflow-hidden rounded-xl border border-line bg-[radial-gradient(#e2e8f0_1px,transparent_1px)] [background-size:18px_18px] ${
             down ? "min-h-[460px]" : "h-[calc(100vh-260px)] min-h-[480px]"
           }`}
         >
@@ -515,7 +515,7 @@ const RequirementsTree = ({ requirements, projectId, projectName }) => {
             >
               <g transform={`translate(${translate.x},${translate.y}) scale(${zoom})`}>
                 {columns.links.map((d, k) => (
-                  <path key={k} d={d} fill="none" stroke="#cbd5e1" strokeWidth={1.5} />
+                  <path key={k} d={d} fill="none" stroke="#2e3546" strokeWidth={1.5} />
                 ))}
                 {columns.nodes.map((n) => (
                   <g key={n.key} transform={`translate(${n.x},${n.y})`}>
@@ -537,7 +537,7 @@ const RequirementsTree = ({ requirements, projectId, projectName }) => {
               separation={down ? { siblings: 1, nonSiblings: 1.12 } : { siblings: 1, nonSiblings: SPREAD }}
               renderCustomNodeElement={renderNode}
               pathFunc="step"
-              pathClassFunc={() => "!stroke-slate-300 !stroke-[1.5px]"}
+              pathClassFunc={() => "!stroke-line-strong !stroke-[1.5px]"}
               collapsible={false}
               zoomable
               draggable
@@ -547,7 +547,7 @@ const RequirementsTree = ({ requirements, projectId, projectName }) => {
               }}
             />
           ) : null}
-          <div className="pointer-events-none absolute bottom-2 left-2 flex flex-wrap gap-3 rounded-md bg-white/90 px-2.5 py-1.5 text-[11px] text-slate-600 shadow-sm">
+          <div className="pointer-events-none absolute bottom-2 left-2 flex flex-wrap gap-3 rounded-md bg-surface/90 px-2.5 py-1.5 text-[11px] text-fg-3 shadow-sm">
             {colourBy === "priority"
               ? Object.entries(PRIORITY).map(([k, c]) => (
                   <span key={k} className="inline-flex items-center gap-1">
@@ -559,19 +559,19 @@ const RequirementsTree = ({ requirements, projectId, projectName }) => {
                     <span className="h-2.5 w-2.5 rounded-sm" style={{ background: HEALTH[k] }} /> {HEALTH_LABEL[k]}
                   </span>
                 ))}
-            {trace ? <span className="text-slate-400">· D / C / T = designed / coded / tested</span> : null}
+            {trace ? <span className="text-faint">· D / C / T = designed / coded / tested</span> : null}
           </div>
-          <p className="pointer-events-none absolute right-2 top-2 z-10 rounded bg-white/90 px-2 py-0.5 text-[10px] text-slate-400 shadow-sm">
+          <p className="pointer-events-none absolute right-2 top-2 z-10 rounded bg-surface/90 px-2 py-0.5 text-[10px] text-faint shadow-sm">
             Click a requirement for details · drag to pan · scroll to zoom · click a category to fold it
           </p>
         </div>
 
         {selected ? (
         <aside
-          className="absolute right-3 top-9 z-20 flex max-h-[calc(100%-3rem)] w-[300px] flex-col gap-3 overflow-y-auto rounded-xl border border-slate-200 bg-white p-4 shadow-xl"
+          className="absolute right-3 top-9 z-20 flex max-h-[calc(100%-3rem)] w-[300px] flex-col gap-3 overflow-y-auto rounded-xl border border-line bg-surface p-4 shadow-xl"
           aria-label="Selected node details"
         >
-          <button type="button" onClick={() => setSelected(null)} className="absolute right-2 top-2 rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Close details">
+          <button type="button" onClick={() => setSelected(null)} className="absolute right-2 top-2 rounded p-1 text-faint hover:bg-muted hover:text-fg-3" aria-label="Close details">
             <X size={14} />
           </button>
           {selected.kind === "leaf" ? (
@@ -579,8 +579,8 @@ const RequirementsTree = ({ requirements, projectId, projectName }) => {
           ) : (
             <>
               <div>
-                <p className="text-sm font-semibold text-slate-900">{selected.title}</p>
-                <p className="text-xs text-slate-500">
+                <p className="text-sm font-semibold text-fg">{selected.title}</p>
+                <p className="text-xs text-dim">
                   {selected.sub ? `${selected.sub} · ` : ""}
                   {selected.items.length} requirement{selected.items.length === 1 ? "" : "s"}
                 </p>
@@ -591,12 +591,12 @@ const RequirementsTree = ({ requirements, projectId, projectName }) => {
                     <button
                       type="button"
                       onClick={() => setSelected({ kind: "leaf", id: r.id, req: r })}
-                      className="flex w-full items-start gap-2 rounded-md border border-slate-100 p-2 text-left hover:border-slate-300 hover:bg-slate-50"
+                      className="flex w-full items-start gap-2 rounded-md border border-line-soft p-2 text-left hover:border-line-strong hover:bg-subtle"
                     >
                       <span className="mt-1 h-2 w-2 shrink-0 rounded-full" style={{ background: leafColour(r) }} />
                       <span className="min-w-0">
-                        <span className="font-mono text-xs font-semibold text-slate-700">{r.id}</span>
-                        <span className="block text-xs text-slate-600">{snippet(r.description, 90)}</span>
+                        <span className="font-mono text-xs font-semibold text-fg-2">{r.id}</span>
+                        <span className="block text-xs text-fg-3">{snippet(r.description, 90)}</span>
                       </span>
                     </button>
                   </li>
@@ -615,8 +615,8 @@ const Stage = ({ label, tone, children }) => (
   <div className="flex gap-2.5">
     <span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: HEALTH[tone] }} />
     <div className="min-w-0 text-xs">
-      <p className="font-semibold text-slate-800">{label}</p>
-      <div className="text-slate-600">{children}</div>
+      <p className="font-semibold text-fg">{label}</p>
+      <div className="text-fg-3">{children}</div>
     </div>
   </div>
 );
@@ -626,24 +626,24 @@ const LeafDetails = ({ req, row }) => {
   return (
     <>
       <div className="flex items-center gap-2 pr-6">
-        <span className="font-mono text-sm font-bold text-slate-900">{req.id}</span>
-        <span className="rounded px-1.5 py-0.5 text-[10px] font-bold uppercase text-white" style={{ background: PRIORITY[req.priority] || "#64748b" }}>
+        <span className="font-mono text-sm font-bold text-fg">{req.id}</span>
+        <span className="rounded px-1.5 py-0.5 text-[10px] font-bold uppercase text-on-accent" style={{ background: PRIORITY[req.priority] || "#94a3b8" }}>
           {req.priority}
         </span>
         {row ? (
-          <span className="ml-auto rounded-full px-2 py-0.5 text-[10px] font-semibold text-white" style={{ background: HEALTH[row.health] }}>
+          <span className="ml-auto rounded-full px-2 py-0.5 text-[10px] font-semibold text-on-accent" style={{ background: HEALTH[row.health] }}>
             {HEALTH_LABEL[row.health]}
           </span>
         ) : null}
       </div>
-      <p className="text-sm leading-6 text-slate-700">{req.description}</p>
+      <p className="text-sm leading-6 text-fg-2">{req.description}</p>
       <div className="flex flex-wrap gap-1.5 text-[11px]">
-        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-600">{req.category || "General"}</span>
-        {req.confidence != null ? <span className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-600">Confidence {Math.round(Number(req.confidence) * (req.confidence <= 1 ? 100 : 1))}%</span> : null}
+        <span className="rounded bg-muted px-1.5 py-0.5 text-fg-3">{req.category || "General"}</span>
+        {req.confidence != null ? <span className="rounded bg-muted px-1.5 py-0.5 text-fg-3">Confidence {Math.round(Number(req.confidence) * (req.confidence <= 1 ? 100 : 1))}%</span> : null}
       </div>
       {row ? (
-        <div className="flex flex-col gap-2.5 border-t border-slate-100 pt-3">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Through the lifecycle</p>
+        <div className="flex flex-col gap-2.5 border-t border-line-soft pt-3">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-faint">Through the lifecycle</p>
           <Stage label="Design" tone={cp.D}>
             {row.design ? (row.design.count ? `${row.design.count} element(s): ${row.design.elements.slice(0, 3).join(", ")}${row.design.count > 3 ? "…" : ""}` : "No concrete design element") : "No approved design yet"}
           </Stage>
@@ -651,7 +651,7 @@ const LeafDetails = ({ req, row }) => {
             {row.code ? (
               <>
                 {{ implemented: "Implemented", partial: "Partly implemented", missing: "Not implemented", unknown: "Not assessed" }[row.code.status]}
-                {row.code.files.length ? <span className="block truncate font-mono text-[11px] text-slate-500">{row.code.files.slice(0, 2).join(", ")}</span> : null}
+                {row.code.files.length ? <span className="block truncate font-mono text-[11px] text-dim">{row.code.files.slice(0, 2).join(", ")}</span> : null}
                 {row.findings?.open ? <span className="block text-red-600">{row.findings.open} open finding(s), worst {row.findings.worst}</span> : null}
               </>
             ) : (

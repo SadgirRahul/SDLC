@@ -1,16 +1,17 @@
 import React from "react";
+import { C, S } from "../../theme";
 
-const COLOR = { passed: "bg-emerald-500", failed: "bg-red-500", error: "bg-red-800", skipped: "bg-slate-300" };
+const COLOR = { passed: "bg-emerald-500", failed: "bg-red-500", error: "bg-red-800", skipped: "bg-line-strong" };
 
 /** Ring chart of the pass rate. */
 export const PassRing = ({ passed = 0, total = 0, size = 150 }) => {
   const pct = total ? passed / total : 0;
   const r = size / 2 - 12;
   const c = 2 * Math.PI * r;
-  const tone = pct >= 0.9 ? "#059669" : pct >= 0.6 ? "#d97706" : "#dc2626";
+  const tone = pct >= 0.9 ? S.good : pct >= 0.6 ? S.warn : S.bad;
   return (
     <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={`${passed} of ${total} tests passed`}>
-      <circle cx={size / 2} cy={size / 2} r={r} stroke="#fee2e2" strokeWidth="14" fill="none" />
+      <circle cx={size / 2} cy={size / 2} r={r} stroke={C.muted} strokeWidth="14" fill="none" />
       <circle
         cx={size / 2}
         cy={size / 2}
@@ -25,7 +26,7 @@ export const PassRing = ({ passed = 0, total = 0, size = 150 }) => {
       <text x="50%" y="47%" textAnchor="middle" fontSize="26" fontWeight="700" fill={tone}>
         {Math.round(pct * 100)}%
       </text>
-      <text x="50%" y="62%" textAnchor="middle" fontSize="11" fill="#64748b">
+      <text x="50%" y="62%" textAnchor="middle" fontSize="11" fill={C.dim}>
         {passed}/{total} passed
       </text>
     </svg>
@@ -58,18 +59,18 @@ const TestGrid = ({ results, lookup, onSelect }) => {
                   type="button"
                   onClick={() => onSelect?.(t)}
                   title={`${t.status.toUpperCase()}: ${t.title}`}
-                  className={`h-5 w-5 rounded-sm ${COLOR[t.status] || COLOR.skipped} transition hover:scale-125 hover:ring-2 hover:ring-slate-400`}
+                  className={`h-5 w-5 rounded-sm ${COLOR[t.status] || COLOR.skipped} transition hover:scale-125 hover:ring-2 hover:ring-ghost`}
                   aria-label={`${t.title}: ${t.status}`}
                 />
               ))}
             </div>
-            <span className="ml-auto shrink-0 text-[11px] text-slate-500">
+            <span className="ml-auto shrink-0 text-[11px] text-dim">
               {tests.length - failed}/{tests.length}
             </span>
           </div>
         );
       })}
-      <div className="mt-1 flex flex-wrap gap-3 text-[11px] text-slate-500">
+      <div className="mt-1 flex flex-wrap gap-3 text-[11px] text-dim">
         {[
           ["passed", "Passed"],
           ["failed", "Failed"],

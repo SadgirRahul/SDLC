@@ -6,10 +6,10 @@ import CoverageHeatmap from "../visual/CoverageHeatmap";
 import Gauge from "../visual/Gauge";
 
 const Card = ({ title, children, right, className = "" }) => (
-  <section className={`flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 ${className}`}>
+  <section className={`flex flex-col gap-3 rounded-xl border border-line bg-surface p-4 shadow-sm sm:p-5 ${className}`}>
     {title || right ? (
       <div className="flex flex-wrap items-center gap-2">
-        {title ? <h3 className="text-sm font-semibold text-slate-900">{title}</h3> : null}
+        {title ? <h3 className="text-sm font-semibold text-fg">{title}</h3> : null}
         {right ? <div className="ml-auto flex items-center gap-2">{right}</div> : null}
       </div>
     ) : null}
@@ -18,9 +18,9 @@ const Card = ({ title, children, right, className = "" }) => (
 );
 
 const Table = ({ head, children }) => (
-  <div className="overflow-x-auto rounded-lg border border-slate-200">
+  <div className="overflow-x-auto rounded-lg border border-line">
     <table className="w-full min-w-[640px] border-collapse text-left text-sm">
-      <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
+      <thead className="bg-subtle text-[11px] uppercase tracking-wide text-dim">
         <tr>
           {head.map((h) => (
             <th key={h} className="px-3 py-2 font-semibold">
@@ -29,14 +29,14 @@ const Table = ({ head, children }) => (
           ))}
         </tr>
       </thead>
-      <tbody className="divide-y divide-slate-100 align-top">{children}</tbody>
+      <tbody className="divide-y divide-line-soft align-top">{children}</tbody>
     </table>
   </div>
 );
 
 const Empty = ({ what, action }) => (
   <Card>
-    <p className="text-sm text-slate-500">{what} has not been generated.</p>
+    <p className="text-sm text-dim">{what} has not been generated.</p>
     {action}
   </Card>
 );
@@ -92,12 +92,12 @@ export const OverviewTab = ({ ctx }) => {
           </Actions>
         }
       >
-        <p className="text-lg font-semibold text-[#185fa5]">{a.style}</p>
-        {a.summary ? <p className="text-sm leading-6 text-slate-700">{a.summary}</p> : null}
+        <p className="text-lg font-semibold text-accent">{a.style}</p>
+        {a.summary ? <p className="text-sm leading-6 text-fg-2">{a.summary}</p> : null}
         <div className="grid gap-4 lg:grid-cols-2">
           <div>
-            <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Why this architecture</h4>
-            <ul className="flex flex-col gap-2 text-sm text-slate-700">
+            <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-dim">Why this architecture</h4>
+            <ul className="flex flex-col gap-2 text-sm text-fg-2">
               {(a.rationale || []).map((r, i) => (
                 <li key={i} className="flex flex-col gap-1">
                   <span className="flex gap-2">
@@ -110,11 +110,11 @@ export const OverviewTab = ({ ctx }) => {
             </ul>
           </div>
           <div>
-            <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Alternatives considered</h4>
-            <ul className="flex flex-col gap-2 text-sm text-slate-700">
+            <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-dim">Alternatives considered</h4>
+            <ul className="flex flex-col gap-2 text-sm text-fg-2">
               {(a.alternatives || []).map((alt, i) => (
                 <li key={i}>
-                  <span className="font-medium text-slate-900">{alt.style}:</span> {alt.reasonRejected}
+                  <span className="font-medium text-fg">{alt.style}:</span> {alt.reasonRejected}
                 </li>
               ))}
             </ul>
@@ -126,10 +126,10 @@ export const OverviewTab = ({ ctx }) => {
         <Table head={["Component", "Type", "Technology", "Responsibility", "Requirements"]}>
           {(a.components || []).map((c) => (
             <tr key={c.id}>
-              <td className="px-3 py-2 font-medium text-slate-900">{c.name}</td>
-              <td className="px-3 py-2 capitalize text-slate-600">{c.type}</td>
-              <td className="px-3 py-2 text-slate-600">{c.technology || "—"}</td>
-              <td className="px-3 py-2 text-slate-600">{c.description}</td>
+              <td className="px-3 py-2 font-medium text-fg">{c.name}</td>
+              <td className="px-3 py-2 capitalize text-fg-3">{c.type}</td>
+              <td className="px-3 py-2 text-fg-3">{c.technology || "—"}</td>
+              <td className="px-3 py-2 text-fg-3">{c.description}</td>
               <td className="px-3 py-2">
                 <ReqChips ids={c.covers} lookup={ctx.lookup} />
               </td>
@@ -159,17 +159,17 @@ export const TechStackTab = ({ ctx }) => {
             </Actions>
           }
         >
-          <p className="text-sm text-slate-700">
-            <span className="font-semibold text-slate-900">{db.engine}</span>{" "}
-            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs uppercase text-slate-600">{db.type}</span>
+          <p className="text-sm text-fg-2">
+            <span className="font-semibold text-fg">{db.engine}</span>{" "}
+            <span className="rounded bg-muted px-1.5 py-0.5 text-xs uppercase text-fg-3">{db.type}</span>
           </p>
-          <p className="text-sm text-slate-600">{db.reason}</p>
+          <p className="text-sm text-fg-3">{db.reason}</p>
           <ReqChips ids={db.covers} lookup={ctx.lookup} />
         </Card>
       ) : null}
       {ctx.editable || ctx.set.edits?.techStack ? (
         <div className="flex items-center gap-2">
-          <h3 className="text-sm font-semibold text-slate-900">Technology by layer</h3>
+          <h3 className="text-sm font-semibold text-fg">Technology by layer</h3>
           <span className="ml-auto flex items-center gap-2">
             {ctx.editBadge("techStack")}
             {ctx.edit("techStack")}
@@ -181,12 +181,12 @@ export const TechStackTab = ({ ctx }) => {
           <Card key={layer.layer} title={layer.layer}>
             <ul className="flex flex-col gap-3">
               {layer.choices.map((c, i) => (
-                <li key={i} className="flex flex-col gap-1 border-l-2 border-[#185fa5]/30 pl-3">
-                  <span className="text-sm font-semibold text-slate-900">
+                <li key={i} className="flex flex-col gap-1 border-l-2 border-accent/30 pl-3">
+                  <span className="text-sm font-semibold text-fg">
                     {c.name}
-                    {c.purpose ? <span className="font-normal text-slate-500">: {c.purpose}</span> : null}
+                    {c.purpose ? <span className="font-normal text-dim">: {c.purpose}</span> : null}
                   </span>
-                  {c.reason ? <span className="text-sm text-slate-600">{c.reason}</span> : null}
+                  {c.reason ? <span className="text-sm text-fg-3">{c.reason}</span> : null}
                   <ReqChips ids={c.covers} lookup={ctx.lookup} />
                 </li>
               ))}
@@ -213,8 +213,8 @@ const CodeBlock = ({ code, language, filename }) => {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
-        <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-xs text-slate-600">{language}</span>
-        <button type="button" onClick={copy} className="ml-auto inline-flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1 text-xs text-slate-600 hover:bg-slate-50">
+        <span className="rounded bg-muted px-2 py-0.5 font-mono text-xs text-fg-3">{language}</span>
+        <button type="button" onClick={copy} className="ml-auto inline-flex items-center gap-1 rounded-md border border-line px-2 py-1 text-xs text-fg-3 hover:bg-subtle">
           {copied ? <Check size={12} /> : <Copy size={12} />} {copied ? "Copied" : "Copy"}
         </button>
         <button
@@ -227,12 +227,12 @@ const CodeBlock = ({ code, language, filename }) => {
             a.click();
             URL.revokeObjectURL(url);
           }}
-          className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1 text-xs text-slate-600 hover:bg-slate-50"
+          className="inline-flex items-center gap-1 rounded-md border border-line px-2 py-1 text-xs text-fg-3 hover:bg-subtle"
         >
           <Download size={12} /> Download
         </button>
       </div>
-      <pre className="max-h-[480px] overflow-auto rounded-lg bg-[#0f2040] p-4 font-mono text-xs leading-5 text-slate-100">{code}</pre>
+      <pre className="max-h-[480px] overflow-auto rounded-lg bg-canvas p-4 font-mono text-xs leading-5 text-fg">{code}</pre>
     </div>
   );
 };
@@ -257,10 +257,10 @@ export const DatabaseTab = ({ ctx }) => {
       <div className="grid gap-4 xl:grid-cols-2">
         {dm.entities.map((e) => (
           <Card key={e.name} title={e.name} right={<ReqChips ids={e.covers} lookup={ctx.lookup} />}>
-            {e.description ? <p className="-mt-1 text-xs text-slate-500">{e.description}</p> : null}
+            {e.description ? <p className="-mt-1 text-xs text-dim">{e.description}</p> : null}
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="text-[10px] uppercase tracking-wide text-slate-400">
+                <thead className="text-[10px] uppercase tracking-wide text-faint">
                   <tr>
                     <th className="py-1 pr-2">Field</th>
                     <th className="py-1 pr-2">Type</th>
@@ -268,22 +268,22 @@ export const DatabaseTab = ({ ctx }) => {
                     <th className="py-1">Notes</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-line-soft">
                   {e.fields.map((f) => (
                     <tr key={f.name}>
-                      <td className="py-1 pr-2 font-mono text-slate-800">
+                      <td className="py-1 pr-2 font-mono text-fg">
                         {f.name}
                         {f.required ? <span className="text-red-500">*</span> : null}
                       </td>
-                      <td className="py-1 pr-2 font-mono text-slate-500">{f.type}</td>
+                      <td className="py-1 pr-2 font-mono text-dim">{f.type}</td>
                       <td className="py-1 pr-2">
                         <span className="flex gap-1">
                           {f.pk ? <span className="inline-flex items-center gap-0.5 rounded bg-amber-50 px-1 text-amber-700"><KeyRound size={10} />PK</span> : null}
                           {f.fk ? <span className="inline-flex items-center gap-0.5 rounded bg-sky-50 px-1 text-sky-700" title={f.fk}><Link2 size={10} />FK</span> : null}
-                          {f.unique && !f.pk ? <span className="rounded bg-slate-100 px-1 text-slate-600">UK</span> : null}
+                          {f.unique && !f.pk ? <span className="rounded bg-muted px-1 text-fg-3">UK</span> : null}
                         </span>
                       </td>
-                      <td className="py-1 text-slate-500">{f.fk ? `→ ${f.fk}` : f.note}</td>
+                      <td className="py-1 text-dim">{f.fk ? `→ ${f.fk}` : f.note}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -294,7 +294,7 @@ export const DatabaseTab = ({ ctx }) => {
       </div>
       {schema ? (
         <Card title={`Database schema (${ctx.set.design?.database?.engine || schema.language})`}>
-          <p className="-mt-1 text-xs text-slate-500">Generated from the data model above, ready to use as a starting point.</p>
+          <p className="-mt-1 text-xs text-dim">Generated from the data model above, ready to use as a starting point.</p>
           <CodeBlock code={schema.code} language={schema.language} filename={schema.language === "sql" ? "schema.sql" : "models.js"} />
         </Card>
       ) : null}
@@ -325,9 +325,9 @@ export const UmlTab = ({ ctx }) => {
             <Table head={["ID", "Use case", "Actors", "Requirements"]}>
               {b.useCases.map((u) => (
                 <tr key={u.id}>
-                  <td className="whitespace-nowrap px-3 py-2 font-mono text-xs text-slate-500">{u.id}</td>
-                  <td className="px-3 py-2 text-slate-800">{u.name}</td>
-                  <td className="px-3 py-2 text-slate-600">{u.actors.join(", ")}</td>
+                  <td className="whitespace-nowrap px-3 py-2 font-mono text-xs text-dim">{u.id}</td>
+                  <td className="px-3 py-2 text-fg">{u.name}</td>
+                  <td className="px-3 py-2 text-fg-3">{u.actors.join(", ")}</td>
                   <td className="px-3 py-2">
                     <ReqChips ids={u.covers} lookup={ctx.lookup} />
                   </td>
@@ -402,8 +402,8 @@ export const DfdTab = ({ ctx }) => {
         <ul className="flex flex-col gap-2 text-sm">
           {b.dfd.level1.processes.map((p) => (
             <li key={p.id} className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-xs text-slate-500">{p.id}</span>
-              <span className="text-slate-800">{p.name}</span>
+              <span className="font-mono text-xs text-dim">{p.id}</span>
+              <span className="text-fg">{p.name}</span>
               <ReqChips ids={p.covers} lookup={ctx.lookup} />
             </li>
           ))}
@@ -435,9 +435,9 @@ export const DeploymentTab = ({ ctx }) => {
         <Table head={["Node", "Kind", "Runs"]}>
           {d.nodes.map((n) => (
             <tr key={n.id}>
-              <td className="px-3 py-2 font-medium text-slate-900">{n.name}</td>
-              <td className="px-3 py-2 capitalize text-slate-600">{n.kind}</td>
-              <td className="px-3 py-2 text-slate-600">{n.hosts.join(", ") || "—"}</td>
+              <td className="px-3 py-2 font-medium text-fg">{n.name}</td>
+              <td className="px-3 py-2 capitalize text-fg-3">{n.kind}</td>
+              <td className="px-3 py-2 text-fg-3">{n.hosts.join(", ") || "—"}</td>
             </tr>
           ))}
         </Table>
@@ -473,12 +473,12 @@ export const ApiTab = ({ ctx }) => {
         {endpoints.map((e, i) => (
           <tr key={i}>
             <td className="px-3 py-2">
-              <span className={`rounded px-1.5 py-0.5 font-mono text-xs font-semibold ${METHOD_STYLE[e.method] || "bg-slate-100"}`}>{e.method}</span>
+              <span className={`rounded px-1.5 py-0.5 font-mono text-xs font-semibold ${METHOD_STYLE[e.method] || "bg-muted"}`}>{e.method}</span>
             </td>
-            <td className="whitespace-nowrap px-3 py-2 font-mono text-xs text-slate-800">{e.path}</td>
-            <td className="px-3 py-2 text-slate-700">{e.summary}</td>
-            <td className="px-3 py-2 text-xs text-slate-500">{e.auth ? "Required" : "Public"}</td>
-            <td className="px-3 py-2 text-xs text-slate-600">
+            <td className="whitespace-nowrap px-3 py-2 font-mono text-xs text-fg">{e.path}</td>
+            <td className="px-3 py-2 text-fg-2">{e.summary}</td>
+            <td className="px-3 py-2 text-xs text-dim">{e.auth ? "Required" : "Public"}</td>
+            <td className="px-3 py-2 text-xs text-fg-3">
               {e.request || "—"} → {e.response || "—"}
             </td>
             <td className="px-3 py-2">
@@ -502,7 +502,7 @@ export const CoverageTab = ({ ctx }) => {
           <div className="w-[190px] shrink-0">
             <Gauge value={cov.percent} label="Covered" sublabel={`${cov.covered} of ${cov.total} requirements`} size={190} />
           </div>
-          <span className="max-w-2xl text-sm text-slate-600">
+          <span className="max-w-2xl text-sm text-fg-3">
             {cov.covered} of {cov.total} requirements are implemented by at least one concrete design element (component, entity,
             endpoint, class, use case, process or sequence). Mentions in the architecture rationale or tech stack are listed but do
             not count.
@@ -535,15 +535,15 @@ export const CoverageTab = ({ ctx }) => {
               <tr key={r.id} className={concrete.length ? "" : "bg-red-50/60"}>
                 <td className="whitespace-nowrap px-3 py-2">
                   <ReqChips ids={[r.id]} lookup={ctx.lookup} />
-                  <span className="mt-1 block text-[11px] text-slate-400">{r.priority}</span>
+                  <span className="mt-1 block text-[11px] text-faint">{r.priority}</span>
                 </td>
-                <td className="px-3 py-2 text-slate-700">{r.description}</td>
+                <td className="px-3 py-2 text-fg-2">{r.description}</td>
                 <td className="px-3 py-2">
                   {concrete.length ? (
                     <span className="flex flex-wrap gap-1">
                       {concrete.map((l, i) => (
-                        <span key={i} className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[11px] text-slate-700">
-                          <span className="text-slate-400">{l.section}:</span> {l.label}
+                        <span key={i} className="rounded border border-line bg-subtle px-1.5 py-0.5 text-[11px] text-fg-2">
+                          <span className="text-faint">{l.section}:</span> {l.label}
                         </span>
                       ))}
                     </span>
@@ -551,7 +551,7 @@ export const CoverageTab = ({ ctx }) => {
                     <span className="text-xs font-medium text-red-600">No design element</span>
                   )}
                   {context.length ? (
-                    <span className="mt-1 block text-[11px] text-slate-400">
+                    <span className="mt-1 block text-[11px] text-faint">
                       Also mentioned in: {[...new Set(context.map((l) => l.section))].join(", ")}
                     </span>
                   ) : null}

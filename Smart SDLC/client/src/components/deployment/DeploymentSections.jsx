@@ -5,10 +5,10 @@ import Gauge from "../visual/Gauge";
 import { AlertOctagon, AlertTriangle, Bot, Check, CheckCircle2, ChevronDown, ChevronRight, Copy, Download, ExternalLink, FileCode2, Info, Loader2, ShieldAlert, XCircle } from "lucide-react";
 
 const Card = ({ title, right, children }) => (
-  <section className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+  <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4 shadow-sm sm:p-5">
     {title || right ? (
       <div className="flex flex-wrap items-center gap-2">
-        {title ? <h3 className="text-sm font-semibold text-slate-900">{title}</h3> : null}
+        {title ? <h3 className="text-sm font-semibold text-fg">{title}</h3> : null}
         {right ? <div className="ml-auto flex flex-wrap items-center gap-2">{right}</div> : null}
       </div>
     ) : null}
@@ -17,9 +17,9 @@ const Card = ({ title, right, children }) => (
 );
 
 const Table = ({ head, children }) => (
-  <div className="overflow-x-auto rounded-lg border border-slate-200">
+  <div className="overflow-x-auto rounded-lg border border-line">
     <table className="w-full min-w-[640px] border-collapse text-left text-sm">
-      <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
+      <thead className="bg-subtle text-[11px] uppercase tracking-wide text-dim">
         <tr>
           {head.map((h) => (
             <th key={h} className="px-3 py-2 font-semibold">
@@ -28,15 +28,15 @@ const Table = ({ head, children }) => (
           ))}
         </tr>
       </thead>
-      <tbody className="divide-y divide-slate-100 align-top">{children}</tbody>
+      <tbody className="divide-y divide-line-soft align-top">{children}</tbody>
     </table>
   </div>
 );
 
 export const DECISION = {
-  go: { label: "GO", text: "Ready to deploy", style: "bg-emerald-600 text-white", ring: "border-emerald-300 bg-emerald-50", Icon: CheckCircle2 },
-  "go-with-risks": { label: "GO WITH RISKS", text: "Can be deployed, but known risks remain", style: "bg-amber-500 text-white", ring: "border-amber-300 bg-amber-50", Icon: AlertTriangle },
-  "no-go": { label: "NO-GO", text: "Not ready: fix the blockers first", style: "bg-red-600 text-white", ring: "border-red-300 bg-red-50", Icon: AlertOctagon },
+  go: { label: "GO", text: "Ready to deploy", style: "bg-emerald-600 text-on-accent", ring: "border-emerald-300 bg-emerald-50", Icon: CheckCircle2 },
+  "go-with-risks": { label: "GO WITH RISKS", text: "Can be deployed, but known risks remain", style: "bg-amber-500 text-on-accent", ring: "border-amber-300 bg-amber-50", Icon: AlertTriangle },
+  "no-go": { label: "NO-GO", text: "Not ready: fix the blockers first", style: "bg-red-600 text-on-accent", ring: "border-red-300 bg-red-50", Icon: AlertOctagon },
 };
 
 const CATEGORY_LABEL = { codeReview: "Code review", testing: "Testing", security: "Security", configuration: "Configuration" };
@@ -57,18 +57,18 @@ const fixFor = (b, checks) => {
 
 const FixLink = ({ ctx, fix }) =>
   fix.tab ? (
-    <button type="button" onClick={() => ctx.setTab?.(fix.tab)} className="text-xs font-semibold text-[#185fa5] hover:underline">
+    <button type="button" onClick={() => ctx.setTab?.(fix.tab)} className="text-xs font-semibold text-accent hover:underline">
       {fix.cta} →
     </button>
   ) : (
-    <Link to={`/projects/${ctx.projectId}/${fix.to}`} className="text-xs font-semibold text-[#185fa5] no-underline hover:underline">
+    <Link to={`/projects/${ctx.projectId}/${fix.to}`} className="text-xs font-semibold text-accent no-underline hover:underline">
       {fix.cta} →
     </Link>
   );
 
 export const ReadinessTab = ({ ctx }) => {
   const r = ctx.set.readiness;
-  if (!r) return <Card><p className="text-sm text-slate-500">The readiness assessment did not complete.</p></Card>;
+  if (!r) return <Card><p className="text-sm text-dim">The readiness assessment did not complete.</p></Card>;
   const d = DECISION[r.decision];
   const checks = ctx.set.checks || [];
   const count = (st) => checks.filter((c) => c.status === st && !(ctx.set.overrides || {})[c.id]).length;
@@ -79,8 +79,8 @@ export const ReadinessTab = ({ ctx }) => {
           <d.Icon size={20} /> {d.label}
         </span>
         <div className="flex min-w-0 flex-1 flex-col">
-          <span className="text-base font-semibold text-slate-900">{d.text}</span>
-          <span className="text-sm text-slate-600">
+          <span className="text-base font-semibold text-fg">{d.text}</span>
+          <span className="text-sm text-fg-3">
             Readiness score <strong className="tabular-nums">{r.score}/100</strong> (GO needs ≥ {r.threshold}, no blockers and no open high-severity issues).
             Decided by fixed rules, not by the AI.
           </span>
@@ -100,14 +100,14 @@ export const ReadinessTab = ({ ctx }) => {
               const fix = fixFor(b, checks);
               return (
                 <li key={i} className="flex gap-3 rounded-lg border border-red-200 bg-red-50 px-3.5 py-3 text-sm">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-red-600 text-xs font-bold text-white">{i + 1}</span>
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-red-600 text-xs font-bold text-on-accent">{i + 1}</span>
                   <span className="flex min-w-0 flex-1 flex-col gap-1">
                     <span>
                       <span className="text-xs font-semibold uppercase tracking-wide text-red-500">{b.source} · </span>
                       <span className="font-semibold text-red-900">{b.title}</span>
                     </span>
                     {b.detail ? <span className="break-words text-xs text-red-800">{b.detail}</span> : null}
-                    <span className="mt-1 rounded-md bg-white/80 px-2.5 py-1.5 text-xs text-slate-700">
+                    <span className="mt-1 rounded-md bg-surface/80 px-2.5 py-1.5 text-xs text-fg-2">
                       <span className="font-semibold">How to fix: </span>
                       {fix.text} <FixLink ctx={ctx} fix={fix} />
                     </span>
@@ -128,10 +128,10 @@ export const ReadinessTab = ({ ctx }) => {
           <div className="h-[220px]">
             <ResponsiveContainer>
               <RadarChart data={Object.entries(r.categories).map(([k, v]) => ({ axis: CATEGORY_LABEL[k], value: v }))} outerRadius="70%">
-                <PolarGrid stroke="#e2e8f0" />
-                <PolarAngleAxis dataKey="axis" tick={{ fontSize: 11, fill: "#475569" }} />
+                <PolarGrid stroke="#2e3546" />
+                <PolarAngleAxis dataKey="axis" tick={{ fontSize: 11, fill: "#8b93a7" }} />
                 <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />
-                <Radar dataKey="value" stroke={r.decision === "no-go" ? "#dc2626" : r.decision === "go" ? "#059669" : "#d97706"} fill={r.decision === "no-go" ? "#dc2626" : r.decision === "go" ? "#059669" : "#d97706"} fillOpacity={0.3} />
+                <Radar dataKey="value" stroke={r.decision === "no-go" ? "#f87171" : r.decision === "go" ? "#34d399" : "#fbbf24"} fill={r.decision === "no-go" ? "#f87171" : r.decision === "go" ? "#34d399" : "#fbbf24"} fillOpacity={0.3} />
                 <Tooltip />
               </RadarChart>
             </ResponsiveContainer>
@@ -140,12 +140,12 @@ export const ReadinessTab = ({ ctx }) => {
             {Object.entries(r.categories).map(([k, v]) => (
               <div key={k} className="flex flex-col gap-1">
                 <div className="flex justify-between text-sm">
-                  <span className="text-slate-700">
-                    {CATEGORY_LABEL[k]} <span className="text-xs text-slate-400">· weight {Math.round(r.weights[k] * 100)}%</span>
+                  <span className="text-fg-2">
+                    {CATEGORY_LABEL[k]} <span className="text-xs text-faint">· weight {Math.round(r.weights[k] * 100)}%</span>
                   </span>
-                  <span className="font-semibold tabular-nums text-slate-900">{v}</span>
+                  <span className="font-semibold tabular-nums text-fg">{v}</span>
                 </div>
-                <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+                <div className="h-2 overflow-hidden rounded-full bg-muted">
                   <div className={`h-full ${scoreTone(v)}`} style={{ width: `${v}%` }} />
                 </div>
               </div>
@@ -168,14 +168,14 @@ export const ReadinessTab = ({ ctx }) => {
             ))}
           </ul>
         ) : (
-          <p className="text-sm text-slate-500">No known risks.</p>
+          <p className="text-sm text-dim">No known risks.</p>
         )}
       </Collapsible>
 
       <Collapsible title={`Configuration and security checks (${checks.length})`} defaultOpen={false}
         hint={`${count("fail")} failed · ${count("warn")} warnings · ${count("pass")} passed`}>
-        <p className="text-sm text-slate-600">The full list, with a fix for each failed check, is on the Checks tab.</p>
-        <button type="button" onClick={() => ctx.setTab?.("checks")} className="self-start rounded-md border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
+        <p className="text-sm text-fg-3">The full list, with a fix for each failed check, is on the Checks tab.</p>
+        <button type="button" onClick={() => ctx.setTab?.("checks")} className="self-start rounded-md border border-line px-3 py-1.5 text-sm font-medium text-fg-2 hover:bg-subtle">
           Open the checks list →
         </button>
       </Collapsible>
@@ -186,13 +186,13 @@ export const ReadinessTab = ({ ctx }) => {
 const Collapsible = ({ title, hint, defaultOpen, children }) => {
   const [open, setOpen] = useState(!!defaultOpen);
   return (
-    <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
+    <section className="rounded-xl border border-line bg-surface shadow-sm">
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-center gap-2 px-4 py-3 text-left sm:px-5">
-        {open ? <ChevronDown size={15} className="text-slate-400" /> : <ChevronRight size={15} className="text-slate-400" />}
-        <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
-        {hint ? <span className="ml-auto text-xs text-slate-500">{hint}</span> : null}
+        {open ? <ChevronDown size={15} className="text-faint" /> : <ChevronRight size={15} className="text-faint" />}
+        <h3 className="text-sm font-semibold text-fg">{title}</h3>
+        {hint ? <span className="ml-auto text-xs text-dim">{hint}</span> : null}
       </button>
-      {open ? <div className="flex flex-col gap-3 border-t border-slate-100 px-4 py-3 sm:px-5">{children}</div> : null}
+      {open ? <div className="flex flex-col gap-3 border-t border-line-soft px-4 py-3 sm:px-5">{children}</div> : null}
     </section>
   );
 };
@@ -208,23 +208,23 @@ const STAGES = [
 
 export const ReportTab = ({ ctx }) => {
   const rep = ctx.set.report;
-  if (!rep) return <Card><p className="text-sm text-slate-500">The written report was not generated (the AI step failed). The decision above still stands; run the assessment again to get the report.</p></Card>;
+  if (!rep) return <Card><p className="text-sm text-dim">The written report was not generated (the AI step failed). The decision above still stands; run the assessment again to get the report.</p></Card>;
   return (
     <div className="flex flex-col gap-4">
       <Card title="Summary" right={<span className="inline-flex items-center gap-1 text-xs text-violet-700"><Bot size={12} /> Written by AI from the computed results</span>}>
-        <p className="text-sm leading-6 text-slate-700">{rep.summary}</p>
+        <p className="text-sm leading-6 text-fg-2">{rep.summary}</p>
       </Card>
       <Card title="Remediation plan">
         <ol className="flex flex-col gap-2">
           {rep.remediation.map((a, i) => (
-            <li key={i} className="flex gap-3 rounded-md border border-slate-200 px-3 py-2 text-sm">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600">{i + 1}</span>
+            <li key={i} className="flex gap-3 rounded-md border border-line px-3 py-2 text-sm">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-fg-3">{i + 1}</span>
               <span className="flex-1">
-                <span className="font-medium text-slate-900">{a.title}</span>
-                {a.why ? <span className="block text-xs text-slate-600">{a.why}</span> : null}
+                <span className="font-medium text-fg">{a.title}</span>
+                {a.why ? <span className="block text-xs text-fg-3">{a.why}</span> : null}
               </span>
               <span className="flex shrink-0 flex-col items-end gap-1">
-                {a.blocking ? <span className="rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">Blocker</span> : null}
+                {a.blocking ? <span className="rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-bold uppercase text-on-accent">Blocker</span> : null}
                 <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${EFFORT[a.effort]}`}>{a.effort}</span>
               </span>
             </li>
@@ -234,10 +234,10 @@ export const ReportTab = ({ ctx }) => {
       <ChecklistCard items={rep.checklist} progress={ctx.set.checklistProgress} onChange={ctx.onChecklist} />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Rollback plan">
-          <p className="text-sm leading-6 text-slate-700">{rep.rollbackPlan || "—"}</p>
+          <p className="text-sm leading-6 text-fg-2">{rep.rollbackPlan || "—"}</p>
         </Card>
         <Card title="What to monitor after release">
-          <ul className="flex list-disc flex-col gap-1 pl-5 text-sm text-slate-700">
+          <ul className="flex list-disc flex-col gap-1 pl-5 text-sm text-fg-2">
             {(rep.monitoring || []).map((m, i) => (
               <li key={i}>{m}</li>
             ))}
@@ -271,8 +271,8 @@ const ChecklistCard = ({ items, progress = {}, onChange }) => {
     <Card
       title="Deployment checklist"
       right={
-        <span className="flex items-center gap-2 text-xs text-slate-500">
-          <span className="h-1.5 w-24 overflow-hidden rounded-full bg-slate-200">
+        <span className="flex items-center gap-2 text-xs text-dim">
+          <span className="h-1.5 w-24 overflow-hidden rounded-full bg-line">
             <span className="block h-full rounded-full bg-emerald-500" style={{ width: `${total ? (completed / total) * 100 : 0}%` }} />
           </span>
           {completed}/{total} done{onChange ? "" : " (read-only)"}
@@ -286,27 +286,27 @@ const ChecklistCard = ({ items, progress = {}, onChange }) => {
           if (!list.length) return null;
           return (
             <div key={stage} className="flex flex-col gap-1.5">
-              <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</h4>
+              <h4 className="text-xs font-semibold uppercase tracking-wide text-dim">{label}</h4>
               {list.map((x) => {
                 const pr = progress[x.i] || {};
                 return (
-                  <div key={x.i} className={`rounded-md px-2 py-1.5 ${pr.done ? "bg-emerald-50/60" : "hover:bg-slate-50"}`}>
+                  <div key={x.i} className={`rounded-md px-2 py-1.5 ${pr.done ? "bg-emerald-50/60" : "hover:bg-subtle"}`}>
                     <label className={`flex items-start gap-2 text-sm ${onChange ? "cursor-pointer" : ""}`}>
                       <input
                         type="checkbox"
                         checked={!!pr.done}
                         disabled={!onChange || busy === x.i}
                         onChange={() => save(x.i, { done: !pr.done, note: pr.note || "" })}
-                        className="mt-1 h-4 w-4 rounded border-slate-300 accent-emerald-600"
+                        className="mt-1 h-4 w-4 rounded border-line-strong accent-emerald-600"
                       />
-                      <span className={`min-w-0 flex-1 ${pr.done ? "text-slate-500 line-through" : "text-slate-800"}`}>
+                      <span className={`min-w-0 flex-1 ${pr.done ? "text-dim line-through" : "text-fg"}`}>
                         {x.item}
-                        {x.detail ? <span className="block text-xs text-slate-500 no-underline">{x.detail}</span> : null}
+                        {x.detail ? <span className="block text-xs text-dim no-underline">{x.detail}</span> : null}
                       </span>
-                      {busy === x.i ? <Loader2 size={13} className="mt-1 animate-spin text-slate-400" /> : null}
+                      {busy === x.i ? <Loader2 size={13} className="mt-1 animate-spin text-faint" /> : null}
                     </label>
-                    {pr.note ? <p className="ml-6 mt-0.5 text-xs italic text-slate-600">Note: {pr.note}</p> : null}
-                    {pr.done && pr.at ? <p className="ml-6 text-[10px] text-slate-400">Done {new Date(pr.at).toLocaleString()}</p> : null}
+                    {pr.note ? <p className="ml-6 mt-0.5 text-xs italic text-fg-3">Note: {pr.note}</p> : null}
+                    {pr.done && pr.at ? <p className="ml-6 text-[10px] text-faint">Done {new Date(pr.at).toLocaleString()}</p> : null}
                     {onChange ? (
                       noteFor === x.i ? (
                         <div className="ml-6 mt-1 flex gap-1.5">
@@ -317,12 +317,12 @@ const ChecklistCard = ({ items, progress = {}, onChange }) => {
                             onKeyDown={(e) => e.key === "Enter" && save(x.i, { done: !!pr.done, note })}
                             maxLength={500}
                             placeholder="e.g. verified on staging by …"
-                            className="min-w-0 flex-1 rounded border border-slate-300 px-2 py-1 text-xs focus:border-[#185fa5] focus:outline-none"
+                            className="min-w-0 flex-1 rounded border border-line-strong px-2 py-1 text-xs focus:border-accent focus:outline-none"
                           />
-                          <button type="button" onClick={() => save(x.i, { done: !!pr.done, note })} className="rounded bg-[#185fa5] px-2 py-1 text-xs font-semibold text-white">
+                          <button type="button" onClick={() => save(x.i, { done: !!pr.done, note })} className="rounded bg-accent px-2 py-1 text-xs font-semibold text-on-accent">
                             Save
                           </button>
-                          <button type="button" onClick={() => setNoteFor(null)} className="rounded px-2 py-1 text-xs text-slate-500 hover:bg-slate-100">
+                          <button type="button" onClick={() => setNoteFor(null)} className="rounded px-2 py-1 text-xs text-dim hover:bg-muted">
                             Cancel
                           </button>
                         </div>
@@ -333,7 +333,7 @@ const ChecklistCard = ({ items, progress = {}, onChange }) => {
                             setNoteFor(x.i);
                             setNote(pr.note || "");
                           }}
-                          className="ml-6 text-[11px] font-medium text-[#185fa5] hover:underline"
+                          className="ml-6 text-[11px] font-medium text-accent hover:underline"
                         >
                           {pr.note ? "Edit note" : "Add note"}
                         </button>
@@ -355,7 +355,7 @@ const CHECK_STATUS = {
   pass: { label: "Pass", style: "bg-emerald-50 text-emerald-700 border-emerald-200", Icon: CheckCircle2 },
   warn: { label: "Warning", style: "bg-amber-50 text-amber-700 border-amber-200", Icon: AlertTriangle },
   fail: { label: "Fail", style: "bg-red-50 text-red-700 border-red-200", Icon: XCircle },
-  info: { label: "Info", style: "bg-slate-50 text-slate-600 border-slate-200", Icon: Info },
+  info: { label: "Info", style: "bg-subtle text-fg-3 border-line", Icon: Info },
 };
 
 const OVERRIDE_LABEL = { resolved: "Resolved by hand", "not-applicable": "Not applicable" };
@@ -380,9 +380,9 @@ const CheckCard = ({ c, override, canEdit, onOverride }) => {
       setBusy(false);
     }
   };
-  const edge = override ? "border-l-sky-500" : { fail: "border-l-red-500", warn: "border-l-amber-400", pass: "border-l-emerald-500", info: "border-l-slate-300" }[c.status];
+  const edge = override ? "border-l-sky-500" : { fail: "border-l-red-500", warn: "border-l-amber-400", pass: "border-l-emerald-500", info: "border-l-line-strong" }[c.status];
   return (
-    <article className={`flex flex-col gap-2 rounded-xl border border-l-4 border-slate-200 bg-white p-3.5 shadow-sm ${edge}`}>
+    <article className={`flex flex-col gap-2 rounded-xl border border-l-4 border-line bg-surface p-3.5 shadow-sm ${edge}`}>
       <div className="flex flex-wrap items-center gap-2">
         <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${st.style} ${override ? "line-through opacity-60" : ""}`}>
           <st.Icon size={11} /> {st.label}
@@ -392,14 +392,14 @@ const CheckCard = ({ c, override, canEdit, onOverride }) => {
             <CheckCircle2 size={11} /> {OVERRIDE_LABEL[override.status]}
           </span>
         ) : null}
-        {c.blocking && c.status === "fail" && !override ? <span className="rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">Blocks release</span> : null}
-        <span className="ml-auto text-[11px] capitalize text-slate-400">{c.category}</span>
+        {c.blocking && c.status === "fail" && !override ? <span className="rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-bold uppercase text-on-accent">Blocks release</span> : null}
+        <span className="ml-auto text-[11px] capitalize text-faint">{c.category}</span>
       </div>
-      <p className="text-sm font-semibold text-slate-900">{c.title}</p>
-      {c.detail ? <p className="text-xs leading-5 text-slate-600">{c.detail}</p> : null}
-      {c.files?.length ? <p className="font-mono text-[11px] text-slate-400">{c.files.join(", ")}</p> : null}
+      <p className="text-sm font-semibold text-fg">{c.title}</p>
+      {c.detail ? <p className="text-xs leading-5 text-fg-3">{c.detail}</p> : null}
+      {c.files?.length ? <p className="font-mono text-[11px] text-faint">{c.files.join(", ")}</p> : null}
       {actionable && c.fix && !override ? (
-        <p className="rounded-md bg-slate-50 px-2.5 py-1.5 text-xs text-slate-700">
+        <p className="rounded-md bg-subtle px-2.5 py-1.5 text-xs text-fg-2">
           <span className="font-semibold">How to fix: </span>
           {c.fix}
         </p>
@@ -413,8 +413,8 @@ const CheckCard = ({ c, override, canEdit, onOverride }) => {
       ) : null}
       {canEdit && actionable ? (
         mode ? (
-          <div className="flex flex-col gap-1.5 rounded-md border border-slate-200 p-2">
-            <label className="text-[11px] font-medium text-slate-600">
+          <div className="flex flex-col gap-1.5 rounded-md border border-line p-2">
+            <label className="text-[11px] font-medium text-fg-3">
               {mode === "resolved" ? "How was it fixed or verified?" : "Why does it not apply to this release?"}
               <textarea
                 autoFocus
@@ -423,7 +423,7 @@ const CheckCard = ({ c, override, canEdit, onOverride }) => {
                 onChange={(e) => setReason(e.target.value)}
                 maxLength={1000}
                 placeholder={mode === "resolved" ? "e.g. CI runs in the company GitLab pipeline (link …)" : "e.g. demo release, not deployed to production"}
-                className="mt-1 w-full rounded border border-slate-300 px-2 py-1 text-xs font-normal focus:border-[#185fa5] focus:outline-none"
+                className="mt-1 w-full rounded border border-line-strong px-2 py-1 text-xs font-normal focus:border-accent focus:outline-none"
               />
             </label>
             {error ? <p className="text-[11px] text-red-600" role="alert">{error}</p> : null}
@@ -432,18 +432,18 @@ const CheckCard = ({ c, override, canEdit, onOverride }) => {
                 type="button"
                 disabled={busy || reason.trim().length < 10}
                 onClick={() => save({ status: mode, reason })}
-                className="inline-flex items-center gap-1 rounded bg-[#185fa5] px-2.5 py-1 text-xs font-semibold text-white disabled:opacity-50"
+                className="inline-flex items-center gap-1 rounded bg-accent px-2.5 py-1 text-xs font-semibold text-on-accent disabled:opacity-50"
               >
                 {busy ? <Loader2 size={11} className="animate-spin" /> : null} Save decision
               </button>
-              <button type="button" onClick={() => setMode(null)} className="rounded px-2 py-1 text-xs text-slate-500 hover:bg-slate-100">
+              <button type="button" onClick={() => setMode(null)} className="rounded px-2 py-1 text-xs text-dim hover:bg-muted">
                 Cancel
               </button>
-              <span className="ml-auto text-[10px] text-slate-400">{reason.trim().length < 10 ? `${10 - reason.trim().length} more characters` : "Readiness is recalculated"}</span>
+              <span className="ml-auto text-[10px] text-faint">{reason.trim().length < 10 ? `${10 - reason.trim().length} more characters` : "Readiness is recalculated"}</span>
             </div>
           </div>
         ) : override ? (
-          <button type="button" disabled={busy} onClick={() => save({ status: null })} className="self-start text-[11px] font-medium text-slate-500 hover:text-red-600 hover:underline">
+          <button type="button" disabled={busy} onClick={() => save({ status: null })} className="self-start text-[11px] font-medium text-dim hover:text-red-600 hover:underline">
             {busy ? "Undoing…" : "Undo decision"}
           </button>
         ) : (
@@ -451,7 +451,7 @@ const CheckCard = ({ c, override, canEdit, onOverride }) => {
             <button type="button" onClick={() => setMode("resolved")} className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100">
               <CheckCircle2 size={12} /> Mark resolved
             </button>
-            <button type="button" onClick={() => setMode("not-applicable")} className="rounded-md border border-slate-200 px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50">
+            <button type="button" onClick={() => setMode("not-applicable")} className="rounded-md border border-line px-2 py-1 text-xs font-medium text-fg-3 hover:bg-subtle">
               Not applicable
             </button>
           </div>
@@ -468,14 +468,14 @@ export const ChecksTab = ({ ctx }) => {
   const groups = [
     ["fail", "Failed", "bg-red-500"],
     ["warn", "Warnings", "bg-amber-400"],
-    ["info", "Information", "bg-slate-400"],
+    ["info", "Information", "bg-ghost"],
     ["pass", "Passed", "bg-emerald-500"],
   ];
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
-        <span className="text-sm font-semibold text-slate-900">Configuration and security checks ({checks.length})</span>
-        <span className="text-xs text-slate-500">Read from the tested commit's files and the earlier phases. Nothing is executed.</span>
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3">
+        <span className="text-sm font-semibold text-fg">Configuration and security checks ({checks.length})</span>
+        <span className="text-xs text-dim">Read from the tested commit's files and the earlier phases. Nothing is executed.</span>
         {nOver ? (
           <span className="ml-auto rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700">
             {nOver} manual decision{nOver === 1 ? "" : "s"} · readiness recalculated
@@ -483,7 +483,7 @@ export const ChecksTab = ({ ctx }) => {
         ) : null}
       </div>
       {ctx.canEdit ? (
-        <p className="-mt-2 text-xs text-slate-500">
+        <p className="-mt-2 text-xs text-dim">
           If a failed check or warning is handled outside what the scan can see, mark it <span className="font-semibold">resolved</span> or{" "}
           <span className="font-semibold">not applicable</span> with a reason. The score and GO / NO-GO are recalculated with the same rules.
           Blockers from other phases (critical findings, failing tests) must be fixed in those phases.
@@ -495,9 +495,9 @@ export const ChecksTab = ({ ctx }) => {
         if (!list.length) return null;
         return (
           <section key={status} className="flex flex-col gap-2">
-            <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-800">
+            <h3 className="flex items-center gap-2 text-sm font-semibold text-fg">
               <span className={`h-2.5 w-2.5 rounded-full ${dot}`} /> {label}
-              <span className="rounded-full bg-slate-100 px-2 text-xs font-semibold text-slate-600">{list.length}</span>
+              <span className="rounded-full bg-muted px-2 text-xs font-semibold text-fg-3">{list.length}</span>
             </h3>
             <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(300px,1fr))]">
               {list.map((c) => (
@@ -512,11 +512,11 @@ export const ChecksTab = ({ ctx }) => {
 };
 
 // ─── Dependencies ──────────────────────────────────────────────────────
-const VULN_STYLE = { critical: "bg-red-600 text-white", high: "bg-red-100 text-red-800", moderate: "bg-amber-100 text-amber-800", low: "bg-slate-100 text-slate-700" };
+const VULN_STYLE = { critical: "bg-red-600 text-on-accent", high: "bg-red-100 text-red-800", moderate: "bg-amber-100 text-amber-800", low: "bg-muted text-fg-2" };
 
 export const DependenciesTab = ({ ctx }) => {
   const a = ctx.set.audit;
-  if (!a) return <Card><p className="text-sm text-slate-500">The dependency audit did not run.</p></Card>;
+  if (!a) return <Card><p className="text-sm text-dim">The dependency audit did not run.</p></Card>;
   return (
     <div className="flex flex-col gap-4">
       <Card title="Dependency audit">
@@ -527,10 +527,10 @@ export const DependenciesTab = ({ ctx }) => {
             </span>
           ))}
         </div>
-        <ul className="text-xs text-slate-500">
+        <ul className="text-xs text-dim">
           {(a.runs || []).map((r) => (
             <li key={r.tool}>
-              <span className="font-medium text-slate-700">{r.tool}</span>: {r.status} · {r.detail}
+              <span className="font-medium text-fg-2">{r.tool}</span>: {r.status} · {r.detail}
             </li>
           ))}
           {!a.runs?.length ? <li>No dependency manifest (package.json / requirements.txt) found.</li> : null}
@@ -545,20 +545,20 @@ export const DependenciesTab = ({ ctx }) => {
                   <span className={`rounded px-1.5 py-0.5 text-[11px] font-bold uppercase ${VULN_STYLE[v.severity]}`}>{v.severity}</span>
                 </td>
                 <td className="px-3 py-2">
-                  <span className="font-mono text-xs text-slate-900">{v.package}</span>
-                  <span className="block text-[11px] text-slate-400">
+                  <span className="font-mono text-xs text-fg">{v.package}</span>
+                  <span className="block text-[11px] text-faint">
                     {v.range} · {v.direct ? "direct" : "indirect"} dependency
                   </span>
                 </td>
-                <td className="px-3 py-2 text-slate-700">
+                <td className="px-3 py-2 text-fg-2">
                   {v.title}
                   {v.advisory ? (
-                    <a href={v.advisory} target="_blank" rel="noreferrer" className="ml-1 inline-flex items-center gap-0.5 text-xs text-[#185fa5] no-underline hover:underline">
+                    <a href={v.advisory} target="_blank" rel="noreferrer" className="ml-1 inline-flex items-center gap-0.5 text-xs text-accent no-underline hover:underline">
                       advisory <ExternalLink size={10} />
                     </a>
                   ) : null}
                 </td>
-                <td className="px-3 py-2 text-xs text-slate-600">{v.fix}</td>
+                <td className="px-3 py-2 text-xs text-fg-3">{v.fix}</td>
               </tr>
             ))}
           </Table>
@@ -596,22 +596,22 @@ const FileCard = ({ file, defaultOpen }) => {
     URL.revokeObjectURL(url);
   };
   return (
-    <article className="rounded-lg border border-slate-200 bg-white">
+    <article className="rounded-lg border border-line bg-surface">
       <div className="flex flex-wrap items-center gap-2 px-4 py-3">
         <button type="button" onClick={() => setOpen((o) => !o)} className="flex flex-1 items-center gap-2 text-left" aria-expanded={open}>
-          {open ? <ChevronDown size={15} className="text-slate-400" /> : <ChevronRight size={15} className="text-slate-400" />}
-          <FileCode2 size={15} className="text-[#185fa5]" />
-          <span className="font-mono text-sm text-slate-900">{file.path}</span>
-          <span className="text-xs text-slate-500">{file.reason}</span>
+          {open ? <ChevronDown size={15} className="text-faint" /> : <ChevronRight size={15} className="text-faint" />}
+          <FileCode2 size={15} className="text-accent" />
+          <span className="font-mono text-sm text-fg">{file.path}</span>
+          <span className="text-xs text-dim">{file.reason}</span>
         </button>
-        <button type="button" onClick={copy} className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1 text-xs text-slate-600 hover:bg-slate-50">
+        <button type="button" onClick={copy} className="inline-flex items-center gap-1 rounded-md border border-line px-2 py-1 text-xs text-fg-3 hover:bg-subtle">
           {copied ? <Check size={12} /> : <Copy size={12} />} {copied ? "Copied" : "Copy"}
         </button>
-        <button type="button" onClick={download} className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1 text-xs text-slate-600 hover:bg-slate-50">
+        <button type="button" onClick={download} className="inline-flex items-center gap-1 rounded-md border border-line px-2 py-1 text-xs text-fg-3 hover:bg-subtle">
           <Download size={12} /> Download
         </button>
       </div>
-      {open ? <pre className="overflow-x-auto border-t border-slate-100 bg-slate-900 p-4 font-mono text-xs leading-5 text-slate-100">{file.content}</pre> : null}
+      {open ? <pre className="overflow-x-auto border-t border-line-soft bg-canvas p-4 font-mono text-xs leading-5 text-fg">{file.content}</pre> : null}
     </article>
   );
 };
@@ -620,11 +620,11 @@ export const FilesTab = ({ ctx }) => {
   const files = ctx.set.suggestedFiles || [];
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-dim">
         Generated from the repository (language, environment variables, port, health endpoint) for the checks that warned. They are suggestions:
         review them and add them to your repository yourself. Nothing is pushed.
       </p>
-      {files.length ? files.map((f, i) => <FileCard key={f.path} file={f} defaultOpen={i === 0} />) : <Card><p className="text-sm text-slate-500">No files to suggest: the repository already has what the checks look for.</p></Card>}
+      {files.length ? files.map((f, i) => <FileCard key={f.path} file={f} defaultOpen={i === 0} />) : <Card><p className="text-sm text-dim">No files to suggest: the repository already has what the checks look for.</p></Card>}
     </div>
   );
 };

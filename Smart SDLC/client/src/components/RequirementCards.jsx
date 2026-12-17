@@ -7,7 +7,7 @@ const mergedIds = (r) => (r.mergedFrom || []).filter((id) => id && id !== r.id);
 const PRIORITY = {
   High: { edge: "border-l-red-500", badge: "bg-red-50 text-red-700 ring-red-200" },
   Medium: { edge: "border-l-amber-400", badge: "bg-amber-50 text-amber-700 ring-amber-200" },
-  Low: { edge: "border-l-slate-400", badge: "bg-slate-100 text-slate-600 ring-slate-200" },
+  Low: { edge: "border-l-ghost", badge: "bg-muted text-fg-3 ring-line" },
 };
 const priorityStyle = (p) => PRIORITY[p] || PRIORITY.Low;
 
@@ -42,13 +42,13 @@ const Card = ({ req, needsReview, onOpen }) => {
     <button
       type="button"
       onClick={() => onOpen(req)}
-      className={`group flex h-full flex-col gap-2 rounded-xl border border-l-4 bg-white p-3.5 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-[#185fa5] ${p.edge} ${
-        needsReview ? "border-amber-300" : "border-slate-200"
+      className={`group flex h-full flex-col gap-2 rounded-xl border border-l-4 bg-surface p-3.5 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${p.edge} ${
+        needsReview ? "border-amber-300" : "border-line"
       }`}
       aria-label={`${req.id}: ${req.description}`}
     >
       <span className="flex items-center gap-2">
-        <span className="font-mono text-sm font-bold text-[#185fa5]">{req.id}</span>
+        <span className="font-mono text-sm font-bold text-accent">{req.id}</span>
         <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ring-1 ${p.badge}`}>{req.priority || "—"}</span>
         {needsReview ? (
           <span className="ml-auto inline-flex items-center gap-1 text-[11px] font-medium text-amber-700" title="Fails a quality check">
@@ -56,14 +56,14 @@ const Card = ({ req, needsReview, onOpen }) => {
           </span>
         ) : null}
       </span>
-      <span className="line-clamp-3 text-sm leading-5 text-slate-700">{req.description}</span>
+      <span className="line-clamp-3 text-sm leading-5 text-fg-2">{req.description}</span>
       {mergedIds(req).length ? (
         <span className="self-start rounded bg-violet-50 px-1.5 py-0.5 text-[11px] font-medium text-violet-700" title="Duplicate requirements merged into this one; their IDs are kept retired so earlier links stay valid">
           Includes merged {mergedIds(req).join(", ")}
         </span>
       ) : null}
       <span className="mt-auto flex items-center gap-2 pt-1">
-        <span className="truncate rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600">{req.category || "General"}</span>
+        <span className="truncate rounded bg-muted px-1.5 py-0.5 text-[11px] text-fg-3">{req.category || "General"}</span>
         <span className="ml-auto">
           <CheckMarks signals={req.qualitySignals} />
         </span>
@@ -82,25 +82,25 @@ const Details = ({ req, reasons, onClose }) => {
   const p = priorityStyle(req.priority);
   const sub = req.subcategory && req.subcategory !== req.category ? req.subcategory : null;
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/40 p-4 sm:p-10" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <section role="dialog" aria-modal="true" aria-labelledby={titleId} className={`w-full max-w-xl rounded-xl border-l-4 bg-white shadow-2xl ${p.edge}`}>
-        <header className="flex items-center gap-2 border-b border-slate-100 px-5 py-3">
-          <h2 id={titleId} className="font-mono text-base font-bold text-[#185fa5]">
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 p-4 sm:p-10" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <section role="dialog" aria-modal="true" aria-labelledby={titleId} className={`w-full max-w-xl rounded-xl border-l-4 bg-surface shadow-2xl ${p.edge}`}>
+        <header className="flex items-center gap-2 border-b border-line-soft px-5 py-3">
+          <h2 id={titleId} className="font-mono text-base font-bold text-accent">
             {req.id}
           </h2>
           <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ring-1 ${p.badge}`}>{req.priority}</span>
-          <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600">{req.category || "General"}</span>
-          {sub ? <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-500">{sub}</span> : null}
-          <button type="button" onClick={onClose} className="ml-auto rounded p-1 text-slate-500 hover:bg-slate-100" aria-label="Close">
+          <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] text-fg-3">{req.category || "General"}</span>
+          {sub ? <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] text-dim">{sub}</span> : null}
+          <button type="button" onClick={onClose} className="ml-auto rounded p-1 text-dim hover:bg-muted" aria-label="Close">
             <X size={16} />
           </button>
         </header>
         <div className="flex flex-col gap-4 px-5 py-4">
-          <p className="text-[15px] leading-7 text-slate-800">{req.description}</p>
+          <p className="text-[15px] leading-7 text-fg">{req.description}</p>
 
           {req.qualitySignals ? (
             <div className="flex flex-col gap-2">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Quality checks</p>
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-faint">Quality checks</p>
               {CHECKS.map((c) => {
                 const ok = !!req.qualitySignals[c.key];
                 return (
@@ -109,8 +109,8 @@ const Details = ({ req, reasons, onClose }) => {
                       {ok ? <Check size={12} /> : <AlertTriangle size={11} />}
                     </span>
                     <span>
-                      <span className="font-medium text-slate-800">{c.label}.</span>{" "}
-                      <span className="text-slate-600">{ok ? c.yes : c.no}</span>
+                      <span className="font-medium text-fg">{c.label}.</span>{" "}
+                      <span className="text-fg-3">{ok ? c.yes : c.no}</span>
                     </span>
                   </div>
                 );
@@ -155,13 +155,13 @@ const RequirementCards = ({ functional, nonFunctional, reviewReasons }) => {
   }, [items.length, functional.length, nonFunctional.length, tab]);
 
   const tabs = [
-    ["functional", "Functional", functional.length, "bg-[#185fa5]"],
+    ["functional", "Functional", functional.length, "bg-accent"],
     ["nonFunctional", "Non-functional", nonFunctional.length, "bg-violet-600"],
   ];
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex rounded-lg border border-slate-200 bg-slate-50 p-1" role="tablist" aria-label="Requirement type">
+        <div className="flex rounded-lg border border-line bg-subtle p-1" role="tablist" aria-label="Requirement type">
           {tabs.map(([key, label, count, tone]) => (
             <button
               key={key}
@@ -170,21 +170,21 @@ const RequirementCards = ({ functional, nonFunctional, reviewReasons }) => {
               aria-selected={tab === key}
               onClick={() => setTab(key)}
               className={`inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-semibold transition ${
-                tab === key ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"
+                tab === key ? "bg-surface text-fg shadow-sm" : "text-dim hover:text-fg"
               }`}
             >
               {label}
-              <span className={`rounded-full px-1.5 text-[11px] font-bold text-white ${tab === key ? tone : "bg-slate-400"}`}>{count}</span>
+              <span className={`rounded-full px-1.5 text-[11px] font-bold text-on-accent ${tab === key ? tone : "bg-muted !text-fg-2"}`}>{count}</span>
             </button>
           ))}
         </div>
-        <span className="ml-auto hidden items-center gap-1.5 text-[11px] text-slate-500 sm:flex">
+        <span className="ml-auto hidden items-center gap-1.5 text-[11px] text-dim sm:flex">
           <CheckMarks signals={{ testable: true, specific: true, unambiguous: true }} /> testable · specific · clear
         </span>
       </div>
 
       {items.some((r) => mergedIds(r).length) ? (
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-dim">
           {items
             .filter((r) => mergedIds(r).length)
             .map((r) => `${mergedIds(r).join(", ")} merged into ${r.id}`)
@@ -199,7 +199,7 @@ const RequirementCards = ({ functional, nonFunctional, reviewReasons }) => {
           ))}
         </div>
       ) : (
-        <p className="rounded-lg border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">No requirements match the current filters.</p>
+        <p className="rounded-lg border border-dashed border-line-strong p-6 text-center text-sm text-dim">No requirements match the current filters.</p>
       )}
 
       {open ? <Details req={open} reasons={reviewReasons(open)} onClose={() => setOpen(null)} /> : null}

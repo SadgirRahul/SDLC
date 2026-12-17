@@ -329,7 +329,7 @@ export const SECTION_FORMS = {
 };
 
 const inputCls =
-  "w-full min-w-0 rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-800 focus:border-[#185fa5] focus:outline-none focus:ring-2 focus:ring-[#185fa5]/20";
+  "w-full min-w-0 rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm text-fg focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20";
 
 /** Comma-separated list, committed on blur so typing a comma does not jump the cursor. */
 const CsvInput = ({ id, value, onChange }) => {
@@ -350,8 +350,8 @@ const CsvInput = ({ id, value, onChange }) => {
 const ChipPicker = ({ options, value, onChange, tone = "blue" }) => {
   const selected = new Set(value || []);
   const unknown = (value || []).filter((v) => !options.includes(v));
-  if (!options.length && !unknown.length) return <p className="text-xs text-slate-400">Nothing to choose yet.</p>;
-  const on = tone === "blue" ? "border-[#185fa5] bg-[#185fa5] text-white" : "border-violet-600 bg-violet-600 text-white";
+  if (!options.length && !unknown.length) return <p className="text-xs text-faint">Nothing to choose yet.</p>;
+  const on = tone === "blue" ? "border-accent bg-accent text-on-accent" : "border-violet-600 bg-violet-600 text-on-accent";
   return (
     <div className="flex flex-wrap gap-1">
       {[...options, ...unknown].map((o) => (
@@ -360,7 +360,7 @@ const ChipPicker = ({ options, value, onChange, tone = "blue" }) => {
           type="button"
           aria-pressed={selected.has(o)}
           onClick={() => onChange(selected.has(o) ? value.filter((v) => v !== o) : [...(value || []), o])}
-          className={`rounded-full border px-2 py-0.5 font-mono text-[11px] ${selected.has(o) ? on : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}
+          className={`rounded-full border px-2 py-0.5 font-mono text-[11px] ${selected.has(o) ? on : "border-line bg-surface text-fg-3 hover:bg-subtle"}`}
         >
           {o}
         </button>
@@ -393,7 +393,7 @@ const Field = ({ spec, value, onChange, root, reqIds, compact }) => {
     }
     case "bool":
       control = (
-        <input id={id} type="checkbox" className="h-4 w-4 accent-[#185fa5]" checked={!!value} onChange={(e) => onChange(e.target.checked)} />
+        <input id={id} type="checkbox" className="h-4 w-4 accent-accent" checked={!!value} onChange={(e) => onChange(e.target.checked)} />
       );
       break;
     case "ids":
@@ -423,7 +423,7 @@ const Field = ({ spec, value, onChange, root, reqIds, compact }) => {
     <div className={`flex min-w-0 ${spec.type === "bool" ? "items-center gap-1.5" : "flex-col gap-1"}`}>
       <label
         htmlFor={isChoice ? undefined : id}
-        className={`text-[11px] font-medium text-slate-500 ${compact && spec.type !== "bool" ? "sr-only" : ""} ${spec.type === "bool" ? "order-2" : ""}`}
+        className={`text-[11px] font-medium text-dim ${compact && spec.type !== "bool" ? "sr-only" : ""} ${spec.type === "bool" ? "order-2" : ""}`}
       >
         {spec.label}
       </label>
@@ -440,11 +440,11 @@ const ListField = ({ spec, value, onChange, root, reqIds }) => {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
-        <span className="text-xs font-semibold text-slate-700">{spec.label}</span>
-        <span className="text-[11px] text-slate-400">{value.length}</span>
+        <span className="text-xs font-semibold text-fg-2">{spec.label}</span>
+        <span className="text-[11px] text-faint">{value.length}</span>
       </div>
       {row && value.length ? (
-        <div className="hidden gap-2 px-2 text-[10px] font-semibold uppercase tracking-wide text-slate-400 md:flex">
+        <div className="hidden gap-2 px-2 text-[10px] font-semibold uppercase tracking-wide text-faint md:flex">
           {spec.fields.map((f) => (
             <span key={f.key} className={f.type === "bool" ? "w-14" : f.grow ? "flex-[2]" : "flex-1"}>
               {f.type === "bool" ? "" : f.label}
@@ -455,7 +455,7 @@ const ListField = ({ spec, value, onChange, root, reqIds }) => {
       ) : null}
       {value.map((item, i) =>
         row ? (
-          <div key={i} className="flex flex-col gap-2 rounded-md border border-slate-200 bg-white p-2 md:flex-row md:items-center">
+          <div key={i} className="flex flex-col gap-2 rounded-md border border-line bg-surface p-2 md:flex-row md:items-center">
             {spec.fields.map((f) => (
               <div key={f.key} className={f.type === "bool" ? "md:w-14" : f.grow ? "md:flex-[2]" : "md:flex-1"}>
                 <Field spec={f} value={item[f.key]} onChange={(v) => update(i, { ...item, [f.key]: v })} root={root} reqIds={reqIds} compact />
@@ -464,9 +464,9 @@ const ListField = ({ spec, value, onChange, root, reqIds }) => {
             <RemoveButton onClick={() => remove(i)} what={spec.item} />
           </div>
         ) : (
-          <div key={i} className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-slate-50/60 p-3">
+          <div key={i} className="flex flex-col gap-2 rounded-lg border border-line bg-subtle/60 p-3">
             <div className="flex items-center gap-2">
-              <span className="truncate text-sm font-semibold text-slate-800">{spec.title?.(item) || `New ${spec.item}`}</span>
+              <span className="truncate text-sm font-semibold text-fg">{spec.title?.(item) || `New ${spec.item}`}</span>
               <span className="ml-auto" />
               <RemoveButton onClick={() => remove(i)} what={spec.item} />
             </div>
@@ -483,7 +483,7 @@ const ListField = ({ spec, value, onChange, root, reqIds }) => {
       <button
         type="button"
         onClick={add}
-        className="inline-flex items-center gap-1 self-start rounded-md border border-dashed border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-600 hover:border-[#185fa5] hover:text-[#185fa5]"
+        className="inline-flex items-center gap-1 self-start rounded-md border border-dashed border-line-strong px-2.5 py-1 text-xs font-medium text-fg-3 hover:border-accent hover:text-accent"
       >
         <Plus size={12} /> Add {spec.item}
       </button>
@@ -492,7 +492,7 @@ const ListField = ({ spec, value, onChange, root, reqIds }) => {
 };
 
 const RemoveButton = ({ onClick, what }) => (
-  <button type="button" onClick={onClick} className="shrink-0 rounded p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600" aria-label={`Remove ${what}`} title={`Remove ${what}`}>
+  <button type="button" onClick={onClick} className="shrink-0 rounded p-1.5 text-faint hover:bg-red-50 hover:text-red-600" aria-label={`Remove ${what}`} title={`Remove ${what}`}>
     <Trash2 size={13} />
   </button>
 );
@@ -526,16 +526,16 @@ const SectionEditor = ({ target, initial, reqIds, onSave, onClose }) => {
 
   if (!spec) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/40 p-4 sm:p-8" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
-      <section role="dialog" aria-modal="true" aria-labelledby={titleId} className="flex w-full max-w-4xl flex-col rounded-xl bg-white shadow-2xl">
-        <header className="flex items-start gap-3 border-b border-slate-200 px-5 py-4">
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 p-4 sm:p-8" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
+      <section role="dialog" aria-modal="true" aria-labelledby={titleId} className="flex w-full max-w-4xl flex-col rounded-xl bg-surface shadow-2xl">
+        <header className="flex items-start gap-3 border-b border-line px-5 py-4">
           <div>
-            <h2 id={titleId} className="text-base font-semibold text-slate-900">
+            <h2 id={titleId} className="text-base font-semibold text-fg">
               Edit {spec.title.toLowerCase()}
             </h2>
-            <p className="text-xs text-slate-500">{spec.hint || "Changes are checked and saved to this draft."} Coverage is recalculated on save.</p>
+            <p className="text-xs text-dim">{spec.hint || "Changes are checked and saved to this draft."} Coverage is recalculated on save.</p>
           </div>
-          <button type="button" onClick={onClose} disabled={busy} className="ml-auto rounded p-1 text-slate-500 hover:bg-slate-100" aria-label="Close">
+          <button type="button" onClick={onClose} disabled={busy} className="ml-auto rounded p-1 text-dim hover:bg-muted" aria-label="Close">
             <X size={16} />
           </button>
         </header>
@@ -546,7 +546,7 @@ const SectionEditor = ({ target, initial, reqIds, onSave, onClose }) => {
             </div>
           ))}
         </div>
-        <footer className="flex flex-wrap items-center gap-2 border-t border-slate-200 px-5 py-3">
+        <footer className="flex flex-wrap items-center gap-2 border-t border-line px-5 py-3">
           {error ? (
             <p className="flex min-w-0 flex-1 items-start gap-1.5 text-xs text-red-700" role="alert">
               <AlertTriangle size={13} className="mt-0.5 shrink-0" /> {error}
@@ -554,14 +554,14 @@ const SectionEditor = ({ target, initial, reqIds, onSave, onClose }) => {
           ) : (
             <span className="flex-1" />
           )}
-          <button type="button" onClick={onClose} disabled={busy} className="rounded-md border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-50">
+          <button type="button" onClick={onClose} disabled={busy} className="rounded-md border border-line px-3 py-1.5 text-sm font-medium text-fg-3 hover:bg-subtle">
             Cancel
           </button>
           <button
             type="button"
             onClick={save}
             disabled={busy}
-            className="inline-flex items-center gap-1.5 rounded-md bg-[#185fa5] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[#0f4d89] disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-sm font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-50"
           >
             {busy ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} Save changes
           </button>

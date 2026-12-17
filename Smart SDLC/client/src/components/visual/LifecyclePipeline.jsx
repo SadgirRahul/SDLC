@@ -1,136 +1,150 @@
 import React, { useEffect, useRef } from "react";
 import { NavLink } from "react-router-dom";
 import { Lock, Network, Pencil, RefreshCw } from "lucide-react";
-import { PHASES, isPhaseOpen, phaseStatusLabel } from "../../pages/phases/phaseMeta";
+import { PHASES, isPhaseOpen, phaseStatusLabel, phaseVar } from "../../pages/phases/phaseMeta";
 
-const NODE = {
-  approved: "bg-emerald-500 text-white",
-  active: "bg-emerald-500 text-white",
-  draft: "bg-amber-400 text-white",
-  generating: "bg-sky-500 text-white animate-pulse",
-  ready: "bg-white text-[#185fa5] border-2 border-[#185fa5]",
-  not_started: "bg-white text-slate-500 border-2 border-slate-300",
-  locked: "bg-slate-100 text-slate-400",
-};
-const done = (p) => p?.status === "approved" || p?.status === "active";
+/** Height of the app header in px; the rail and the phase tab rows stick right below it. */
+export const HEADER_HEIGHT = 56;
 
-/** Small marker on a phase circle: open draft, running job, out of date, or open issues. */
-const marker = (phase) => {
-  if (!phase) return null;
+const done = (p) => (p?.status === "approved" || p?.status === "active") && !p?.stale;
+
+/** Short status on the right of a rail item. */
+const meta = (phase) => {
+  if (!phase || phase.status === "locked") return null;
   if (phase.generating || phase.status === "generating") return { spin: true, label: "Running now" };
-  if (phase.stale) return { Icon: RefreshCw, cls: "bg-red-500", label: "Out of date: an earlier phase changed. Re-run and approve this phase." };
-  if (phase.status === "approved" && phase.hasDraft) return { Icon: Pencil, cls: "bg-amber-400", label: "Draft open: approve or discard it" };
+  if (phase.stale) return { tag: "stale", cls: "border-orange-200 text-orange-600", label: "Out of date: an earlier phase changed. Re-run and approve this phase." };
   if (phase.status === "active" && phase.openIssues) return { count: phase.openIssues, label: `${phase.openIssues} open issues` };
+  if (phase.status === "approved" && phase.hasDraft) return { Icon: Pencil, text: `v${phase.approvedVersion}`, label: "Draft open: approve or discard it" };
+  if (phase.status === "approved" && phase.approvedVersion) return { text: `v${phase.approvedVersion}` };
+  if (phase.status === "draft") return { text: "draft" };
+  if (phase.status === "ready" || phase.status === "not_started") return { text: "ready" };
   return null;
 };
 
-/** Height of the pinned pipeline in px. Phase tab rows stick right below it (header 59 + this). */
-export const PIPELINE_HEIGHT = 56;
+const Meta = ({ m }) => {
+  if (!m) return null;
+  if (m.spin) return <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-accent border-r-transparent" aria-label={m.label} />;
+  if (m.count) {
+    return (
+      <span className="rounded bg-violet-100 px-1.5 font-mono text-[11px] font-medium text-violet-800" aria-label={m.label}>
+        {m.count > 99 ? "99+" : m.count}
+      </span>
+    );
+  }
+  if (m.tag) {
+    return (
+      <span className={`rounded border px-1.5 font-mono text-[11px] font-medium ${m.cls}`} aria-label={m.label} title={m.label}>
+        {m.tag}
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1 font-mono text-xs text-dim" title={m.label}>
+      {m.Icon ? <m.Icon size={11} className="text-amber-600" aria-label={m.label} /> : null}
+      {m.text}
+    </span>
+  );
+};
 
 /**
- * The project's navigation: Overview plus the six phases as a connected pipeline, pinned under the
- * header. Node colour shows status, a small marker flags open drafts / issues, hover shows details.
+ * Project navigation: Overview plus the six phases, each with its own colour. A vertical rail
+ * on wide screens, a scrolling strip on narrow ones. The phase you are on has a pulsing dot.
  */
 const LifecyclePipeline = ({ project, active }) => {
   const overviewOpen = project.phases.find((p) => p.key === "requirements")?.status === "approved";
-  const overviewActive = active === "overview";
   const navRef = useRef(null);
+  const current = project.phases.filter(done).length;
+
   // On narrow screens the strip scrolls sideways: keep the current phase in view.
   useEffect(() => {
     const nav = navRef.current;
-    const current = nav?.querySelector('[aria-current="page"]');
-    if (nav && current && nav.scrollWidth > nav.clientWidth) {
-      nav.scrollTo({ left: current.offsetLeft - nav.clientWidth / 2 + current.offsetWidth / 2, behavior: "smooth" });
+    const cur = nav?.querySelector('[aria-current="page"]');
+    if (nav && cur && nav.scrollWidth > nav.clientWidth) {
+      nav.scrollTo({ left: cur.offsetLeft - nav.clientWidth / 2 + cur.offsetWidth / 2, behavior: "smooth" });
     }
   }, [active]);
+
+  const item = (isActive, open) =>
+    `group flex flex-none items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm no-underline transition lg:flex-auto ${
+      isActive ? "bg-muted text-fg" : open ? "text-fg-2 hover:bg-subtle hover:text-fg" : "cursor-not-allowed text-faint"
+    }`;
+
   return (
-    <nav
-      ref={navRef}
+    <aside
+      className="z-30 border-b border-line bg-canvas lg:sticky lg:top-14 lg:h-[calc(100vh-56px)] lg:w-60 lg:flex-none lg:overflow-y-auto lg:border-b-0 lg:border-r"
       aria-label="Project navigation"
-      className="sticky top-[59px] z-30 h-14 overflow-x-auto overflow-y-hidden border-b border-slate-200 bg-white/95 backdrop-blur"
     >
-      <ol className="mx-auto flex h-full min-w-[960px] max-w-7xl items-center px-3 sm:px-6">
+      <nav ref={navRef} className="relative flex gap-1 overflow-x-auto px-3 py-2 lg:flex-col lg:overflow-visible lg:px-3 lg:py-5">
+        <p className="hidden px-2.5 pb-2 font-mono text-[11px] font-medium uppercase tracking-widest text-faint lg:block">Lifecycle</p>
         {overviewOpen ? (
-          <li className="mr-3 flex flex-none items-center border-r border-slate-200 pr-3">
-            <NavLink
-              to={`/projects/${project.id}/overview`}
-              aria-current={overviewActive ? "page" : undefined}
-              title="Overview: traceability of every requirement across all phases"
-              className={`group flex items-center gap-2 rounded-xl px-2 py-1.5 no-underline transition ${overviewActive ? "" : "opacity-70 hover:bg-slate-100 hover:opacity-100"}`}
-            >
-              <span
-                className={`flex h-8 w-8 items-center justify-center rounded-full text-white ${
-                  overviewActive ? "bg-[#185fa5] ring-4 ring-[#185fa5]/20" : "bg-gradient-to-br from-[#185fa5] to-[#1d9e75]"
-                }`}
-              >
-                <Network size={16} />
-              </span>
-              <span className={`whitespace-nowrap text-sm font-semibold ${overviewActive ? "text-[#185fa5]" : "text-slate-700"}`}>Overview</span>
-            </NavLink>
-          </li>
+          <NavLink
+            to={`/projects/${project.id}/overview`}
+            aria-current={active === "overview" ? "page" : undefined}
+            title="Overview: traceability of every requirement across all phases"
+            className={item(active === "overview", true)}
+          >
+            <Network size={15} className="text-phase-overview" aria-hidden="true" />
+            <span className={`flex-1 whitespace-nowrap ${active === "overview" ? "font-semibold" : ""}`}>Overview</span>
+          </NavLink>
         ) : null}
-        {PHASES.map((meta, i) => {
-          const phase = project.phases.find((p) => p.key === meta.key);
+        {overviewOpen ? <span className="mx-2.5 hidden h-px bg-line lg:my-2 lg:block" aria-hidden="true" /> : null}
+
+        {PHASES.map((m, i) => {
+          const phase = project.phases.find((p) => p.key === m.key);
           const open = isPhaseOpen(phase);
-          const Icon = meta.icon;
-          const isActive = active === meta.key;
-          const mark = marker(phase);
+          const isActive = active === m.key;
           const status = phaseStatusLabel(phase);
           const prev = PHASES[i - 1];
-          const tip = open ? `${i + 1}. ${meta.label}: ${status}${mark?.label ? `
-${mark.label}` : ""}` : `${meta.label}: locked. Approve ${prev?.label || "the previous phase"} to unlock.`;
-          const node = (
-            <span
-              className={`relative flex items-center gap-2 rounded-xl px-2.5 py-1.5 transition ${
-                isActive ? "" : open ? "opacity-60 group-hover:bg-slate-100 group-hover:opacity-100" : "opacity-50"
-              }`}
-            >
-              <span
-                className={`relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
-                  isActive ? "bg-[#185fa5] text-white ring-4 ring-[#185fa5]/20" : NODE[phase?.status] || NODE.locked
-                }`}
-              >
-                {open ? <Icon size={16} /> : <Lock size={14} />}
-                {mark?.spin ? (
-                  <span className="pointer-events-none absolute -inset-1 animate-spin rounded-full border-2 border-sky-500 border-r-transparent border-t-transparent" aria-label={mark.label} />
-                ) : null}
-                {mark && !mark.spin ? (
-                  mark.count ? (
-                    <span className="absolute -right-2 -top-1.5 min-w-[18px] rounded-full bg-red-500 px-1 text-center text-[10px] font-bold leading-[18px] text-white ring-2 ring-white" aria-label={mark.label}>
-                      {mark.count > 99 ? "99+" : mark.count}
-                    </span>
-                  ) : (
-                    <span className={`absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full text-white ring-2 ring-white ${mark.cls}`} aria-label={mark.label}>
-                      <mark.Icon size={9} strokeWidth={3} />
-                    </span>
-                  )
-                ) : null}
+          const tip = open ? `${i + 1}. ${m.label}: ${status}` : `${m.label}: locked. Approve ${prev?.label || "the previous phase"} to unlock.`;
+          const body = (
+            <>
+              {open ? (
+                <span
+                  className={`h-2 w-2 flex-none rounded-full ${m.dot} ${isActive ? "animate-phase-pulse" : ""}`}
+                  style={isActive ? { "--pulse": `var(--c-ph-${m.key})` } : undefined}
+                  aria-hidden="true"
+                />
+              ) : (
+                <Lock size={13} className="flex-none text-ghost" aria-hidden="true" />
+              )}
+              <span className={`flex-1 whitespace-nowrap ${isActive ? "font-semibold" : ""}`}>{m.label}</span>
+              <span className="hidden lg:inline-flex">
+                <Meta m={meta(phase)} />
               </span>
-              <span className={`whitespace-nowrap text-sm font-semibold ${isActive ? "text-[#185fa5]" : open ? "text-slate-700" : "text-slate-400"}`}>{meta.label}</span>
               <span className="sr-only">({status})</span>
+            </>
+          );
+          return open ? (
+            <NavLink key={m.key} to={`/projects/${project.id}/${m.key}`} aria-current={isActive ? "page" : undefined} title={tip} className={item(isActive, true)}>
+              {body}
+            </NavLink>
+          ) : (
+            <span key={m.key} className={item(false, false)} title={tip} aria-disabled="true">
+              {body}
             </span>
           );
-          return (
-            <li key={meta.key} className="flex flex-1 items-center last:flex-none">
-              {open ? (
-                <NavLink to={`/projects/${project.id}/${meta.key}`} aria-current={isActive ? "page" : undefined} title={tip} className="group flex-none rounded-xl no-underline">
-                  {node}
-                </NavLink>
-              ) : (
-                <span className="flex-none cursor-not-allowed" title={tip} aria-disabled="true">
-                  {node}
-                </span>
-              )}
-              {i < PHASES.length - 1 ? (
-                <span className="relative mx-2 h-1 min-w-[16px] flex-1 overflow-hidden rounded-full bg-slate-200" aria-hidden="true">
-                  <span className={`absolute inset-y-0 left-0 rounded-full bg-emerald-400 transition-all duration-700 ${done(phase) ? "w-full" : "w-0"}`} />
-                </span>
-              ) : null}
-            </li>
-          );
         })}
-      </ol>
-    </nav>
+
+        <div className="mx-1 mt-5 hidden flex-col gap-2.5 rounded-xl border border-line p-3 lg:flex">
+          <span className="font-mono text-[11px] font-medium uppercase tracking-widest text-faint">Pipeline</span>
+          <div className="flex gap-1" aria-hidden="true">
+            {PHASES.map((m) => {
+              const phase = project.phases.find((p) => p.key === m.key);
+              return (
+                <span
+                  key={m.key}
+                  className={`h-1.5 flex-1 origin-left rounded-full animate-bar-grow ${done(phase) ? m.dot : "bg-muted"}`}
+                  style={phase?.stale ? { background: `rgb(${phaseVar(m.key)} / 0.3)` } : undefined}
+                />
+              );
+            })}
+          </div>
+          <span className="text-xs text-dim">
+            {current} of {PHASES.length} phases current
+          </span>
+        </div>
+      </nav>
+    </aside>
   );
 };
 

@@ -1,56 +1,84 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronRight } from "lucide-react";
+import { Search } from "lucide-react";
+import CommandPalette from "./CommandPalette";
 
+/** Six-segment mark: one slice per lifecycle phase colour. */
 const Logo = () => (
-  <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#185fa5]" aria-hidden="true">
-    <svg width="16" height="16" viewBox="0 0 16 16">
-      <rect x="1" y="1" width="6" height="6" rx="1.2" fill="#B5D4F4" />
-      <rect x="9" y="1" width="6" height="6" rx="1.2" fill="#B5D4F4" />
-      <rect x="1" y="9" width="6" height="6" rx="1.2" fill="#B5D4F4" />
-      <rect x="9" y="9" width="6" height="6" rx="1.2" fill="#B5D4F4" />
-    </svg>
-  </span>
+  <span
+    className="h-7 w-7 shrink-0 rounded-lg"
+    aria-hidden="true"
+    style={{
+      background:
+        "conic-gradient(rgb(var(--c-ph-requirements)) 0 60deg, rgb(var(--c-ph-design)) 60deg 120deg, rgb(var(--c-ph-development)) 120deg 180deg, rgb(var(--c-ph-testing)) 180deg 240deg, rgb(var(--c-ph-deployment)) 240deg 300deg, rgb(var(--c-ph-maintenance)) 300deg 360deg)",
+    }}
+  />
 );
+
+const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
 /**
- * Top bar shared by every page.
- * @param {{ crumbs?: {label: string, to?: string}[], right?: React.ReactNode }} props
+ * Top bar shared by every page: logo, breadcrumbs, the Ctrl/⌘ K jump palette and page actions.
+ * @param {{ crumbs?: {label: string, to?: string}[], right?: React.ReactNode, project?: object }} props
  */
-const AppHeader = ({ crumbs = [], right = null }) => (
-  <header className="sticky top-0 z-40 bg-[#0f2040]">
-    <div className="h-[3px] bg-gradient-to-r from-[#185fa5] via-[#1d9e75] to-[#534ab7]" />
-    <div className="flex h-14 items-center gap-4 px-4 sm:px-7">
-      <Link to="/" className="flex items-center gap-2.5 no-underline" title="All projects">
-        <Logo />
-        <span className="flex flex-col leading-tight">
-          <span className="text-[15px] font-semibold text-white">
-            Smart <span className="text-[#85b7eb]">SDLC</span>
-          </span>
-          <span className="hidden text-[11px] text-slate-400 sm:block">AI-powered development lifecycle</span>
-        </span>
-      </Link>
+const AppHeader = ({ crumbs = [], right = null, project = null }) => {
+  const [paletteOpen, setPaletteOpen] = useState(false);
 
-      {crumbs.length > 0 ? (
-        <nav className="flex min-w-0 items-center gap-1.5 text-sm text-slate-300" aria-label="Breadcrumb">
-          {crumbs.map((c, i) => (
-            <React.Fragment key={`${c.label}-${i}`}>
-              <ChevronRight size={14} className="shrink-0 text-slate-500" />
-              {c.to ? (
-                <Link to={c.to} className="truncate text-slate-300 no-underline hover:text-white">
-                  {c.label}
-                </Link>
-              ) : (
-                <span className="truncate font-medium text-white">{c.label}</span>
-              )}
-            </React.Fragment>
-          ))}
-        </nav>
-      ) : null}
+  useEffect(() => {
+    const onKey = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((o) => !o);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
-      <div className="ml-auto flex items-center gap-2">{right}</div>
-    </div>
-  </header>
-);
+  return (
+    <header className="sticky top-0 z-40 border-b border-line bg-canvas/90 backdrop-blur">
+      <div className="flex h-14 items-center gap-3 px-4 sm:gap-5 sm:px-6">
+        <Link to="/" className="flex items-center gap-2.5 no-underline" title="All projects">
+          <Logo />
+          <span className="hidden text-[15px] font-semibold tracking-tight text-fg sm:inline">Smart SDLC</span>
+        </Link>
+
+        {crumbs.length > 0 ? (
+          <nav className="flex min-w-0 items-center gap-2 text-sm" aria-label="Breadcrumb">
+            {crumbs.map((c, i) => (
+              <React.Fragment key={`${c.label}-${i}`}>
+                <span className="text-ghost" aria-hidden="true">
+                  /
+                </span>
+                {c.to ? (
+                  <Link to={c.to} className="truncate text-dim no-underline hover:text-fg">
+                    {c.label}
+                  </Link>
+                ) : (
+                  <span className="truncate font-medium text-fg">{c.label}</span>
+                )}
+              </React.Fragment>
+            ))}
+          </nav>
+        ) : null}
+
+        <div className="ml-auto flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setPaletteOpen(true)}
+            className="flex items-center gap-2 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-sm text-dim transition hover:border-line-strong hover:text-fg-2 md:w-72"
+            aria-label="Jump to a phase or project"
+          >
+            <Search size={15} aria-hidden="true" />
+            <span className="hidden flex-1 text-left md:inline">Jump to a phase or project…</span>
+            <kbd className="hidden rounded border border-line-strong px-1.5 font-mono text-[11px] md:inline">{isMac ? "⌘ K" : "Ctrl K"}</kbd>
+          </button>
+          {right}
+        </div>
+      </div>
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} project={project} />
+    </header>
+  );
+};
 
 export default AppHeader;
